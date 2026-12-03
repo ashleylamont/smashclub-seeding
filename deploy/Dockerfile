@@ -1,7 +1,14 @@
 # Build from the repository root:
 #   docker build -f deploy/Dockerfile -t smashclub:latest .
 
-FROM node:22.23.4-slim AS build
+FROM node:22.23.5-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS base
+# Debian released security updates for these packages after the image was built.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
+        libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS build
 RUN corepack enable
 WORKDIR /repo
 COPY .pnpmfile.cjs pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
@@ -20,7 +27,10 @@ RUN pnpm --filter @smashclub/web build && pnpm --filter @smashclub/server build
 # into dist/index.js; only real npm deps are external).
 RUN pnpm --filter @smashclub/server deploy --prod --legacy /out/server
 
-FROM node:22.23.4-slim
+FROM base
+# The compiled server starts with node. Package installation happens at build time.
+RUN rm -rf /usr/local/lib/node_modules/npm \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out/server/node_modules ./node_modules
