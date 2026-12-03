@@ -4,7 +4,7 @@
 FROM node:22.23.4-slim AS build
 RUN corepack enable
 WORKDIR /repo
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
+COPY .pnpmfile.cjs pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
 COPY patches ./patches
 COPY packages ./packages
 COPY apps ./apps
