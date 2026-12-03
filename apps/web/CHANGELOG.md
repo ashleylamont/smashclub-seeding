@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.23.18
+
+### Patch Changes
+
+- 4 December 2026 · **Fix** · Update the production and CI Node.js runtime to the 22.23.5 security release, refresh Debian security packages and omit npm from the final server image. [build 1241d9c](https://github.com/ashleylamont/smashclub-seeding/commit/1241d9c5802aab6dbaa7cd3890c79800cf82c6c4)
+
 ## 0.23.17
 
 ### Patch Changes
