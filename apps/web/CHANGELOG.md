@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.23.17
+
+### Patch Changes
+
+- 4 December 2026 · **Fix** · Update the public HTTP server, static file handler, URI parser and database query builder to patched releases. [build fe7265b](https://github.com/ashleylamont/smashclub-seeding/commit/fe7265b2af9f123160ca4f173d3f30fc6e90b75b)
+
 ## 0.23.16
 
 ### Patch Changes
