@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.23.16
+
+### Patch Changes
+
+- 4 December 2026 · **Fix** · Remove unnecessary test and schema tooling from the server image and update its cross-spawn dependency. [#644](https://github.com/ashleylamont/smashclub-seeding/pull/644) · [build 42e50c6](https://github.com/ashleylamont/smashclub-seeding/commit/42e50c62ab8ee456c6d725cb97b9e67f60d4102c)
+
 ## 0.23.15
 
 ### Patch Changes
