@@ -9,6 +9,7 @@
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/.node-version",
       "{workspaceRoot}/.npmrc",
+      "{workspaceRoot}/.pnpmfile.cjs",
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/pnpm-workspace.yaml",

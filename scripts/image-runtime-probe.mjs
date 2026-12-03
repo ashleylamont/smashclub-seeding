@@ -1,4 +1,13 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+
+const packages = readdirSync('node_modules/.pnpm');
+for (const name of ['vitest', 'tinypool', 'drizzle-kit', 'esbuild']) {
+  assert(
+    !packages.some((entry) => entry.startsWith(`${name}@`)),
+    `Unexpected runtime tool: ${name}`,
+  );
+}
 
 const origin = 'http://127.0.0.1:3000';
 const health = await fetch(`${origin}/healthz`);
