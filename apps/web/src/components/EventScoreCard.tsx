@@ -297,6 +297,8 @@ function decisiveDraft(score1: ScoreInputValue, score2: ScoreInputValue) {
 
 function scoreCardCaption(match: LiveMatch) {
   if (match.labelFromStructure) return match.label;
+  if (match.stage === 'group' && match.label.toLowerCase().startsWith(`${match.division} pool `))
+    return match.label;
   return linkedFinalCaption(match)?.text ?? `${match.division} · ${match.label}`;
 }
 
