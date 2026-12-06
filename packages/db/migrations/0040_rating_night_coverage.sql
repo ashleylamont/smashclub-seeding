@@ -1,0 +1,1 @@
+ALTER TABLE "recomputes" ADD COLUMN "covered_rating_nights" date[];

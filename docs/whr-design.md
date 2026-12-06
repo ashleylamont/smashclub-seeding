@@ -48,7 +48,9 @@ When the original is recorded, show **Original published edition** and read its 
 - Verify retries, failed publications and a concurrent settings recompute. A failed run cannot leave a designation. A retry or regular recompute cannot overwrite one.
 - Verify a native receipt covering a batch or a superseded revision, a rated player who missed the night, a player without a rating in the saved edition, and a later alias change.
 
-This records the decision for published history. The current charts continue to show reconstructed estimates. The publication association, public history view and club-member validation remain part of #98.
+Each new completed run stores its covered UTC rating nights in `recomputes.covered_rating_nights` in the transaction that publishes its numeric edition. An empty list records a successful run with no eligible results. Older and failed runs have `null` coverage. This field records the run's inputs and remains tied to that edition through source corrections.
+
+The publication cutover, original-edition association, public history view and club-member validation remain part of #98. The current charts continue to show reconstructed estimates.
 
 ## Uncertainty, attendance and seeds
 

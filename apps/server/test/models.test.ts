@@ -67,8 +67,8 @@ afterEach(async () => {
   await close();
 });
 
-async function syncBoth(): Promise<void> {
-  const client = fixtureClient([main, rookie]);
+async function syncBoth(rookieFixture = rookie): Promise<void> {
+  const client = fixtureClient([main, rookieFixture]);
   for (const slug of ['main1', 'rookie1']) {
     const [row] = await db
       .select({ id: tournaments.id })
@@ -141,6 +141,8 @@ describe('WHR-only recomputes', () => {
   it('treats same-day brackets as one WHR rating period', async () => {
     await syncBoth();
     const run = await runRecompute(db);
+    const [saved] = await db.select().from(recomputes).where(eq(recomputes.id, run.recomputeId));
+    expect(saved).toMatchObject({ coveredRatingNights: ['2025-03-01'] });
 
     const events = await db
       .select()
@@ -215,10 +217,40 @@ describe('WHR-only recomputes', () => {
     const run = await runRecompute(db);
     expect(run).toMatchObject({ model: 'whr', players: 0, sets: 0, events: 0 });
     expect(await latestRecomputeId(db)).toBe(run.recomputeId);
+    const [saved] = await db.select().from(recomputes).where(eq(recomputes.id, run.recomputeId));
+    expect(saved).toMatchObject({ status: 'complete', coveredRatingNights: [] });
+  });
+
+  it('records the whole imported history on one edition and preserves it through corrections', async () => {
+    await syncBoth({ ...rookie, completedAt: '2025-03-08T18:00:00Z' });
+    const batch = await runRecompute(db);
+    const editions = await db.select().from(recomputes);
+    expect(editions).toHaveLength(1);
+    expect(editions[0]).toMatchObject({
+      id: batch.recomputeId,
+      status: 'complete',
+      coveredRatingNights: ['2025-03-01', '2025-03-08'],
+    });
+
+    await db
+      .update(tournaments)
+      .set({ eventDate: new Date('2025-03-02T08:00:00Z') })
+      .where(eq(tournaments.challongeSlug, 'main1'));
+    const correction = await runRecompute(db);
+    const retry = await runRecompute(db);
+    for (const run of [correction, retry]) {
+      const [saved] = await db.select().from(recomputes).where(eq(recomputes.id, run.recomputeId));
+      expect(saved).toMatchObject({ coveredRatingNights: ['2025-03-02', '2025-03-08'] });
+    }
+    const [retained] = await db
+      .select()
+      .from(recomputes)
+      .where(eq(recomputes.id, batch.recomputeId));
+    expect(retained).toEqual(editions[0]);
   });
 
   it('excludes imported forfeits and byes even after a manual inclusion override', async () => {
-    await syncBoth();
+    await syncBoth({ ...rookie, completedAt: '2025-03-08T18:00:00Z' });
     await db
       .update(sets)
       .set({ scoresCsv: '-1-0', excludedFromRatings: false, exclusionManual: true })
@@ -237,6 +269,8 @@ describe('WHR-only recomputes', () => {
       .where(eq(sets.challongeMatchId, 13));
     const run = await runRecompute(db);
     expect(run.sets).toBe(3);
+    const [saved] = await db.select().from(recomputes).where(eq(recomputes.id, run.recomputeId));
+    expect(saved).toMatchObject({ coveredRatingNights: ['2025-03-08'] });
     const events = await db
       .select()
       .from(ratingEvents)
@@ -287,6 +321,7 @@ describe('WHR-only recomputes', () => {
     expect(await latestRecomputeId(db)).toBe(completed.recomputeId);
     const runs = await db.select().from(recomputes).where(eq(recomputes.status, 'failed'));
     for (const row of runs) {
+      expect(row).toMatchObject({ coveredRatingNights: null });
       expect(
         await db.select().from(ratingEvents).where(eq(ratingEvents.recomputeId, row.id)),
       ).toEqual([]);
