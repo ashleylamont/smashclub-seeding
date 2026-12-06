@@ -119,6 +119,36 @@ test('the phone card offers a retry when its first private read fails', async ({
   await expect(card.getByRole('button', { name: names[0] })).toBeEnabled();
 });
 
+test('an entrant can follow the odds and sees why they cannot pick their own set', async ({
+  page,
+}) => {
+  const fixture = await mockEvent(page, { role: 'player' });
+  fixture.responses['eventOps.snapshot'] = { ...fixture.snapshot, crowdPicksRehearsal: true };
+  fixture.responses['eventOps.crowdPicks.view'] = {
+    featured: [
+      {
+        matchId: crypto.randomUUID(),
+        player1: { id: crypto.randomUUID(), name: names[0] },
+        player2: { id: crypto.randomUUID(), name: names[1] },
+        canPick: false,
+        isEntrant: true,
+        ownPick: null,
+        winnerId: null,
+        closedAt: null,
+        status: 'open',
+        market: evenMarket,
+      },
+    ],
+    tally: { correct: 0, decided: 0 },
+  };
+  await page.goto(`/play/${PLAN_ID}`);
+  const card = page.getByRole('region', { name: 'Crowd Picks' });
+  await expect(card.getByRole('status')).toContainText('You can’t pick your own set');
+  await expect(card.getByText('Live odds')).toBeVisible();
+  await expect(card.getByRole('button', { name: names[0] })).toHaveCount(0);
+  expect(fixture.unexpected).toEqual([]);
+});
+
 test('shows both markets and submits the displayed 3-point quote on a phone', async ({
   page,
 }, info) => {

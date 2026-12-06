@@ -159,7 +159,12 @@ export const meRouter = router({
       }
       await ctx.db
         .update(playerClaims)
-        .set({ status: 'revoked', resolvedAt: new Date(), updatedAt: new Date() })
+        .set({
+          status: 'revoked',
+          crowdPicksVisible: false,
+          resolvedAt: new Date(),
+          updatedAt: new Date(),
+        })
         .where(eq(playerClaims.id, input.claimId));
       return { ok: true };
     }),

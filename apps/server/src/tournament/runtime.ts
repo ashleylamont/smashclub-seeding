@@ -9,6 +9,7 @@ import { act, ConcurrencyError, InMemoryCache, type Store } from '@rotorsoft/act
 import { PostgresStore } from '@rotorsoft/act-pg';
 import { and, eq, isNull } from 'drizzle-orm';
 import {
+  crowdPickPlans,
   nativeLiveHandoffs,
   nativeRatingIntents,
   nativeResultPublications,
@@ -19,6 +20,13 @@ import type { SessionUser } from '../auth';
 import { isOperator, requireOperator } from '../event-operations/access';
 import { NativeTournament } from './aggregate';
 import { isCrowdPicksCommand } from './crowdPicks';
+import {
+  createCrowdPickSettlementReader,
+  postgresCrowdPickHeads,
+  registerRecordedCrowdPickPlans,
+  storeCrowdPickHeads,
+  type ReadCrowdPickHeads,
+} from './crowdPickSettlements';
 import { isDecisionEvent } from './decisionEvents';
 import {
   Baseline,
@@ -138,7 +146,9 @@ export function createNativeRuntime(
   db: Db,
   store: Store,
   fault?: Parameters<typeof publishNativeResult>[2],
+  readCrowdPickHeads: ReadCrowdPickHeads = () => storeCrowdPickHeads(db, store, nativeStream),
 ) {
+  let crowdPlanRecovery: Promise<void> | undefined;
   const app = act()
     .withState(NativeTournament)
     .on('PlanRetiredV1')
@@ -237,6 +247,11 @@ export function createNativeRuntime(
     if (!['score', 'dispatch', 'submitCrowdPick'].includes(parsed.kind))
       await requireOperator(readDb, planId, actor);
     await transfer(planId, readDb);
+    if (parsed.kind === 'featureCrowdPick' || parsed.kind === 'submitCrowdPick') {
+      // Save the lookup before appending. An interrupted or rejected open can
+      // leave a candidate, but only current Act facts can contribute results.
+      await readDb.insert(crowdPickPlans).values({ eventPlanId: planId }).onConflictDoNothing();
+    }
     const envelope = Envelope.parse({
       id: randomUUID(),
       requestId,
@@ -283,6 +298,7 @@ export function createNativeRuntime(
   async function readState(planId: string) {
     return (await app.load(NativeTournament, nativeStream(planId))).state.current[0];
   }
+
   async function snapshotFromState(state: TournamentState, privateView = false, cursor?: number) {
     if (!state.baseline)
       throw new TournamentConflict(
@@ -365,6 +381,11 @@ export function createNativeRuntime(
     await migrateLegacyNativePlans(db);
     const handoffs = await db.select().from(nativeLiveHandoffs);
     for (const handoff of handoffs) await transfer(handoff.eventPlanId);
+    crowdPlanRecovery ??= registerRecordedCrowdPickPlans(db, store).catch((error) => {
+      crowdPlanRecovery = undefined;
+      throw error;
+    });
+    await crowdPlanRecovery;
     await drainReactions();
   }
   async function drainReactions() {
@@ -389,6 +410,10 @@ export function createNativeRuntime(
   return {
     app,
     state: readState,
+    crowdPickSettlements: createCrowdPickSettlementReader(readCrowdPickHeads, async (planId) => {
+      const head = await app.load(NativeTournament, nativeStream(planId));
+      return { id: head.id, state: head.state.current[0] };
+    }),
     command,
     transfer,
     snapshot,
@@ -428,9 +453,12 @@ export function createNativeRuntime(
 export type NativeRuntime = ReturnType<typeof createNativeRuntime>;
 
 export async function createPostgresNativeRuntime(db: Db, connectionString: string) {
-  const store = new PostgresStore({ connectionString, schema: 'native_act', table: 'events' });
+  const storage = { schema: 'native_act', table: 'events' };
+  const store = new PostgresStore({ connectionString, ...storage });
   await store.seed();
-  return createNativeRuntime(db, store);
+  return createNativeRuntime(db, store, undefined, () =>
+    postgresCrowdPickHeads(db, storage, nativeStream('')),
+  );
 }
 
 /** Poll durable transfer/reaction/rating work; restart safely resumes each boundary. */

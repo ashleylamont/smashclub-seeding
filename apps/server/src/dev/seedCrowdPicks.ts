@@ -9,6 +9,7 @@ export async function seedCrowdPicks(
   runtime: NativeRuntime,
   planId: string,
   adminEmail: string,
+  openFeaturedSet: boolean,
 ) {
   const [admin] = await db.select().from(user).where(eq(user.email, adminEmail));
   const actor = { ...admin!, role: 'admin' as const };
@@ -28,14 +29,15 @@ export async function seedCrowdPicks(
       dispatchAvailability(state, item).eligibleStationIds.includes(station.id),
   );
   if (!match) throw new Error('The Crowd Picks rehearsal requires a ready set for Setup 2.');
-  await runtime.command(actor, planId, 'rehearsal-crowd-picks-feature', {
-    kind: 'featureCrowdPick',
-    matchId: match.id,
-    stationId: station.id,
-    expectedResourceRevision: state.settings.resourceRevision,
-    expectedMatchRevision: match.revision,
-    forecast: await crowdForecast(db, match),
-  });
+  if (openFeaturedSet)
+    await runtime.command(actor, planId, 'rehearsal-crowd-picks-feature', {
+      kind: 'featureCrowdPick',
+      matchId: match.id,
+      stationId: station.id,
+      expectedResourceRevision: state.settings.resourceRevision,
+      expectedMatchRevision: match.revision,
+      forecast: await crowdForecast(db, match),
+    });
   const [spectator] = await db.select().from(user).where(eq(user.email, 'player@smashclub.dev'));
   const claim = (await db.select().from(players)).find(
     (row) => row.status === 'active' && !state.entrants.some((entry) => entry.playerId === row.id),

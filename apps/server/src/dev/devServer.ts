@@ -51,6 +51,7 @@ export async function startDevHarness(
     quiet?: boolean;
     webDistDir?: string;
     fakePublicFeedback?: boolean;
+    crowdPicks?: 'ready' | 'open';
   } = {},
 ): Promise<DevHarness> {
   const port = options.port ?? Number(process.env.PORT ?? 3000);
@@ -150,8 +151,10 @@ export async function startDevHarness(
   const historicalPlanId = await seedHistoricalEvent(db);
 
   await nativeRuntime.recover();
-  if (env.CROWD_PICKS_PILOT) {
-    await seedCrowdPicks(db, nativeRuntime, rehearsalPlanId, adminEmail);
+  const crowdPicks =
+    options.crowdPicks ?? (process.env.CROWD_PICKS_PILOT === 'true' ? 'open' : undefined);
+  if (env.CROWD_PICKS_PILOT && crowdPicks) {
+    await seedCrowdPicks(db, nativeRuntime, rehearsalPlanId, adminEmail, crowdPicks === 'open');
     log(`  Crowd Picks rehearsal: http://localhost:${webPort}/play/${rehearsalPlanId}`);
   }
   const stopNative = startNativeWorker(nativeRuntime, db, (error) => app.log.error(error));

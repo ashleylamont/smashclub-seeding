@@ -28,6 +28,13 @@ export interface AppDeps {
 }
 
 const SSE_HEARTBEAT_MS = 25_000;
+const uncachedProcedures = new Set([
+  'admin.feedbackInbox',
+  'eventOps.crowdPicks.view',
+  'crowdStandings.leaderboard',
+  'crowdStandings.preference',
+  'public.player',
+]);
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { db, env, auth, challonge, recomputeTrigger } = deps;
@@ -89,7 +96,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     trpcOptions: {
       router: appRouter,
       responseMeta({ paths }: { paths?: readonly string[] }) {
-        return paths?.includes('admin.feedbackInbox') || paths?.includes('eventOps.crowdPicks.view')
+        return paths?.some((procedure) => uncachedProcedures.has(procedure))
           ? { headers: new Headers({ 'Cache-Control': 'no-store' }) }
           : {};
       },

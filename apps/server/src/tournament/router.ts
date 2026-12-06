@@ -111,7 +111,7 @@ export const nativeLiveRouter = router({
         if (isCrowdPicksCommand(input.command.kind))
           throw new TRPCError({
             code: 'BAD_REQUEST',
-            message: 'Use the Crowd Picks rehearsal API.',
+            message: 'Use the Crowd Picks API.',
           });
         if (input.command.kind === 'substituteDoublesMember')
           throw new TRPCError({

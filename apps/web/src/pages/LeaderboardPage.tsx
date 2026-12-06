@@ -256,6 +256,11 @@ export function LeaderboardPage() {
         <Button asChild size="small">
           <Link to="/head-to-head">Compare players head to head</Link>
         </Button>
+        {leaderboard.data.crowdPicksEnabled && (
+          <Button asChild size="small">
+            <Link to="/crowd-picks">Crowd Picks leaderboard</Link>
+          </Button>
+        )}
       </div>
 
       {leaderboard.data.rows.length === 0 ? (

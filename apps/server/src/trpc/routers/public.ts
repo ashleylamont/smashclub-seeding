@@ -42,6 +42,8 @@ import { nativeHistory } from '../../events/nativeHistory';
 import { archiveCharacterEvidence } from '../../events/archivedCharacters';
 import { archivedBracketGraphic } from '../../events/archiveBracketGraphic';
 import { headToHeadInput, readHeadToHead } from '../../events/headToHead';
+import { crowdPicksEnabled } from '../../env';
+import { readCrowdPicksProfile } from '../../tournament/crowdStandings';
 import { publicProcedure, router } from '../trpc';
 
 const playerName = publicPlayerName;
@@ -156,6 +158,7 @@ export const publicRouter = router({
       /** Occasions the club has run, not brackets — a main+rookie night is one. */
       eventCount,
       activityPolicy,
+      ...(ctx.nativeRuntime && crowdPicksEnabled(ctx.env) && { crowdPicksEnabled: true }),
       rows: rows.map(({ canonicalName, displayName, ...row }) => ({
         ...row,
         /** The public alias; the names it was derived from stay server-side. */
@@ -233,6 +236,10 @@ export const publicRouter = router({
       ratingScope: 'night' as const,
       doublesResults: doubles.results,
       doublesMatches: doubles.matches,
+      crowdPicks:
+        crowdPicksEnabled(ctx.env) && ctx.nativeRuntime
+          ? await readCrowdPicksProfile(ctx.db, ctx.nativeRuntime, player.id)
+          : undefined,
     };
   }),
 

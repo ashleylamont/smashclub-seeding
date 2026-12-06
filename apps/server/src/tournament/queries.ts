@@ -31,6 +31,8 @@ import type { TrpcContext } from '../trpc/trpc';
 import { nativeEvent, reportViews, type NativeEventApi } from './api';
 import { missingMainsByMatch } from './matchMains';
 import { finalizationBlocker } from './results';
+import { crowdPicksEnabled } from '../env';
+import { crowdPicksDesk } from './crowdPicks';
 
 export async function nativeOverview(api: NativeEventApi) {
   const { ctx, planId } = api;
@@ -93,6 +95,7 @@ export async function nativeOverview(api: NativeEventApi) {
       await readBroadcastPresentation(ctx.db, planId),
     ),
     poolDrawPauseBlocker: poolDrawPauseBlocker(state),
+    crowdPicksDesk: crowdPicksEnabled(ctx.env) ? crowdPicksDesk(state) : null,
     finalization:
       state.lifecycle === 'locked'
         ? (finalizationBlocker(state) ?? { kind: 'ready' as const })

@@ -110,7 +110,12 @@ async function redirectPlayer(db: Db, from: typeof players.$inferSelect, intoPla
     if (existing.length > 0) {
       await db
         .update(playerClaims)
-        .set({ status: 'revoked', resolvedAt: new Date(), updatedAt: new Date() })
+        .set({
+          status: 'revoked',
+          crowdPicksVisible: false,
+          resolvedAt: new Date(),
+          updatedAt: new Date(),
+        })
         .where(eq(playerClaims.id, claim.id));
     } else {
       await db
