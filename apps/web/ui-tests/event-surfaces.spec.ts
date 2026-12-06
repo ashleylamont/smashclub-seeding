@@ -13,6 +13,8 @@ test(
     await page.goto(`/play/${PLAN_ID}`);
     const card = page.locator('article.ops-match').filter({ hasText: PLAYER_NAME }).first();
     await expect(card).toBeVisible();
+    const caption = card.locator('.ops-match-meta > span').first();
+    await expect(caption).toHaveText('upper Pool A · 1 v 2');
     const submit = card.getByRole('button', { name: /Submit score/ });
     const scores = card.getByRole('spinbutton');
     await expect(submit).toBeDisabled();
