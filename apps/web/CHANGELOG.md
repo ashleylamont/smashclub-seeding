@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.23.19
+
+### Patch Changes
+
+- 6 December 2026 · **Maintenance** · Let maintainers ask Codex to triage the issue queue and deliver reviewed draft PRs. Add a glossary of tournament and ranking terms and an index of architecture decisions. [#650](https://github.com/ashleylamont/smashclub-seeding/pull/650) · [build 241a69b](https://github.com/ashleylamont/smashclub-seeding/commit/241a69bbabdc1704c8093c8291925f1c62d2da8f)
+
 ## 0.23.18
 
 ### Patch Changes
