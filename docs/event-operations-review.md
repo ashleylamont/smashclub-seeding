@@ -30,9 +30,16 @@ These synthetic accounts exist only in the local harness. Its database resets wh
 
 ## OBS
 
-Add the overlay URL as a 1920×1080 browser source above the capture card. Auto shows tournament progress between sets and rotates pages every 10 seconds. If a confirmed result is available, Auto opens on Recent results after gameplay. Available fighter portraits show current profile mains. Use `?presentation=gameplay` to keep gameplay visible between sets, or `?presentation=progress` to keep the progress scene. The gameplay aperture is approximately x=384, y=140, width=1498, height=842 (16:9). Position/scale the capture source underneath it. The overlay itself is transparent in that region.
+1. In **Broadcast**, open a browser source preview such as **Automatic intermission overlay** or **Gameplay-only overlay**. Open **Display setup**, then **Use with OBS**.
+2. Under **Capture layout**, choose a **Gameplay aspect ratio** of 16:9, 4:3, 3:2 or 1:1. Turn on **Camera opening** to leave space for a second video source. Choose a **Camera aspect ratio** of 16:9, 4:3, 1:1 or 9:16 independently.
+3. Select **Copy OBS source URL**. Paste the URL into a Browser Source set to your stream canvas, usually 1920×1080. Keep the canvas dimensions when changing either aspect ratio.
+4. Put the Browser Source above the gameplay and camera sources in OBS. Position and scale each video to its matching transparent opening. The camera sits in the left rail on landscape canvases and below gameplay in portrait. OBS handles the video inputs.
 
-`?station=Stage` focuses the scoreboard on that station; station IDs also work. The sidebar selects distinct available players. Screens refresh every five seconds. The treatment is bone, ink and vermilion, with condensed typography and a club-poster layout.
+Each URL keeps its own settings. The camera opening is off by default. Existing URLs using `captureWidth` or `captureHeight` retain their layout with the camera off. A camera layout uses 16:9 gameplay by default. Choosing a gameplay preset replaces the legacy dimensions in the copied URL.
+
+Auto shows tournament progress between sets and rotates pages every 10 seconds. If a confirmed result is available, Auto opens on Recent results after gameplay. Available fighter portraits show current profile mains. Use `?presentation=gameplay` to keep gameplay visible between sets, or `?presentation=progress` to keep the progress scene.
+
+`?station=Stage` focuses the scoreboard on that station. Station IDs also work. Screens refresh every five seconds.
 
 ## Restart locally
 

@@ -14,9 +14,11 @@ import './BroadcastResults.css';
 export function BroadcastResults({
   matches,
   announcement,
+  recentScope,
 }: {
   matches: readonly ResultMatch[];
   announcement: string;
+  recentScope?: { matches: readonly ResultMatch[]; limit: number };
 }) {
   const previous = useRef<readonly ResultMatch[] | null>(null);
   const [queue, setQueue] = useState<ResultNotice[]>([]);
@@ -53,7 +55,7 @@ export function BroadcastResults({
     const timer = window.setTimeout(() => setQueue((old) => old.slice(1)), 8000);
     return () => window.clearTimeout(timer);
   }, [activeKey]);
-  const recent = recentResults(matches);
+  const recent = recentResults(recentScope?.matches ?? matches, recentScope?.limit);
   return (
     <div className="broadcast-results">
       <div className="broadcast-recent" aria-label="Recent match outcomes">

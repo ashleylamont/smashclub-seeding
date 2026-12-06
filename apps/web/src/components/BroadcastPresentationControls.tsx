@@ -63,7 +63,7 @@ export function BroadcastPresentationControls({
       </label>
       <p className="muted">Reduced motion keeps pages manual.</p>
       <label>
-        Recent results in the gameplay sidebar
+        Recent gameplay results
         <Select value={recentCount} onValueChange={(value) => onRecentCount(Number(value))}>
           <SelectItem value={1}>1 set</SelectItem>
           <SelectItem value={2}>2 sets</SelectItem>

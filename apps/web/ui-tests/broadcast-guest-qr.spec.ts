@@ -54,9 +54,7 @@ for (const theme of ['dark', 'light'] as const)
       await expect(page.getByLabel('Current match')).toContainText(match.player1Name!);
       await setup.press('Enter');
       await expect(showQr).toBeChecked();
-      await dialog
-        .getByRole('combobox', { name: 'Recent results in the gameplay sidebar' })
-        .focus();
+      await dialog.getByRole('combobox', { name: 'Recent gameplay results' }).focus();
       await page.keyboard.press('Tab');
       await expect(showQr).toBeFocused();
       await page.keyboard.press('Space');
