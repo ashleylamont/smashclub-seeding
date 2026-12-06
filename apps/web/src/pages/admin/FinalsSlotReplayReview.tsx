@@ -11,6 +11,8 @@ import { UntakenCallRecovery, type UntakenCallDesk } from './UntakenCallRecovery
 type Input = Parameters<typeof trpc.eventOps.live.previewFinalsSlotReplay.query>[0];
 type Preview = Awaited<ReturnType<typeof trpc.eventOps.live.previewFinalsSlotReplay.query>>;
 type Consolation = NonNullable<Extract<Preview, { original: object }>['companion']>;
+type RecordedAdvancement = Extract<Preview, { recordedAdvancement: object }>['recordedAdvancement'];
+type RecordedRoute = Extract<RecordedAdvancement, { route: object }>;
 
 export function FinalsSlotReplayReview({
   score,
@@ -38,7 +40,9 @@ export function FinalsSlotReplayReview({
   const restoreReviewFocus = useRef(false);
   const openedCall = useRef<string | null>(null);
   useEffect(() => {
-    if (preview) summary.current?.focus();
+    if (!preview || !summary.current) return;
+    summary.current.focus({ preventScroll: true });
+    summary.current.scrollIntoView({ block: 'start' });
   }, [preview]);
   useEffect(() => {
     if (busy || disabled) return;
@@ -235,6 +239,7 @@ export function FinalsSlotReplayReview({
               />
             </>
           )}
+          <RecordedAdvancementReview preview={preview} name={name} />
           {!preview.allowed && (
             <>
               {canOpenCall && callIds.length && !callsStillOpen ? (
@@ -243,7 +248,7 @@ export function FinalsSlotReplayReview({
                 <Notice tone="warning">
                   {canOpenCall && callsStillOpen
                     ? 'Return this call, then refresh the finals review.'
-                    : preview.issues.join(' ')}
+                    : reviewIssue(preview)}
                 </Notice>
               )}
               {canOpenCall && (
@@ -322,6 +327,74 @@ function ConsolationReview({
           {pairing.downstream.map(({ label }) => label).join(', ')}
         </p>
       )}
+    </>
+  );
+}
+
+const recordedRouteIssues = {
+  retention_required:
+    'Correcting this pool result requires a separate ruling to keep the recorded advancement.',
+  settle_match:
+    'Finish or report the set with its recorded opponents before reviewing this change.',
+  resolve_report: 'Resolve the score report on the recorded route, then refresh this review.',
+  return_call: 'Return the untaken call from Run matches, then refresh this review.',
+} satisfies Record<RecordedRoute['status'], string>;
+
+const recordedMatchStates = {
+  played: 'Played',
+  in_progress: 'In progress',
+  interrupted: 'Started · awaiting result',
+  called: 'Called',
+  unplayed: 'Unplayed',
+  unresolved: 'Result unresolved',
+  bye: 'Bye',
+  forfeit: 'Forfeit',
+  no_contest: 'No contest',
+} satisfies Record<RecordedRoute['route'][number]['state'], string>;
+
+function reviewIssue(preview: Preview) {
+  const recorded = 'recordedAdvancement' in preview ? preview.recordedAdvancement : null;
+  if (!recorded) return preview.issues.join(' ');
+  return recorded.status === 'missing_evidence'
+    ? recorded.issue
+    : recordedRouteIssues[recorded.status];
+}
+
+function RecordedAdvancementReview({
+  preview,
+  name,
+}: {
+  preview: Preview;
+  name: (id: string | null) => string;
+}) {
+  const review = 'recordedAdvancement' in preview ? preview.recordedAdvancement : null;
+  if (!review || !('route' in review)) return null;
+  return (
+    <>
+      <h4>Recorded finals route</h4>
+      <ul className="ops-recorded-finals-route">
+        {review.route.map((match) => {
+          const score1 = match.score1 ?? match.liveScore1;
+          const score2 = match.score2 ?? match.liveScore2;
+          return (
+            <li key={match.matchId}>
+              <strong>{match.label}</strong> · {recordedMatchStates[match.state]}
+              {match.ratingEligible && ' · Eligible for ratings'}
+              <br />
+              {name(match.player1Id)}{' '}
+              {score1 === null || score2 === null ? (
+                'vs'
+              ) : (
+                <span className="mono">
+                  {score1}–{score2}
+                </span>
+              )}{' '}
+              {name(match.player2Id)}
+              {match.currentReportPending && <div>Score report awaiting review</div>}
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { decide, reduceDecision, TournamentConflict } from './domain';
 import { reviewFinalsSlotReplay, type ReplayScore } from './finalsSlotReplay';
+import { previewRecordedAdvancement } from './recordedAdvancementPreview';
 import { reviewPlayoffPoolScore } from './poolGameCorrection';
 import type { TournamentState } from './schemas';
 
@@ -36,6 +37,18 @@ export function previewFinalsSlotReplay(
       if (!(error instanceof TournamentConflict)) throw error;
       return { ...review.preview, issues: [error.message] };
     }
+  }
+  if (
+    reviewVersion === 3 &&
+    !review.preview.allowed &&
+    review.preview.qualifierChanges.length === 1
+  ) {
+    const recordedAdvancement = previewRecordedAdvancement(
+      state,
+      score,
+      review.preview.qualifierChanges[0]!,
+    );
+    if (recordedAdvancement) return { ...review.preview, recordedAdvancement };
   }
   if (!('returnCallCandidate' in review) || !review.returnCallCandidate) return review.preview;
   const call = state.matches.find(({ id }) => id === review.returnCallCandidate);

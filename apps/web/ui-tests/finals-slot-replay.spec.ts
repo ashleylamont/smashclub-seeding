@@ -254,6 +254,95 @@ for (const theme of ['dark', 'light'] as const)
         await expect(apply).toHaveCount(0);
         expect(submissions).toHaveLength(0);
 
+        if (!reciprocal) {
+          const opening = {
+            matchId: 'original',
+            label: 'Upper Championship Semi-final',
+            revision: 3,
+            state: 'played' as const,
+            started: true,
+            player1Id: alice,
+            player2Id: chris.id,
+            score1: 2,
+            score2: 1,
+            liveScore1: null,
+            liveScore2: null,
+            winnerId: alice,
+            completedAt: Date.parse('2026-10-03T23:59:00.000Z'),
+            ratingEligible: true,
+            currentReportPending: false,
+            feeder: null,
+            reports: [],
+          };
+          preview = {
+            allowed: false,
+            issues: ['A downstream pairing has already been called, started or resolved.'],
+            qualifierChanges: [changed],
+            entrantNames,
+            recordedAdvancement: {
+              status: 'settle_match',
+              correction: {
+                matchId: match.id,
+                before: { revision, winnerId: alice, score1: 2, score2: 0 },
+                after: { winnerId: bea, score1: 2, score2: 3 },
+              },
+              pool: {
+                id: changed.poolId,
+                revision: 5,
+                beforeOrder: [chris.id, alice, bea, opponent.id],
+                afterOrder: [chris.id, bea, alice, opponent.id],
+              },
+              qualifier: { ...changed, openingMatchId: opening.matchId, openingSide: 'player1' },
+              route: [
+                opening,
+                {
+                  ...opening,
+                  matchId: 'final',
+                  label: 'Upper Championship Final',
+                  player2Id: opponent.id,
+                  state: 'in_progress',
+                  score1: null,
+                  score2: null,
+                  liveScore1: 1,
+                  liveScore2: 0,
+                  winnerId: null,
+                  completedAt: null,
+                  ratingEligible: false,
+                  feeder: { matchId: opening.matchId, side: 'player1' },
+                },
+              ],
+              evidenceHash: 'c'.repeat(64),
+            },
+          };
+          await card.getByRole('button', { name: 'Refresh finals review' }).press('Enter');
+          await expect(details).toBeFocused();
+          await expect(details).toContainText('Recorded finals route');
+          await expect
+            .poll(() =>
+              details.evaluate((review) => {
+                const tabs = document.querySelector('.ops-workspace-nav')!;
+                return review.getBoundingClientRect().top >= tabs.getBoundingClientRect().bottom;
+              }),
+            )
+            .toBe(true);
+          await expect(details).toContainText(`${entrantNames[alice]} 2–1 ${chris.name}`);
+          await expect(details).toContainText(
+            `${entrantNames[alice]} 1–0 ${entrantNames[opponent.id]}`,
+          );
+          await expect(details).toContainText(
+            'Finish or report the set with its recorded opponents',
+          );
+          await expect(apply).toHaveCount(0);
+          await expect(card.getByRole('spinbutton').last()).toHaveValue('3');
+          await checkRoute(page);
+          await details.screenshot({ path: testInfo.outputPath('recorded-finals-route.png') });
+          await page.screenshot({
+            path: testInfo.outputPath('started-finals-route-review.png'),
+            fullPage: true,
+            style: readFileSync(bracketCaptureOptions.stylePath, 'utf8'),
+          });
+        }
+
         preview = approved;
         await card.getByRole('button', { name: 'Refresh finals review' }).press('Enter');
         await expect(details).toContainText(
@@ -399,7 +488,7 @@ for (const theme of ['dark', 'light'] as const)
           expect(submissions[1]?.command).toMatchObject({ revisionToken: 'b'.repeat(64) });
         }
         expect(submissions.at(-1)).toEqual(submissions.at(-2));
-        expect(previews).toHaveLength(reciprocal ? 4 : 2);
+        expect(previews).toHaveLength(reciprocal ? 4 : 3);
         for (const input of previews)
           expect(input).toEqual({
             planId: PLAN_ID,
