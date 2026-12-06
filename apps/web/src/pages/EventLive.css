@@ -549,13 +549,17 @@
 .broadcast-twitch-short {
   display: none;
 }
-.broadcast-topline.has-twitch-link > span:nth-child(2) {
+.broadcast-topline.has-twitch-link > span:nth-child(2),
+:where(.event-overlay:has(> .overlay-setup-toggle:not([hidden], [data-preview])))
+  .broadcast-topline
+  > span:nth-child(2) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Leave room for the separately positioned Display setup trigger. */
-.event-overlay:has(> .overlay-setup-toggle:not([hidden])) .broadcast-topline.has-twitch-link {
+/* Leave room for the Display setup trigger when it shares the gameplay header. */
+:where(.event-overlay:has(> .overlay-setup-toggle:not([hidden], [data-preview])))
+  .broadcast-topline {
   padding-right: max(2vw, calc(1vw + 6.5rem));
 }
 .broadcast-matchup {
@@ -789,6 +793,9 @@
   .event-overlay .broadcast-topline > span:last-child {
     display: none;
   }
+  .event-overlay .broadcast-topline:not(.has-twitch-link) {
+    padding-right: 2vw;
+  }
   .broadcast-topline.has-twitch-link {
     gap: var(--s2);
   }
@@ -805,7 +812,8 @@
   }
 }
 @media (max-width: 540px) {
-  .event-overlay:has(> .overlay-setup-toggle:not([hidden])) .broadcast-topline.has-twitch-link {
+  :where(.event-overlay:has(> .overlay-setup-toggle:not([hidden], [data-preview])))
+    .broadcast-topline.has-twitch-link {
     padding-right: calc(1vw + 5.25rem);
   }
   .broadcast-topline .broadcast-twitch-link {
@@ -1197,9 +1205,6 @@
   --capture-height: min(43.875vw, calc((100vh - var(--preview-toolbar-height)) * 0.78));
   --capture-width: calc(var(--capture-height) * 16 / 9);
   border-block-start: var(--preview-toolbar-height) solid var(--surface);
-}
-.event-overlay:has(> .overlay-setup-toggle[data-preview]) .broadcast-topline.has-twitch-link {
-  padding-right: 2vw;
 }
 .overlay-setup-toggle[data-preview] {
   position: fixed;

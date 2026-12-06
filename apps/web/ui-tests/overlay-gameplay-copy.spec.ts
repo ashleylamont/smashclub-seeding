@@ -72,3 +72,79 @@ for (const [width, height] of [
     expect(await layout()).toEqual(idleLayout);
     expect(unexpected).toEqual([]);
   });
+
+for (const [width, height] of [
+  [1280, 720],
+  [1920, 1080],
+] as const)
+  for (const controls of ['default', '0', 'preview'] as const)
+    test(`OBS gameplay at ${width}x${height} keeps the site label readable with ${controls} controls`, async ({
+      page,
+    }, testInfo) => {
+      const { unexpected } = await mockEvent(page);
+      await page.setViewportSize({ width, height });
+      const source = `/overlay/${PLAN_ID}?station=Stage&presentation=gameplay&guestQr=0`;
+      await page.goto(controls === 'default' ? source : `${source}&controls=${controls}`);
+      await expect(page.getByText('PLAYING NOW')).toBeVisible();
+      await expect(
+        page.getByRole('region', { name: 'Transparent game capture area' }),
+      ).toBeVisible();
+
+      const site = page.getByText('nemesis.ashl.dev', { exact: true });
+      const trigger = page.getByRole('button', { name: 'Display setup', exact: true });
+      await expect(site).toBeVisible();
+      await expect(site).toBeInViewport({ ratio: 1 });
+      await ready(page);
+      await page.screenshot({
+        path: testInfo.outputPath('obs-gameplay.png'),
+        omitBackground: true,
+      });
+
+      const label = (await site.boundingBox())!;
+      if (controls === 'default') {
+        await expect(trigger).toBeVisible();
+        expect(label.x + label.width).toBeLessThan((await trigger.boundingBox())!.x);
+      } else {
+        expect(label.x + label.width).toBeCloseTo(width * 0.98, 0);
+        if (controls === 'preview') {
+          await expect(trigger).toBeVisible();
+          const toolbarTrigger = (await trigger.boundingBox())!;
+          expect(toolbarTrigger.y + toolbarTrigger.height).toBeLessThan(label.y);
+        } else {
+          await expect(trigger).toHaveCount(0);
+        }
+      }
+      expect(unexpected).toEqual([]);
+    });
+
+test('A long gameplay station label leaves the site and setup readable above the phone breakpoint', async ({
+  page,
+}, testInfo) => {
+  const { snapshot, unexpected } = await mockEvent(page);
+  const station = snapshot.stations.find(({ name }) => name === 'Stage')!;
+  station.name = 'W'.repeat(60);
+  await page.setViewportSize({ width: 701, height: 394 });
+  await page.goto(`/overlay/${PLAN_ID}?station=${station.id}&presentation=gameplay&guestQr=0`);
+
+  const site = page.getByText('nemesis.ashl.dev', { exact: true });
+  const trigger = page.getByRole('button', { name: 'Display setup', exact: true });
+  const stationLabel = page.getByText(`${station.name} / ROUND ROBIN`, { exact: true });
+  await expect(page.getByText('PLAYING NOW')).toBeVisible();
+  await expect(stationLabel).toBeVisible();
+  await expect(trigger).toBeVisible();
+  await ready(page);
+  await page.screenshot({
+    path: testInfo.outputPath('obs-long-station.png'),
+    omitBackground: true,
+  });
+
+  await expect(site).toBeInViewport({ ratio: 1 });
+  const label = (await site.boundingBox())!;
+  expect(label.x + label.width).toBeLessThan((await trigger.boundingBox())!.x);
+  expect(
+    await stationLabel.evaluate(
+      (element) => element.clientWidth < element.scrollWidth && element.clientWidth > 0,
+    ),
+  ).toBe(true);
+  expect(unexpected).toEqual([]);
+});
