@@ -8,7 +8,8 @@
   align-items: center;
 }
 
-.ops-match-grid > .ops-match:has(.ops-finals-replay-review[data-multiple-places]) {
+.ops-match-grid
+  > .ops-match:has(.ops-finals-replay-review[data-multiple-places], .ops-recorded-finals-route) {
   grid-column: 1 / -1;
   width: min(100%, 44rem);
 }
@@ -21,9 +22,15 @@
 .ops-finals-replay-review {
   display: grid;
   gap: var(--s2);
+  scroll-margin-block-start: calc(var(--nav-h, 0px) + var(--touch-target) + var(--s3));
 }
 .ops-finals-replay-review > :is(p, h4, ul) {
   margin: 0;
+}
+.ops-recorded-finals-route {
+  display: grid;
+  gap: var(--s2);
+  overflow-wrap: anywhere;
 }
 
 .ops-pool-draw-description {

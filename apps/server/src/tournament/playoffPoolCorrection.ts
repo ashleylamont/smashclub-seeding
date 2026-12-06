@@ -44,7 +44,7 @@ export function usesFrozenMultiPoolFinals(state: TournamentState, pool: Pool) {
   );
 }
 
-function recordedPlayoffPool(before: TournamentState, poolId: string) {
+export function recordedPlayoffPool(before: TournamentState, poolId: string) {
   const baseline = before.baseline;
   const pool = before.pools.find(({ id }) => id === poolId);
   const singlePoolPlayoff = baseline?.structure === 'round_robin_finals';

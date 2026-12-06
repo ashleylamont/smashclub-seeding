@@ -88,6 +88,11 @@ export const nativeLiveRouter = router({
           ids.push(preview.original.player1Id, preview.original.player2Id);
           if (preview.companion) ids.push(preview.companion.player1Id, preview.companion.player2Id);
         }
+        if ('recordedAdvancement' in preview && 'route' in preview.recordedAdvancement) {
+          for (const match of preview.recordedAdvancement.route) {
+            ids.push(match.player1Id, match.player2Id);
+          }
+        }
         if (!ids.length) return { ...preview, entrantNames: {} };
         const names = publicEntrantNames(await ctx.db.select().from(players), state.entrants);
         return {
