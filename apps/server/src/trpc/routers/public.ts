@@ -158,7 +158,7 @@ export const publicRouter = router({
       /** Occasions the club has run, not brackets — a main+rookie night is one. */
       eventCount,
       activityPolicy,
-      crowdPicksEnabled: crowdPicksEnabled(ctx.env) && Boolean(ctx.nativeRuntime),
+      ...(ctx.nativeRuntime && crowdPicksEnabled(ctx.env) && { crowdPicksEnabled: true }),
       rows: rows.map(({ canonicalName, displayName, ...row }) => ({
         ...row,
         /** The public alias; the names it was derived from stay server-side. */

@@ -74,8 +74,7 @@ function SignedInCrowdPicks({
   const pick = useMutation({
     mutationFn: (input: Pick) => trpc.eventOps.crowdPicks.pick.mutate(input),
     onError: (error) => {
-      if (error.data?.code === 'CONFLICT' && error.message.startsWith('Odds changed.'))
-        setRefreshingQuote(true);
+      if (error.message.startsWith('Odds changed.')) setRefreshingQuote(true);
     },
     onSettled: async () => {
       await picks.refetch();
