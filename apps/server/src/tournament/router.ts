@@ -13,6 +13,7 @@ import { TournamentConflict } from './domain';
 import { nativeEventHistory } from './history';
 import { isCharacterSlug } from '@smashclub/shared';
 import { confirmMatchMain } from './matchMains';
+import { isCrowdPicksCommand } from './crowdPicks';
 
 const plan = z.object({ planId: z.uuid() });
 function runtime(ctx: TrpcContext) {
@@ -107,6 +108,11 @@ export const nativeLiveRouter = router({
     .input(plan.extend({ requestId: z.string().min(1).max(128), command: Command }))
     .mutation(({ ctx, input }) =>
       transport(async () => {
+        if (isCrowdPicksCommand(input.command.kind))
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Use the Crowd Picks rehearsal API.',
+          });
         if (input.command.kind === 'substituteDoublesMember')
           throw new TRPCError({
             code: 'BAD_REQUEST',

@@ -6,6 +6,7 @@ import { validateKnockoutBaseline } from './structureValidation';
 import { isKnockout, isSinglePool } from '@smashclub/shared';
 import { buildRoundRobin } from '@smashclub/tournament-formats';
 import { retireEvent } from './retirementDecision';
+import { closeCrowdPickWindows, decideCrowdPicks, isCrowdPicksCommand } from './crowdPicks';
 import { sealResults } from './results';
 import { memberIds, changeAvailability } from './entrants';
 import { dispatchMatch } from './scheduling';
@@ -196,19 +197,7 @@ function correctedScoreCommand(
     : null;
 }
 
-export function decide(
-  previous: TournamentState,
-  envelope: CommandEnvelope,
-): TournamentDecision | undefined {
-  const key = receiptKey(envelope.actorId, envelope.requestId);
-  const inputHash = envelope.inputHash ?? hash(envelope.command);
-  if (previous.receipts[key]) {
-    requireFact(
-      previous.receipts[key].hash === inputHash,
-      'Request identifier already used for a different command.',
-    );
-    return undefined;
-  }
+function requireCommandAvailable(previous: TournamentState, envelope: CommandEnvelope) {
   requireFact(previous.baseline, 'Baseline transfer has not completed.');
   requireFact(
     envelope.command.kind === 'retire' ||
@@ -218,7 +207,10 @@ export function decide(
   );
   const command = envelope.command;
   requireFact(
-    envelope.operator || command.kind === 'score' || command.kind === 'dispatch',
+    envelope.operator ||
+      command.kind === 'score' ||
+      command.kind === 'dispatch' ||
+      (command.kind === 'submitCrowdPick' && !envelope.guest),
     'Only an organiser can perform this action.',
   );
   requireFact(
@@ -239,15 +231,53 @@ export function decide(
         'addLateDoublesPair',
         'renameDoublesPair',
         'resetQueue',
+        'withdrawCrowdPick',
       ].includes(command.kind),
     'Relock before making live decisions.',
   );
+}
+
+function completeTournamentDecision(
+  previous: TournamentState,
+  next: TournamentState,
+  envelope: CommandEnvelope,
+  basis: Record<string, number>,
+) {
+  const { command } = envelope;
+  if (isCrowdPicksCommand(command.kind)) return;
+  if (command.kind !== 'broadcastSides')
+    completeCommandProgression(previous, next, envelope, basis);
+  requireWithdrawalScoreReview(previous, next, command);
+  closeCrowdPickWindows(next, envelope.at);
+}
+
+export function decide(
+  previous: TournamentState,
+  envelope: CommandEnvelope,
+): TournamentDecision | undefined {
+  const key = receiptKey(envelope.actorId, envelope.requestId);
+  const inputHash = envelope.inputHash ?? hash(envelope.command);
+  if (previous.receipts[key]) {
+    requireFact(
+      previous.receipts[key].hash === inputHash,
+      'Request identifier already used for a different command.',
+    );
+    return undefined;
+  }
+  requireCommandAvailable(previous, envelope);
+  const command = envelope.command;
+  const crowdPick = command.kind === 'submitCrowdPick';
   const next = structuredClone(previous);
   const basis: Record<string, number> = {};
   let reportId: string | null = null;
   let attendanceEffect: TournamentDecision['receipt']['attendanceEffect'];
   let replayEvidence: Pick<TournamentDecision, 'finalsReplayCompanion'> = {};
   switch (command.kind) {
+    case 'featureCrowdPick':
+    case 'withdrawCrowdPick':
+    case 'submitCrowdPick':
+      decideCrowdPicks(next, envelope);
+      break;
     case 'broadcastSides':
       changeBroadcastSides(next, command, basis);
       break;
@@ -379,9 +409,7 @@ export function decide(
     default:
       requireFact(additionalDecision(next, envelope, basis), 'Unsupported command.');
   }
-  if (command.kind !== 'broadcastSides')
-    completeCommandProgression(previous, next, envelope, basis);
-  requireWithdrawalScoreReview(previous, next, command);
+  completeTournamentDecision(previous, next, envelope, basis);
   const after: TournamentDecision['after'] = {};
   for (const field of [
     'lifecycle',
@@ -399,13 +427,14 @@ export function decide(
     'retirement',
     'broadcastSides',
     'supersededPlayedSets',
+    'crowdFeatures',
   ] as const) {
     if (hash(previous[field] ?? null) !== hash(next[field] ?? null))
       Object.assign(after, { [field]: next[field] });
   }
   if (command.kind === 'retire') after.entrants = structuredClone(next.entrants);
   return {
-    version: decisionFactVersion(previous, next, command),
+    version: after.crowdFeatures || crowdPick ? 11 : decisionFactVersion(previous, next, command),
     commandId: envelope.id,
     actorId: envelope.actorId,
     requestId: envelope.requestId,
@@ -427,7 +456,7 @@ export function decide(
     ],
     receipt: {
       hash: inputHash,
-      sequence: previous.sequence + 1,
+      sequence: crowdPick ? previous.sequence : previous.sequence + 1,
       reportId,
       commandId: envelope.id,
       ...(attendanceEffect ? { attendanceEffect } : {}),
@@ -439,9 +468,21 @@ export function reduceDecision(
   state: TournamentState,
   decision: TournamentDecision,
 ): TournamentState {
+  const { command } = decision;
   return {
     ...state,
     ...decision.after,
+    ...(command.kind === 'submitCrowdPick' && {
+      crowdPicks: [
+        ...(state.crowdPicks ?? []),
+        {
+          matchId: command.matchId,
+          entrantId: command.entrantId,
+          playerId: command.playerId,
+          actorId: decision.actorId,
+        },
+      ],
+    }),
     sequence: decision.receipt.sequence,
     receipts: { ...state.receipts, [decision.receiptKey]: decision.receipt },
   };

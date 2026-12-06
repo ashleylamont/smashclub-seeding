@@ -63,6 +63,7 @@ export type EventSnapshot = Omit<
 > & {
   publicCode?: number;
   callSnapshotVersion?: number;
+  crowdPicksRehearsal?: boolean;
   memberNames?: Record<string, string>;
   charactersPlayed?: Record<string, SetCharacterPick[]>;
   broadcastSides?: TournamentState['broadcastSides'];

@@ -27,6 +27,7 @@ import { schema, user, type Db } from '@smashclub/db';
 import { buildApp } from '../app';
 import { createAuth } from '../auth';
 import { loadEnv } from '../env';
+import { seedCrowdPicks } from './seedCrowdPicks';
 import { RecomputeTrigger } from '../recompute/trigger';
 import { seedDevData } from './seedFixtures';
 import { seedOperations } from './seedOperations';
@@ -68,6 +69,7 @@ export async function startDevHarness(
 
   const env = loadEnv({
     NODE_ENV: 'development',
+    CROWD_PICKS_PILOT: process.env.CROWD_PICKS_PILOT,
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
     DATABASE_URL: 'pglite://memory',
     BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
@@ -148,6 +150,10 @@ export async function startDevHarness(
   const historicalPlanId = await seedHistoricalEvent(db);
 
   await nativeRuntime.recover();
+  if (env.CROWD_PICKS_PILOT) {
+    await seedCrowdPicks(db, nativeRuntime, rehearsalPlanId, adminEmail);
+    log(`  Crowd Picks rehearsal: http://localhost:${webPort}/play/${rehearsalPlanId}`);
+  }
   const stopNative = startNativeWorker(nativeRuntime, db, (error) => app.log.error(error));
   await app.listen({ port, host: '127.0.0.1' });
   const url = `http://127.0.0.1:${port}`;

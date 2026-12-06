@@ -7,6 +7,7 @@ import { useParams } from '@tanstack/react-router';
 import { PlayerHubMatches } from '../components/PlayerHubMatches';
 import { PlayerHubBoard } from '../components/PlayerHubBoard';
 import { EventTwitchPromotion } from '../components/EventTwitchPromotion';
+import { CrowdPicks } from '../components/CrowdPicks';
 import { PoolRoundSchedule, PoolStationQueue } from '../components/PoolStationQueue';
 import {
   usePlayerEventHub,
@@ -89,6 +90,12 @@ function PlayerEventHubPage({ hub }: { hub: PlayerEventHub }) {
           closed={closed}
           interrupted={updatesInterrupted}
           now={now}
+        />
+        <CrowdPicks
+          enabled={data?.crowdPicksRehearsal}
+          planId={hub.planId}
+          session={hub.signedIn}
+          connected={!updatesInterrupted}
         />
         {empty && (
           <EmptyEventMatches

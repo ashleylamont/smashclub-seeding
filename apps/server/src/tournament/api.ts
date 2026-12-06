@@ -1,3 +1,4 @@
+import { crowdPicksRehearsalEnabled } from '../env';
 import { publicTwitchPromotion, readTwitchPromotion } from '../event-operations/twitchPromotion';
 import {
   publicBroadcastPresentation,
@@ -258,6 +259,9 @@ export class NativeEventApi {
     const open = nativeBroadcastOpen(state);
     return {
       ...snapshot,
+      ...(!privateView &&
+        crowdPicksRehearsalEnabled(this.ctx.env) &&
+        Boolean(state.crowdFeatures?.length) && { crowdPicksRehearsal: true }),
       publicCode: this.publicCode,
       ...publicTwitchPromotion(twitch, open),
       ...publicBroadcastPresentation(presentation, open),

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { adminProcedure, mergeRouters, router } from './trpc';
 import { feedbackCursor, listFeedback } from '../feedback';
 import { eventOpsRouter } from '../event-operations/router';
+import { crowdPicksRouter } from '../event-operations/crowdPicksRouter';
 import { adminRouter } from './routers/admin';
 import { meRouter } from './routers/me';
 import { publicRouter } from './routers/public';
@@ -14,7 +15,7 @@ const adminFeedbackRouter = router({
 
 export const appRouter = router({
   public: publicRouter,
-  eventOps: eventOpsRouter,
+  eventOps: mergeRouters(eventOpsRouter, router({ crowdPicks: crowdPicksRouter })),
   me: meRouter,
   admin: mergeRouters(adminRouter, adminFeedbackRouter),
 });

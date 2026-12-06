@@ -89,7 +89,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     trpcOptions: {
       router: appRouter,
       responseMeta({ paths }: { paths?: readonly string[] }) {
-        return paths?.includes('admin.feedbackInbox')
+        return paths?.includes('admin.feedbackInbox') || paths?.includes('eventOps.crowdPicks.view')
           ? { headers: new Headers({ 'Cache-Control': 'no-store' }) }
           : {};
       },
