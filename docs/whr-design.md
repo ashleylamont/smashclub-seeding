@@ -24,6 +24,32 @@ The app requests `verifiedFits: true` from the three public profile and history 
 
 The nightly rows are published with the corresponding completed recompute. The first startup after migration requests a backfill through the existing recompute queue while the last completed board remains available.
 
+## Original ratings editions
+
+A completed recompute retains a numeric edition of Rankings in `player_ratings`. Its recompute ID identifies the saved rank, displayed skill and uncertainty, attendance deduction, and club rating. The board joins current public aliases at read time. A saved edition preserves those numbers without preserving the names a visitor would have seen at the time.
+
+The current history charts read the latest run's reconstructed prefix estimates. A later run can reconstruct estimates for several imported nights even if only one board was published. A score correction can change a reconstructed estimate while the older numeric edition remains saved. An attendance policy change can produce two distinct boards for the same date and WHR input fingerprints. Native rating intents identify the run that acknowledged a result revision. A worker can acknowledge several revisions in one run, and other triggers can publish a board before that acknowledgement. These records alone leave the original edition for a club night unknown.
+
+### Selection policy for published history
+
+For [#98](https://github.com/ashleylamont/smashclub-seeding/issues/98), the original is the first numeric edition published for a particular UTC rating night. Use the exact saved recompute ID and require a durable association between that edition and the night.
+
+Start tracking when every canonical publishing path can record its coverage under the recompute lock. For nights after that cutover, record which rated days each successful run covered. Record an original association in the same transaction that completes a run explicitly publishing a night's board. The named night must be the run's latest rated day, have eligible results in the run, and have no earlier recorded coverage. A regular recompute can continue to publish the current board. If it covers a night first without an explicit designation, the original remains unknown. Nights on or before the cutover require contemporaneous evidence. The original pointer is assigned once and survives later result corrections, settings changes and retries. Retention must preserve the edition and its numeric rows.
+
+An organiser may identify a retained historical edition when a contemporaneous publication record establishes both the exact run and its standing as the original for that night. Leave the association empty when evidence is missing or ambiguous. Dates, row order, settings, scores, fit fingerprints and the oldest run still in storage can help investigate a candidate. A native receipt can establish which run processed a revision. Any of these can identify a candidate while leaving its original publication unverified. A bulk import creates no original associations for its earlier nights. A later reconstructed fit, or a new designation made while publishing a correction, cannot fill an unknown original.
+
+When the original is recorded, show **Original published edition** and read its values directly from the saved board. For a skill history comparison, use the raw estimate and matching uncertainty stored in that edition (`rating`, `rd`) alongside the current fit's retrospective estimate. A board detail can show the archived displayed skill and uncertainty (`skill_rating`, `skill_sd`), attendance deduction, club rating and published rank from the same edition. A club night with **Original edition unknown** has a gap in the original series and can still have a current retrospective estimate. A known edition where the player did not yet have a rating has a separate **No rating in this edition** state. Apply current public name and visibility rules when presenting the saved numeric rows.
+
+### Implementation checks
+
+- Verify a separate initial night publication and a correction. The current board and retrospective estimates can change, and the original edition still resolves to the first saved values.
+- Verify two nights imported in one batch. Any original designation applies only to the explicitly published night. The earlier night's reconstructed estimate remains available with its original edition unknown.
+- Verify two successful runs for the same day with identical fit fingerprints and different attendance policy. The designated recompute supplies the complete numeric edition.
+- Verify retries, failed publications and a concurrent settings recompute. A failed run cannot leave a designation. A retry or regular recompute cannot overwrite one.
+- Verify a native receipt covering a batch or a superseded revision, a rated player who missed the night, a player without a rating in the saved edition, and a later alias change.
+
+This records the decision for published history. The current charts continue to show reconstructed estimates. The publication association, public history view and club-member validation remain part of #98.
+
 ## Uncertainty, attendance and seeds
 
 Brownian drift (`whrDriftVariancePerDay`) widens uncertainty over unobserved elapsed time. The board evaluates everyone at the club's latest rated event. No invented decay matches are emitted. The point estimate, posterior uncertainty and evidence calibration retain the existing WHR mathematics.
