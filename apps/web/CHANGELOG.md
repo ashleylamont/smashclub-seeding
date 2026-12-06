@@ -10,7 +10,7 @@ Give gameplay most of the stream canvas and put the camera in the left rail. Set
 
 - 6 December 2026 · **Feature** · Fit a widescreen game, a 4:3 capture, or a separate camera into the same OBS scene. [#662](https://github.com/ashleylamont/smashclub-seeding/pull/662) · [build 2599212](https://github.com/ashleylamont/smashclub-seeding/commit/2599212f333b663d6a1a7f80734f8aca33fa52a6)
 
-  Open the overlay in a browser and go to **Display setup** → **Capture layout**. Set **Gameplay aspect ratio**, turn on **Camera opening** if you need it, then choose the camera shape and select **Copy OBS URL**.
+  Open the overlay in a browser and go to **Display setup** → **Use with OBS** → **Capture layout**. Set **Gameplay aspect ratio**. If you use a camera, turn on **Camera opening** and choose **Camera aspect ratio**. Select **Copy OBS source URL** when the preview fits.
 
   Paste that URL into the OBS Browser Source at your usual stream resolution. Place the game and camera sources beneath it so the feeds show through their own transparent openings.
 
