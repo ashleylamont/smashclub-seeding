@@ -59,6 +59,12 @@ const headToHeadRoute = createRoute({
   component: lazyRouteComponent(() => import('./pages/HeadToHeadPage'), 'HeadToHeadPage'),
 });
 
+const crowdPicksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/crowd-picks',
+  component: lazyRouteComponent(() => import('./pages/CrowdPicksPage'), 'CrowdPicksPage'),
+});
+
 const playerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/players/$playerId',
@@ -305,6 +311,7 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   playerRoute,
   headToHeadRoute,
+  crowdPicksRoute,
   tournamentsRoute,
   tournamentRoute,
   eventRoute,

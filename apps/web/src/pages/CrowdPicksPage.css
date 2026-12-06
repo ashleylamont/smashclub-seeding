@@ -1,0 +1,52 @@
+.crowd-standings-page {
+  display: grid;
+  gap: var(--s4);
+}
+
+.crowd-standings-page > p {
+  margin: 0;
+}
+
+.crowd-standings-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.crowd-standings-table :is(th, td) {
+  text-align: start;
+  border-block-end: 1px solid var(--border);
+  padding: var(--s2);
+}
+
+.crowd-standings-table :is(th, td):last-child {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.crowd-standings-table th[scope='row'] {
+  overflow-wrap: anywhere;
+}
+
+.crowd-standings-table a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+.crowd-standings-preference {
+  display: grid;
+  min-width: 0;
+  gap: var(--s2);
+}
+
+.crowd-standings-preference p {
+  margin: 0;
+}
+
+.crowd-standings-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 44px;
+}

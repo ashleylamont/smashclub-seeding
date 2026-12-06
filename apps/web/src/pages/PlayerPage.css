@@ -10,6 +10,21 @@
   gap: var(--s5);
 }
 
+.profile-crowd-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  border-block: 1px solid var(--border);
+  padding-block: var(--s3);
+}
+
+.profile-crowd-picks h2,
+.profile-crowd-picks p {
+  margin: 0;
+}
+
 .profile-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

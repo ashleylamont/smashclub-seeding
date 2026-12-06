@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import type { Session } from '../lib/auth';
 import { trpc } from '../lib/trpc';
 import { Button } from './ui/Button';
@@ -30,6 +31,7 @@ function statusText(set: FeaturedSet) {
   if (set.status === 'paused') return 'Picks paused';
   if (set.status === 'locked') return 'Picks closed · Waiting for the result';
   if (own) return `Pick saved for ${own.name}`;
+  if (set.isEntrant) return 'You can’t pick your own set';
   if (!set.canPick) return 'Picking is unavailable for this account';
   return 'Closes when play starts';
 }
@@ -61,6 +63,7 @@ function SignedInCrowdPicks({
   const stakeId = useId();
   const attempt = useRef<Pick | null>(null);
   const [selection, selectStake] = useState<{ matchId: string; stake: Stake }>();
+  const [refreshingQuote, setRefreshingQuote] = useState(false);
   const picks = useQuery({
     queryKey: ['crowdPicks', planId, session.user.id, session.session.id],
     queryFn: () => trpc.eventOps.crowdPicks.view.query({ planId }),
@@ -70,7 +73,14 @@ function SignedInCrowdPicks({
   });
   const pick = useMutation({
     mutationFn: (input: Pick) => trpc.eventOps.crowdPicks.pick.mutate(input),
-    onSettled: () => picks.refetch(),
+    onError: (error) => {
+      if (error.data?.code === 'CONFLICT' && error.message.startsWith('Odds changed.'))
+        setRefreshingQuote(true);
+    },
+    onSettled: async () => {
+      await picks.refetch();
+      setRefreshingQuote(false);
+    },
   });
   const featured = picks.data?.featured;
   const current = featured?.find((set) => set.closedAt === null) ?? featured?.at(-1);
@@ -96,6 +106,11 @@ function SignedInCrowdPicks({
   const stake = selection?.matchId === current.matchId ? selection.stake : 0;
   const canPick = current.status === 'open' && current.canPick;
   const showMarket = current.status === 'open' || current.status === 'locked';
+  const status = interrupted
+    ? 'Crowd Picks updates interrupted.'
+    : refreshingQuote
+      ? 'Odds changed. Refreshing returns…'
+      : statusText(current);
 
   function submit(entrantId: string, grossTenths: number | null) {
     if (!current || !canPick || interrupted || pick.isPending) return;
@@ -208,10 +223,15 @@ function SignedInCrowdPicks({
         </p>
       )}
       <p role="status">
-        {interrupted ? 'Crowd Picks updates interrupted.' : statusText(current)}
+        {status}
         {decided > 0 && ` · ${correct} of ${decided} correct`}
       </p>
       {pick.error && current.canPick && <Notice tone="danger">{pick.error.message}</Notice>}
+      <div>
+        <Button asChild variant="plain">
+          <Link to="/crowd-picks">Crowd Picks leaderboard</Link>
+        </Button>
+      </div>
     </section>
   );
 }

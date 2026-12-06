@@ -188,6 +188,7 @@ export function crowdPicksView(
     const picks = state.crowdPicks?.filter((pick) => pick.matchId === feature.matchId) ?? [];
     const own = picks.find((pick) => pick.actorId === actorId);
     const ownPick = own?.entrantId ?? null;
+    const isEntrant = pickerIds.has(feature.player1Id) || pickerIds.has(feature.player2Id);
     const market = crowdMarket(feature.forecast?.seedBps ?? 5000, feature.player1Id, picks);
     const { voided, winnerId } = crowdOutcome(feature, match);
     const open = feature.closedAt === null && match && canOpen(state, match, feature.stationId);
@@ -215,13 +216,13 @@ export function crowdPicksView(
       matchRevision: winnerId ? match!.revision : null,
       resultRevision: winnerId ? (state.result?.revision ?? null) : null,
       ownPick,
+      isEntrant,
       ownWager: own?.wager ? { stake: own.wager.stake, grossTenths: own.wager.grossTenths } : null,
       market: { ...market, source: feature.forecast?.source ?? 'even' },
       canPick: Boolean(
         open &&
         pickerIds.size &&
-        !pickerIds.has(feature.player1Id) &&
-        !pickerIds.has(feature.player2Id) &&
+        !isEntrant &&
         !picks.some((pick) => pick.actorId === actorId || pickerIds.has(pick.playerId)),
       ),
     };

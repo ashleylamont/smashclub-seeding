@@ -21,6 +21,14 @@ Nemesis also supports fixed-pair **2v2 doubles**, open round robins, and open po
 
 Open **Run event** from the planner. Set up stations and pool queues, assign TOs, and control which pools can play. TOs can start matches, save live game counts, confirm results and review attendee reports. An in-progress score does not become a rating result. Signed-in attendees can report under the event policy; guests use a revocable QR pass. The public **Event night** hub lists published events and provides pools, queues and results without requiring a login. See [event desk and displays](event-night-refinements.md) and [guest reporting and disputes](guest-event-night.md).
 
+### Feature a set in Crowd Picks
+
+For a published Nemesis singles event using shared dispatch, open **Broadcast** and choose a ready or called pairing at an eligible reserved station. Open Crowd Picks for the pairing before play starts. Feature one set at a time. Starting the set or receiving a report closes picks. A withdrawn pick window or an official non-played result returns any play points staked on that set.
+
+Spectators with verified player profiles can pick in **Event Night**. Each event starts with 30 play points. A recorded played set earns three more once per event. Free picks are always available. An accepted stake keeps the return shown when it was placed, including the stake itself.
+
+Spectators can enable **Show my Crowd Picks stats publicly** on the **Crowd Picks leaderboard**. The leaderboard ranks opted-in spectators once they have eight settled picks and uses up to their latest 12. Their profile shows recent accuracy and a rank when eligible. Individual picks and point balances are private.
+
 ### Create pool finals
 
 With seeding based on pool place and Whole-History Rating (WHR), you can start ready finals while other pools are still playing. Open **Standings / draw**.

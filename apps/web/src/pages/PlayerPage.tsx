@@ -331,6 +331,24 @@ function PlayerProfile({ data }: { data: PlayerData }) {
         )}
       </dl>
 
+      {data.crowdPicks && (
+        <section className="profile-crowd-picks" aria-labelledby="profile-crowd-picks-heading">
+          <div>
+            <h2 id="profile-crowd-picks-heading">Crowd Picks</h2>
+            <p>
+              <strong className="num">
+                {data.crowdPicks.correct} of {data.crowdPicks.decided}
+              </strong>{' '}
+              recent picks correct
+              {data.crowdPicks.rank !== null && ` · Rank ${data.crowdPicks.rank}`}
+            </p>
+          </div>
+          <Button asChild>
+            <Link to="/crowd-picks">Crowd Picks leaderboard</Link>
+          </Button>
+        </section>
+      )}
+
       {rating?.isProvisional && (
         <p className="banner banner-info provisional-note">
           Your rating stays provisional until you meet the minimums for rated sets and club nights
