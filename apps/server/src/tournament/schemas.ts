@@ -270,12 +270,24 @@ export const Receipt = z.object({
   commandId: id.optional(),
   attendanceEffect: z.object({ addedMatches: revision, affectedMatches: revision }).optional(),
 });
+const CrowdForecast = z.object({
+  player1Id: id,
+  player2Id: id,
+  seedBps: revision.min(2000).max(8000),
+  source: z.enum(['forecast', 'even']),
+});
+export const CrowdWager = z.object({
+  stake: z.literal([1, 3]),
+  grossTenths: revision,
+  quoteRevision: revision,
+});
 const CrowdFeature = z.object({
   matchId: id,
   player1Id: id,
   player2Id: id,
   stationId: id,
   closedAt: z.number().nullable(),
+  forecast: CrowdForecast.optional(),
   voidedFor: z.enum(['withdrawn', 'pairing_changed', 'event_ended']).optional(),
 });
 const CrowdPick = z.object({
@@ -283,6 +295,7 @@ const CrowdPick = z.object({
   entrantId: id,
   playerId: id,
   actorId: z.string(),
+  wager: CrowdWager.optional(),
 });
 export const LiveState = z.object({
   crowdFeatures: z.array(CrowdFeature).optional(),
@@ -423,9 +436,16 @@ export const Command = z.discriminatedUnion('kind', [
     stationId: id,
     expectedMatchRevision: revision,
     expectedResourceRevision: revision,
+    forecast: CrowdForecast.optional(),
   }),
   z.object({ kind: z.literal('withdrawCrowdPick'), matchId: id }),
-  z.object({ kind: z.literal('submitCrowdPick'), matchId: id, entrantId: id, playerId: id }),
+  z.object({
+    kind: z.literal('submitCrowdPick'),
+    matchId: id,
+    entrantId: id,
+    playerId: id,
+    wager: CrowdWager.optional(),
+  }),
   ...additionalCommands,
 ]);
 export const Envelope = z.object({

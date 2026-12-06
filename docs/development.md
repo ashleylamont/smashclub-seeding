@@ -28,7 +28,11 @@ WEB_DIST_DIR="$PWD/apps/web/dist" pnpm dev:harness
 
 Run `CROWD_PICKS_PILOT=true pnpm dev`. Sign in as **Event player** and open **Nemesis · Rehearsal Night** from Event Night. Pick a winner for the featured set while it is open. In a separate browser profile, sign in as **Event organiser**, open Broadcast for the same event and start the featured pairing on Setup 2 before the first game. The player card closes picks when play begins and shows the player's result after a score is recorded.
 
-The rehearsal supports free picks and personal event accuracy. It requires an approved player profile and accepts one pick across accounts linked to that profile. It also checks the signed-in account and blocks both entrants from picking. Picks are private to the account that placed them. A score report closes picks even when there was no recorded start. A corrected official result changes the tally and a non-played set is excluded.
+Leave **Stake** on **Free**, or choose **1 point** or **3 points** from the event's 30 practice points. Playing a recorded set grants three more points once. The card shows each side's current odds, anonymous pick count, and total points staked. For two spectator views, use **Event player** and **Player (profile claim)** in separate profiles. The seeded pilot links both sample accounts.
+
+The opening odds use the published match forecast within a 20–80% range and start at 50/50 when a forecast is unavailable. Stakes move the next offer. A saved pick keeps its total return, including the stake, up to five times the stake. A changed offer requires a fresh choice. The recorded set result settles the pick. A correction updates the wallet from the new ruling, a void returns reserved points, and available points stop at zero.
+
+The rehearsal requires an approved player profile and accepts one pick across accounts linked to that profile. It blocks both entrants from picking on their own set. Individual picks are private to the account that placed them. A score report closes picks even when there was no recorded start.
 
 The server flag is off by default. Production rejects these procedures even when the flag is set. The seeded pairing is for the in-memory rehearsal. Other development sessions can use the signed-in organiser procedures `eventOps.crowdPicks.feature` and `eventOps.crowdPicks.withdraw` for a published native singles event with a named reserved station.
 

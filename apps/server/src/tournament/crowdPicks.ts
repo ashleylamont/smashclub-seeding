@@ -1,5 +1,6 @@
 import { dispatchAvailability, isReserved, sharedDispatch } from './dispatch';
 import { requireFact } from './facts';
+import { crowdMarket } from './crowdMarket';
 import type { CommandEnvelope, Match, TournamentState } from './schemas';
 
 type Feature = NonNullable<TournamentState['crowdFeatures']>[number];
@@ -39,6 +40,38 @@ function canOpen(state: TournamentState, match: Match, stationId: string) {
   );
 }
 
+function crowdOutcome(feature: Feature, match: Match | undefined) {
+  const voided =
+    Boolean(feature.voidedFor) ||
+    !samePairing(feature, match) ||
+    (match.status === 'complete' && match.outcome !== 'played');
+  const winnerId = !voided && match?.status === 'complete' ? match.winnerId : null;
+  return { voided, winnerId };
+}
+
+function availableTenths(state: TournamentState, playerIds: ReadonlySet<string>) {
+  const participated = [
+    ...state.matches,
+    ...(state.supersededPlayedSets ?? []).map(({ match }) => match),
+  ].some(
+    (match) =>
+      match.outcome === 'played' &&
+      [match.player1Id, match.player2Id].some((id) => id && playerIds.has(id)),
+  );
+  let balance = 300 + (participated ? 30 : 0);
+  for (const pick of state.crowdPicks ?? []) {
+    if (!pick.wager || !playerIds.has(pick.playerId)) continue;
+    const feature = state.crowdFeatures?.find((row) => row.matchId === pick.matchId);
+    if (!feature) continue;
+    const match = state.matches.find((row) => row.id === pick.matchId);
+    const { voided, winnerId } = crowdOutcome(feature, match);
+    if (voided) continue;
+    balance -= 10 * pick.wager.stake;
+    if (winnerId === pick.entrantId) balance += pick.wager.grossTenths;
+  }
+  return Math.max(0, balance);
+}
+
 export function decideCrowdPicks(state: TournamentState, envelope: CommandEnvelope) {
   const command = envelope.command;
   if (command.kind === 'featureCrowdPick') {
@@ -54,6 +87,12 @@ export function decideCrowdPicks(state: TournamentState, envelope: CommandEnvelo
         canOpen(state, match, command.stationId),
       'Choose a confirmed native singles pairing that has not started on an eligible named station.',
     );
+    const { forecast } = command;
+    requireFact(
+      !forecast ||
+        (forecast.player1Id === match.player1Id && forecast.player2Id === match.player2Id),
+      'The featured pairing changed. Refresh before opening picks.',
+    );
     const features = (state.crowdFeatures ??= []);
     requireFact(
       !features.some((feature) => feature.matchId === match.id || feature.closedAt === null),
@@ -65,6 +104,7 @@ export function decideCrowdPicks(state: TournamentState, envelope: CommandEnvelo
       player2Id: match.player2Id,
       stationId: command.stationId,
       closedAt: null,
+      ...(forecast && { forecast }),
     });
     return;
   }
@@ -98,6 +138,21 @@ export function decideCrowdPicks(state: TournamentState, envelope: CommandEnvelo
     ),
     'You already have a pick for this set.',
   );
+  if (command.wager) {
+    const { wager } = command;
+    const picks = state.crowdPicks?.filter((pick) => pick.matchId === feature.matchId) ?? [];
+    const market = crowdMarket(feature.forecast?.seedBps ?? 5000, feature.player1Id, picks);
+    const quote =
+      market.sides[command.entrantId === feature.player1Id ? 0 : 1].returnsTenths[wager.stake];
+    requireFact(
+      wager.quoteRevision === market.revision && wager.grossTenths === quote,
+      'Odds changed. Review the new return and pick again.',
+    );
+    requireFact(
+      availableTenths(state, pickerIds) >= wager.stake * 10,
+      'You do not have enough points for that stake.',
+    );
+  }
 }
 
 // Called after the normal tournament decision so reports, result corrections and
@@ -131,10 +186,10 @@ export function crowdPicksView(
   const featured = (state.crowdFeatures ?? []).map((feature) => {
     const match = state.matches.find((row) => row.id === feature.matchId);
     const picks = state.crowdPicks?.filter((pick) => pick.matchId === feature.matchId) ?? [];
-    const ownPick = picks.find((pick) => pick.actorId === actorId)?.entrantId ?? null;
-    const voided =
-      feature.voidedFor || (match?.status === 'complete' && match.outcome !== 'played');
-    const winnerId = !voided && match?.status === 'complete' ? match.winnerId : null;
+    const own = picks.find((pick) => pick.actorId === actorId);
+    const ownPick = own?.entrantId ?? null;
+    const market = crowdMarket(feature.forecast?.seedBps ?? 5000, feature.player1Id, picks);
+    const { voided, winnerId } = crowdOutcome(feature, match);
     const open = feature.closedAt === null && match && canOpen(state, match, feature.stationId);
     const status = voided
       ? 'void'
@@ -160,6 +215,8 @@ export function crowdPicksView(
       matchRevision: winnerId ? match!.revision : null,
       resultRevision: winnerId ? (state.result?.revision ?? null) : null,
       ownPick,
+      ownWager: own?.wager ? { stake: own.wager.stake, grossTenths: own.wager.grossTenths } : null,
+      market: { ...market, source: feature.forecast?.source ?? 'even' },
       canPick: Boolean(
         open &&
         pickerIds.size &&
@@ -169,5 +226,6 @@ export function crowdPicksView(
       ),
     };
   });
-  return { featured, tally };
+  const wallet = pickerIds.size ? { availableTenths: availableTenths(state, pickerIds) } : null;
+  return { featured, tally, wallet };
 }

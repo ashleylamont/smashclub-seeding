@@ -5,6 +5,9 @@ import { z } from 'zod';
 import { crowdPicksRehearsalEnabled } from '../env';
 import { historicalPlayerIds, lockPlayerRows, playerIdResolver } from '../identity/playerIds';
 import { crowdPicksView } from '../tournament/crowdPicks';
+import { crowdForecast } from '../tournament/crowdForecast';
+import { CrowdWager } from '../tournament/schemas';
+import { requireOperator } from './access';
 import { hash, TournamentConflict } from '../tournament/facts';
 import { publicEntrantNames } from '../tournament/entrants';
 import { authedProcedure, router, type TrpcContext } from '../trpc/trpc';
@@ -75,10 +78,18 @@ export const crowdPicksRouter = router({
     .mutation(({ ctx, input: { planId, requestId, ...feature } }) => {
       const runtime = rehearsalRuntime(ctx);
       return transport(async () => {
-        await runtime.command(ctx.user, planId, requestId, {
-          kind: 'featureCrowdPick',
-          ...feature,
-        });
+        await requireOperator(ctx.db, planId, ctx.user);
+        const state = await runtime.state(planId);
+        const match = state.matches.find((row) => row.id === feature.matchId);
+        const intent = { kind: 'featureCrowdPick' as const, ...feature };
+        await runtime.command(
+          ctx.user,
+          planId,
+          requestId,
+          { ...intent, forecast: await crowdForecast(ctx.db, match) },
+          // Match the intent saved by versions that featured sets before forecasts.
+          hash(intent),
+        );
       });
     }),
   withdraw: authedProcedure.input(request).mutation(({ ctx, input }) => {
@@ -91,7 +102,7 @@ export const crowdPicksRouter = router({
     });
   }),
   pick: authedProcedure
-    .input(request.extend({ entrantId: z.uuid() }))
+    .input(request.extend({ entrantId: z.uuid(), wager: CrowdWager.optional() }))
     .mutation(({ ctx, input }) => {
       const runtime = rehearsalRuntime(ctx);
       // Merges lock players before adjusting claims. Use the same lock order,
@@ -126,6 +137,7 @@ export const crowdPicksRouter = router({
               matchId: input.matchId,
               entrantId: input.entrantId,
               playerId,
+              wager: input.wager,
             },
             hash(input),
             tx,

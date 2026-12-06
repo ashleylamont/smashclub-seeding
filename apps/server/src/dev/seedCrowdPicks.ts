@@ -1,6 +1,7 @@
-import { user, type Db } from '@smashclub/db';
+import { playerClaims, players, user, type Db } from '@smashclub/db';
 import { eq } from 'drizzle-orm';
 import { dispatchAvailability } from '../tournament/dispatch';
+import { crowdForecast } from '../tournament/crowdForecast';
 import type { NativeRuntime } from '../tournament/runtime';
 
 export async function seedCrowdPicks(
@@ -33,5 +34,14 @@ export async function seedCrowdPicks(
     stationId: station.id,
     expectedResourceRevision: state.settings.resourceRevision,
     expectedMatchRevision: match.revision,
+    forecast: await crowdForecast(db, match),
   });
+  const [spectator] = await db.select().from(user).where(eq(user.email, 'player@smashclub.dev'));
+  const claim = (await db.select().from(players)).find(
+    (row) => row.status === 'active' && !state.entrants.some((entry) => entry.playerId === row.id),
+  );
+  if (spectator && claim)
+    await db
+      .insert(playerClaims)
+      .values({ userId: spectator.id, playerId: claim.id, status: 'approved' });
 }

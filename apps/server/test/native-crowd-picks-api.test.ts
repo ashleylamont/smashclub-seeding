@@ -234,4 +234,118 @@ describe('Crowd Picks rehearsal API', () => {
     });
     expect((await runtime.state(planId)).crowdPicks).toMatchObject([{ playerId: source!.id }]);
   });
+
+  it('quotes both sides, rejects stale stakes and settles the locked returns after a correction', async () => {
+    const { planId, feature, match, command } = await setup();
+    const event = await runtime.state(planId);
+    const spectators = event.entrants
+      .filter(({ playerId }) => playerId !== match.player1Id && playerId !== match.player2Id)
+      .slice(0, 2);
+    const [a, b] = await Promise.all(
+      spectators.map(async ({ playerId }) => caller(await claim(playerId)).eventOps.crowdPicks),
+    );
+    await caller(nativeAdmin).eventOps.crowdPicks.feature(feature);
+    const open = await a!.view({ planId });
+    expect(open.wallet).toEqual({ availableTenths: 300 });
+    expect(open.featured[0]?.market).toMatchObject({
+      seedBps: 5000,
+      revision: 0,
+      sides: [{ returnsTenths: { 1: 19, 3: 53 } }, { returnsTenths: { 1: 19, 3: 53 } }],
+    });
+    const pick = {
+      planId,
+      matchId: match.id,
+      entrantId: match.player1Id!,
+      requestId: crypto.randomUUID(),
+    };
+    const first = { ...pick, wager: { stake: 1, grossTenths: 19, quoteRevision: 0 } } as const;
+    await a!.pick(first);
+    await a!.pick(first);
+    const active = await b!.view({ planId });
+    const market = active.featured[0]!.market;
+    expect(market).toMatchObject({
+      revision: 1,
+      sides: [
+        { picks: 1, stakedTenths: 10 },
+        { picks: 0, stakedTenths: 0 },
+      ],
+    });
+    expect(JSON.stringify(active)).not.toContain(spectators[0]!.playerId);
+    await expect(b!.pick({ ...first, requestId: crypto.randomUUID() })).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'Odds changed. Review the new return and pick again.',
+    });
+    const gross = market.sides[1].returnsTenths[3]!;
+    await b!.pick({
+      ...pick,
+      entrantId: match.player2Id!,
+      requestId: crypto.randomUUID(),
+      wager: { stake: 3, grossTenths: gross, quoteRevision: market.revision },
+    });
+    expect(await a!.view({ planId })).toMatchObject({
+      wallet: { availableTenths: 290 },
+      featured: [{ ownWager: { stake: 1, grossTenths: 19 } }],
+    });
+    await command({
+      kind: 'score',
+      matchId: match.id,
+      expectedRevision: match.revision,
+      outcome: 'played',
+      score1: 2,
+      score2: 1,
+    });
+    expect((await a!.view({ planId })).wallet).toEqual({ availableTenths: 309 });
+    expect((await b!.view({ planId })).wallet).toEqual({ availableTenths: 270 });
+    await command({
+      kind: 'score',
+      matchId: match.id,
+      expectedRevision: match.revision + 1,
+      outcome: 'played',
+      score1: 1,
+      score2: 2,
+    });
+    expect((await a!.view({ planId })).wallet).toEqual({ availableTenths: 290 });
+    expect((await b!.view({ planId })).wallet).toEqual({ availableTenths: 270 + gross });
+    await command({
+      kind: 'score',
+      matchId: match.id,
+      expectedRevision: match.revision + 2,
+      outcome: 'forfeit',
+      winnerId: match.player1Id!,
+      score1: null,
+      score2: null,
+    });
+    expect((await a!.view({ planId })).wallet).toEqual({ availableTenths: 300 });
+    expect((await b!.view({ planId })).wallet).toEqual({ availableTenths: 300 });
+    const played = event.matches
+      .filter(
+        (row) =>
+          row.id !== match.id && [row.player1Id, row.player2Id].includes(spectators[0]!.playerId),
+      )
+      .slice(0, 2);
+    expect(played).toHaveLength(2);
+    for (const other of played) {
+      await command({
+        kind: 'score',
+        matchId: other.id,
+        expectedRevision: other.revision,
+        outcome: 'played',
+        score1: 2,
+        score2: 0,
+      });
+      expect((await a!.view({ planId })).wallet).toEqual({ availableTenths: 330 });
+    }
+    expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
+  });
+
+  it('keeps an already accepted pre-odds feature request retryable', async () => {
+    const { planId, feature } = await setup();
+    const { planId: _, requestId, ...input } = feature;
+    await runtime.command(nativeAdmin, planId, requestId, { kind: 'featureCrowdPick', ...input });
+    await caller(nativeAdmin).eventOps.crowdPicks.feature(feature);
+    expect((await runtime.state(planId)).crowdFeatures).toHaveLength(1);
+    expect(
+      (await caller(nativeAdmin).eventOps.crowdPicks.view({ planId })).featured[0]!.market,
+    ).toMatchObject({ seedBps: 5000, revision: 0 });
+  });
 });
