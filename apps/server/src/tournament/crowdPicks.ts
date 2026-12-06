@@ -61,6 +61,26 @@ function featureStatus(
   return match && canOpen(state, match, feature.stationId) ? 'open' : 'paused';
 }
 
+/** Only aggregate market data belongs in the unauthenticated event snapshot. */
+export function publicCrowdPick(state: TournamentState, names: ReadonlyMap<string, string>) {
+  const features = state.crowdFeatures ?? [];
+  const feature = features.find((item) => item.closedAt === null) ?? features.at(-1);
+  if (!feature) return;
+  const match = state.matches.find((item) => item.id === feature.matchId);
+  const picks = state.crowdPicks?.filter((pick) => pick.matchId === feature.matchId) ?? [];
+  const market = crowdMarket(feature.forecast?.seedBps ?? 5000, feature.player1Id, picks);
+  return {
+    status: featureStatus(state, feature, match),
+    source: feature.forecast?.source ?? 'even',
+    sides: market.sides.map(({ picks, stakedTenths, probabilityBps }, index) => ({
+      name: names.get(index === 0 ? feature.player1Id : feature.player2Id) ?? 'Player',
+      picks,
+      stakedTenths,
+      probabilityBps,
+    })),
+  };
+}
+
 export function crowdPicksDesk(state: TournamentState) {
   if (
     !state.settings.published ||

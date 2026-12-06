@@ -47,7 +47,13 @@ for (const theme of ['light', 'dark'] as const) {
       };
 
       await page.goto('/crowd-picks');
-      await expect(page.getByRole('heading', { name: 'Crowd Picks leaderboard' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Crowd Picks', level: 1 })).toBeVisible();
+      const instructions = page.getByRole('button', { name: 'How to play' });
+      await instructions.focus();
+      await page.keyboard.press('Space');
+      await expect(
+        page.getByText('Start each event with 30 play points', { exact: false }),
+      ).toBeVisible();
       const row = page.getByRole('row').filter({ hasText: playerName });
       await expect(row).toContainText('7 of 9');
       await ready(page);
@@ -78,13 +84,11 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-test('keeps the public standings preference off until the spectator turns it on', async ({
-  page,
-}) => {
+test('lets a spectator turn off the public default and later share again', async ({ page }) => {
   const { responses, queryResponses, mutationResponses, unexpected } = await mockEvent(page, {
     role: 'player',
   });
-  let visible = false;
+  let visible = true;
   responses['crowdStandings.leaderboard'] = { enabled: true, minimum: 8, window: 12, entries: [] };
   queryResponses.set('crowdStandings.preference', () => ({
     enabled: true,
@@ -98,13 +102,13 @@ test('keeps the public standings preference off until the spectator turns it on'
 
   await page.goto('/crowd-picks');
   const preference = page.getByRole('switch', { name: 'Show my Crowd Picks stats publicly' });
-  await expect(preference).toHaveAttribute('aria-checked', 'false');
-  await preference.focus();
-  await page.keyboard.press('Space');
   await expect(preference).toHaveAttribute('aria-checked', 'true');
   await preference.focus();
   await page.keyboard.press('Space');
   await expect(preference).toHaveAttribute('aria-checked', 'false');
+  await preference.focus();
+  await page.keyboard.press('Space');
+  await expect(preference).toHaveAttribute('aria-checked', 'true');
   expect(unexpected).toEqual([]);
 });
 

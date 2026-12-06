@@ -93,9 +93,11 @@ function PlayerEventHubPage({ hub }: { hub: PlayerEventHub }) {
         />
         <CrowdPicks
           enabled={data?.crowdPicksRehearsal}
+          preview={data?.featuredCrowdPick}
           planId={hub.planId}
           session={hub.signedIn}
           connected={!updatesInterrupted}
+          closed={closed}
         />
         {empty && (
           <EmptyEventMatches

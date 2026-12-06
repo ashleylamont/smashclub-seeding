@@ -146,7 +146,7 @@ describe('public Crowd Picks standings', () => {
     return { feature, publish, retire };
   }
 
-  it('keeps picks private until the picking account opts in and honours corrections, privacy and revocation', async () => {
+  it('shares new picks by default and honours corrections, privacy and revocation', async () => {
     const publicClient = caller();
     const { feature, publish, retire } = await setup();
     const owner = await claim('Wingnut');
@@ -159,7 +159,7 @@ describe('public Crowd Picks standings', () => {
     expect(await owner.client.crowdStandings.preference()).toEqual({
       enabled: true,
       eligible: true,
-      visible: false,
+      visible: true,
     });
     await expect(
       caller(nativeAdmin).crowdStandings.setPreference({ visible: true }),
@@ -169,9 +169,11 @@ describe('public Crowd Picks standings', () => {
 
     const played = await feature();
     await played.pick(owner.client);
-    await alternate.client.crowdStandings.setPreference({ visible: true });
     await played.settle();
+    expect(await profile()).toEqual({ correct: 1, decided: 1, rank: null });
+    await owner.client.crowdStandings.setPreference({ visible: false });
     expect(await profile()).toBeNull();
+    expect(await alternate.client.crowdStandings.preference()).toMatchObject({ visible: true });
 
     await owner.client.crowdStandings.setPreference({ visible: true });
     expect(await profile()).toEqual({ correct: 1, decided: 1, rank: null });
@@ -215,6 +217,12 @@ describe('public Crowd Picks standings', () => {
       visible: false,
     });
     await caller(nativeAdmin).admin.resolveClaim({ claimId: owner.claimId, action: 'approved' });
+    expect(await profile(target.profile)).toBeNull();
+
+    await owner.client.me.withdrawClaim({ claimId: owner.claimId });
+    const relink = await owner.client.me.requestClaim({ playerId: target.profile });
+    await caller(nativeAdmin).admin.resolveClaim({ claimId: relink.claimId, action: 'approved' });
+    expect(await owner.client.crowdStandings.preference()).toMatchObject({ visible: false });
     expect(await profile(target.profile)).toBeNull();
 
     await owner.client.crowdStandings.setPreference({ visible: true });

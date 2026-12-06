@@ -295,6 +295,13 @@
       "when": 1796547069920,
       "tag": "0041_crowd_pick_standings",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796555184104,
+      "tag": "0042_crowd_picks_public_default",
+      "breakpoints": true
     }
   ]
 }

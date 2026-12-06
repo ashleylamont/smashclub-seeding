@@ -40,4 +40,12 @@ describe('operator sign-in continuation', () => {
     expect(loginSearch({ claim: station, operate: plan }).claim).toBe(station);
     expect(operatorDestination(loginSearch({ claim: station, operate: plan }))).toBeUndefined();
   });
+
+  it('allows Crowd Picks sign-in to return only to its home or a valid event', () => {
+    expect(loginSearch({ crowdPicks: 'home' }).crowdPicks).toBe('home');
+    expect(loginSearch({ crowdPicks: plan.toUpperCase() }).crowdPicks).toBe(plan);
+    expect(loginSearch({ crowdPicks: '//other.example' }).crowdPicks).toBeUndefined();
+    expect(loginSearch({ crowdPicks: plan, operate: plan }).crowdPicks).toBeUndefined();
+    expect(loginSearch({ crowdPicks: plan, claim: station }).crowdPicks).toBeUndefined();
+  });
 });

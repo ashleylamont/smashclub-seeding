@@ -3,8 +3,20 @@
   gap: var(--s4);
 }
 
-.crowd-standings-page > p {
+.crowd-standings-board {
+  display: grid;
+  min-width: 0;
+  gap: var(--s2);
+}
+
+.crowd-standings-board > :is(h2, p) {
   margin: 0;
+}
+
+.crowd-standings-rules {
+  display: grid;
+  gap: var(--s2);
+  padding-inline-start: var(--s4);
 }
 
 .crowd-standings-table {
@@ -37,6 +49,7 @@
   display: grid;
   min-width: 0;
   gap: var(--s2);
+  scroll-margin-block-start: calc(var(--nav-h, 0px) + var(--s3));
 }
 
 .crowd-standings-preference p {

@@ -23,10 +23,17 @@ export function operatorDestination(
 
 export function loginSearch(
   search: Record<string, unknown>,
-): Partial<OperatorDestination> & { claim?: string } {
+): Partial<OperatorDestination> & { claim?: string; crowdPicks?: string } {
   const { claim } = profileClaimSearch(search);
   const operator = claim ? undefined : operatorDestination(search);
-  return { claim, operate: operator?.operate, view: operator?.view, station: operator?.station };
+  const crowdPicks = search.crowdPicks === 'home' ? 'home' : eventId(search.crowdPicks);
+  return {
+    claim,
+    operate: operator?.operate,
+    view: operator?.view,
+    station: operator?.station,
+    crowdPicks: !claim && !operator ? crowdPicks : undefined,
+  };
 }
 
 export function operatorPath({ operate, view, station }: OperatorDestination) {

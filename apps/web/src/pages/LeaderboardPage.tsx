@@ -258,7 +258,7 @@ export function LeaderboardPage() {
         </Button>
         {leaderboard.data.crowdPicksEnabled && (
           <Button asChild size="small">
-            <Link to="/crowd-picks">Crowd Picks leaderboard</Link>
+            <Link to="/crowd-picks">Crowd Picks</Link>
           </Button>
         )}
       </div>

@@ -80,7 +80,7 @@ Display setup is reviewed in both themes at 390px and 1440px. The fixture exerci
 
 ## Crowd Picks
 
-The browser fixtures exercise the leaderboard, profile summary and signed-in public visibility switch. Review the board and profile at 390px and 1440px in both themes with long aliases and keyboard navigation. Check that the standings fit without horizontal scrolling and that the profile keeps its rating and Crowd Picks records visually distinct. Broadcast and Event Night fixtures exercise the organiser controls, both live odds, the point selector, own-set feedback and the official result state.
+The browser fixtures exercise the leaderboard, profile summary and signed-in public visibility switch. Review the board and profile at 390px and 1440px in both themes with long aliases and keyboard navigation. Check that the standings fit without horizontal scrolling and that the profile keeps its rating and Crowd Picks records visually distinct. Broadcast and Event Night fixtures exercise the organiser controls, public crowd totals, free picks, the optional one-point stake, both quoted returns, own-set feedback and the official result state.
 
 ## OBS intermission progress (#83)
 

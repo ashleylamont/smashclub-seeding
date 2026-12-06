@@ -1,5 +1,6 @@
 import { Button } from '../components/ui/Button';
 import { Disclosure } from '../components/ui/Disclosure';
+import { Link } from '@tanstack/react-router';
 import { usePublicEventNights } from '../lib/publicEvents';
 import './EventNights.css';
 
@@ -14,6 +15,9 @@ export function EventNightsPage() {
         <h1>Events</h1>
         <p>Choose an event to find your matches and results.</p>
         <p className="muted">Scan the event QR to report scores as a guest.</p>
+        <Button asChild>
+          <Link to="/crowd-picks">Crowd Picks</Link>
+        </Button>
       </header>
       {events.isPending && <p>Loading published events…</p>}
       {events.isError && (

@@ -4,6 +4,11 @@
   gap: var(--s2);
   overflow-wrap: anywhere;
 }
+
+.crowd-picks-anchor {
+  min-width: 0;
+  scroll-margin-block-start: calc(var(--nav-h, 0px) + var(--s3));
+}
 .crowd-picks > * {
   margin: 0;
 }
@@ -28,7 +33,7 @@
 .crowd-picks-side {
   display: grid;
   grid-template-rows: subgrid;
-  grid-row: span 4;
+  grid-row: span 2;
   min-width: 0;
 }
 .crowd-picks-side > * {
@@ -37,4 +42,8 @@
 .crowd-picks-side > .btn {
   min-width: 0;
   white-space: normal;
+}
+
+.crowd-picks-odds {
+  padding-inline-start: var(--s4);
 }

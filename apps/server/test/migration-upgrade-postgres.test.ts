@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { PostgresStore } from '@rotorsoft/act-pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -79,7 +80,57 @@ it('upgrades pre-stage history and pre-soft-lock operations, preserving data and
   await cluster.pool.query("UPDATE event_plans SET soft_locked_by = 'synthetic-to' WHERE id = $1", [
     ids[2],
   ]);
+  await cluster.pool.query(
+    `INSERT INTO "user" (id, name, email)
+     SELECT id, id, id || '@example.test'
+     FROM unnest(ARRAY['returning-player', 'private-picks', 'imported-picks', 'public-picks']) AS id`,
+  );
+  await cluster.pool.query(
+    `INSERT INTO player_claims (user_id, player_id, status)
+     SELECT id, $1, 'approved'
+     FROM "user" WHERE id IN ('returning-player', 'private-picks', 'imported-picks', 'public-picks')`,
+    [player],
+  );
+  // The returning player was already linked before Crowd Picks existed.
+  await upgradeTo(41);
+  await cluster.pool.query(
+    "UPDATE player_claims SET crowd_picks_visible = true WHERE user_id = 'public-picks'",
+  );
+  const store = new PostgresStore({
+    connectionString: cluster.connectionString,
+    schema: 'native_act',
+    table: 'events',
+  });
+  try {
+    await store.seed();
+  } finally {
+    await store.dispose();
+  }
+  await cluster.pool.query(
+    `INSERT INTO native_act.events (name, stream, version, data) VALUES
+     ('CrowdStakeRecordedV1', $1, 1, '{"actorId":"private-picks"}'),
+     ('LegacyStateImportedV1', $2, 0, '{"crowdPicks":[{"actorId":"imported-picks"}]}'),
+     ('CrowdPickRecordedV1', $2, 1, '{"actorId":"public-picks"}')`,
+    [`native:${ids[0]}`, `native:${ids[1]}`],
+  );
   await migrate(drizzle(cluster.pool), { migrationsFolder });
+  expect(
+    (
+      await cluster.pool.query(
+        'SELECT user_id, crowd_picks_visible FROM player_claims ORDER BY user_id',
+      )
+    ).rows,
+  ).toEqual([
+    { user_id: 'imported-picks', crowd_picks_visible: false },
+    { user_id: 'private-picks', crowd_picks_visible: false },
+    { user_id: 'public-picks', crowd_picks_visible: true },
+    { user_id: 'returning-player', crowd_picks_visible: null },
+  ]);
+  expect(
+    (await cluster.pool.query('SELECT count(*)::int AS count FROM native_act.events')).rows[0],
+  ).toEqual({
+    count: 3,
+  });
   const draws = (
     await cluster.pool.query('SELECT id, soft_locked_at, public_code FROM event_plans')
   ).rows;

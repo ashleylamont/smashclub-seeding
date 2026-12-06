@@ -1,18 +1,21 @@
 import { useId, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { Session } from '../lib/auth';
+import { useMyClaims, type Session } from '../lib/auth';
 import { trpc } from '../lib/trpc';
 import { Button } from './ui/Button';
+import { Disclosure } from './ui/Disclosure';
 import { Notice } from './ui/Feedback';
-import { Select, SelectItem } from './ui/Select';
+import { Switch } from './ui/Switch';
 import './CrowdPicks.css';
 
 type FeaturedSet = Awaited<
   ReturnType<typeof trpc.eventOps.crowdPicks.view.query>
 >['featured'][number];
 type Pick = Parameters<typeof trpc.eventOps.crowdPicks.pick.mutate>[0];
-type Stake = 0 | 1 | 3;
+type PublicPreview = NonNullable<
+  Awaited<ReturnType<typeof trpc.eventOps.snapshot.query>>['featuredCrowdPick']
+>;
 
 function statusText(set: FeaturedSet) {
   const entrants = [set.player1, set.player2];
@@ -39,15 +42,87 @@ function statusText(set: FeaturedSet) {
 export function CrowdPicks({
   enabled,
   session,
+  closed,
+  preview,
   ...props
 }: {
   enabled: boolean | undefined;
   planId: string;
   session: Session;
   connected: boolean;
+  closed: boolean;
+  preview?: PublicPreview;
 }) {
-  if (!enabled || !session) return null;
-  return <SignedInCrowdPicks key={session.session.id} session={session} {...props} />;
+  if (!enabled) return null;
+  if (!session) {
+    const canJoin = !closed && (!preview || preview.status === 'open');
+    return (
+      <section id="crowd-picks" className="card crowd-picks" aria-labelledby="crowd-picks-join">
+        <h2 id="crowd-picks-join">Crowd Picks</h2>
+        {preview && <strong>{preview.sides.map(({ name }) => name).join(' vs ')}</strong>}
+        <p>{canJoin ? 'Pick the winner for free.' : 'Picks are unavailable for this set.'}</p>
+        {!props.connected && <Notice tone="warning">Crowd Picks updates interrupted.</Notice>}
+        <div className="ui-actions">
+          {canJoin && (
+            <Button asChild variant="primary">
+              <Link to="/login" search={{ crowdPicks: props.planId }}>
+                Sign in to pick
+              </Link>
+            </Button>
+          )}
+          <CrowdPicksLeaderboardLink />
+        </div>
+        {preview && (
+          <CrowdPicksOdds
+            open={preview.status === 'open'}
+            source={preview.source}
+            sides={preview.sides}
+          />
+        )}
+      </section>
+    );
+  }
+  return (
+    <div id="crowd-picks" className="crowd-picks-anchor">
+      <SignedInCrowdPicks key={session.session.id} session={session} {...props} />
+    </div>
+  );
+}
+
+function CrowdPicksOdds({
+  open,
+  source,
+  sides,
+}: {
+  open: boolean;
+  source: PublicPreview['source'];
+  sides: PublicPreview['sides'];
+}) {
+  return (
+    <Disclosure title="Odds and crowd picks">
+      <p className="muted">
+        {open ? 'Live odds' : 'Latest odds'} ·{' '}
+        {source === 'forecast' ? 'Started from the match forecast' : 'Started at 50/50'}
+      </p>
+      <ul className="crowd-picks-odds">
+        {sides.map(({ name, probabilityBps, picks, stakedTenths }, index) => (
+          <li key={index}>
+            {name} · {Math.round(probabilityBps / 100)}% · {picks} {picks === 1 ? 'pick' : 'picks'}{' '}
+            · {stakedTenths / 10} {stakedTenths === 10 ? 'pt' : 'pts'} staked
+          </li>
+        ))}
+      </ul>
+      <p className="muted">Play points staked by the crowd change the odds for the next pick.</p>
+    </Disclosure>
+  );
+}
+
+function CrowdPicksLeaderboardLink() {
+  return (
+    <Button asChild variant="plain">
+      <Link to="/crowd-picks">Crowd Picks leaderboard</Link>
+    </Button>
+  );
 }
 
 function SignedInCrowdPicks({
@@ -62,8 +137,10 @@ function SignedInCrowdPicks({
   const heading = useId();
   const stakeId = useId();
   const attempt = useRef<Pick | null>(null);
-  const [selection, selectStake] = useState<{ matchId: string; stake: Stake }>();
+  const [stakedMatch, setStakedMatch] = useState<string>();
   const [refreshingQuote, setRefreshingQuote] = useState(false);
+  const claims = useMyClaims(session.user.id);
+  const claimPending = claims.data?.some(({ status }) => status === 'pending');
   const picks = useQuery({
     queryKey: ['crowdPicks', planId, session.user.id, session.session.id],
     queryFn: () => trpc.eventOps.crowdPicks.view.query({ planId }),
@@ -102,19 +179,24 @@ function SignedInCrowdPicks({
   }
   const { correct, decided } = picks.data!.tally;
   const balance = picks.data?.wallet?.availableTenths;
-  const stake = selection?.matchId === current.matchId ? selection.stake : 0;
+  const needsProfile = picks.data?.wallet === null;
+  const stake = stakedMatch === current.matchId && (balance ?? 0) >= 10 ? 1 : 0;
   const canPick = current.status === 'open' && current.canPick;
   const showMarket = current.status === 'open' || current.status === 'locked';
   const status = interrupted
     ? 'Crowd Picks updates interrupted.'
     : refreshingQuote
       ? 'Odds changed. Refreshing returns…'
-      : statusText(current);
+      : current.status === 'open' && needsProfile && !current.ownPick
+        ? claimPending
+          ? 'Your profile link is waiting for approval.'
+          : 'Link your player profile to make a pick.'
+        : statusText(current);
 
   function submit(entrantId: string, grossTenths: number | null) {
     if (!current || !canPick || interrupted || pick.isPending) return;
     if (stake && (grossTenths === null || (balance ?? 0) < stake * 10)) return;
-    const wager =
+    const wager: Pick['wager'] =
       stake && grossTenths !== null
         ? { stake, grossTenths, quoteRevision: current.market.revision }
         : undefined;
@@ -139,43 +221,29 @@ function SignedInCrowdPicks({
   return (
     <section className="card crowd-picks" aria-labelledby={heading}>
       <h2 id={heading}>Crowd Picks</h2>
-      {(balance !== undefined || canPick) && (
+      {canPick && (
+        <p>
+          <strong>Pick the winner</strong> · Free by default
+        </p>
+      )}
+      {balance !== undefined && (
         <div className="crowd-picks-stake">
-          {balance !== undefined && <p>{balance / 10} points available</p>}
+          <p>{balance / 10} points available</p>
           {canPick && (
             <div>
-              <label htmlFor={stakeId}>Stake</label>
-              <Select
+              <label htmlFor={stakeId}>Stake 1 play point</label>
+              <Switch
                 id={stakeId}
-                value={String(stake)}
-                disabled={pick.isPending || interrupted}
-                onValueChange={(value) => {
-                  selectStake({
-                    matchId: current.matchId,
-                    stake: value === '1' ? 1 : value === '3' ? 3 : 0,
-                  });
+                checked={Boolean(stake)}
+                disabled={pick.isPending || interrupted || balance < 10}
+                onCheckedChange={(checked) => {
+                  setStakedMatch(checked ? current.matchId : undefined);
                   pick.reset();
                 }}
-              >
-                <SelectItem value="0">Free</SelectItem>
-                <SelectItem value="1" disabled={(balance ?? 0) < 10}>
-                  1 point
-                </SelectItem>
-                <SelectItem value="3" disabled={(balance ?? 0) < 30}>
-                  3 points
-                </SelectItem>
-              </Select>
+              />
             </div>
           )}
         </div>
-      )}
-      {showMarket && (
-        <p className="muted">
-          {current.status === 'open' ? 'Live odds' : 'Final odds'} ·{' '}
-          {current.market.source === 'forecast'
-            ? 'Opened from the set forecast'
-            : 'Opened at 50/50'}
-        </p>
       )}
       {showMarket ? (
         <div className="crowd-picks-market">
@@ -197,13 +265,12 @@ function SignedInCrowdPicks({
                 ) : (
                   <strong>{name}</strong>
                 )}
-                <p className="muted">{Math.round(market.probabilityBps / 100)}%</p>
-                <p className="muted">
-                  {market.picks} {market.picks === 1 ? 'pick' : 'picks'} ·{' '}
-                  {market.stakedTenths / 10} {market.stakedTenths === 10 ? 'pt' : 'pts'} staked
-                </p>
                 {canPick && stake > 0 && (
-                  <p>{gross === null ? 'Free pick only' : `Get ${gross / 10} points if correct`}</p>
+                  <p>
+                    {gross === null
+                      ? 'Switch to free to pick'
+                      : `Get ${gross / 10} points if correct`}
+                  </p>
                 )}
               </div>
             );
@@ -214,7 +281,9 @@ function SignedInCrowdPicks({
           {current.player1.name} vs {current.player2.name}
         </p>
       )}
-      {canPick && stake > 0 && <p className="muted">Returns include your stake.</p>}
+      {canPick && stake > 0 && (
+        <p className="muted">An upset can pay more. Your return includes the point you stake.</p>
+      )}
       {showMarket && current.ownWager && (
         <p>
           {current.ownWager.stake} {current.ownWager.stake === 1 ? 'point' : 'points'} staked ·{' '}
@@ -226,10 +295,31 @@ function SignedInCrowdPicks({
         {decided > 0 && ` · ${correct} of ${decided} correct`}
       </p>
       {pick.error && current.canPick && <Notice tone="danger">{pick.error.message}</Notice>}
-      <div>
-        <Button asChild variant="plain">
-          <Link to="/crowd-picks">Crowd Picks leaderboard</Link>
-        </Button>
+      {showMarket && (
+        <CrowdPicksOdds
+          open={current.status === 'open'}
+          source={current.market.source}
+          sides={current.market.sides.map((market, index) => ({
+            ...market,
+            name: index === 0 ? current.player1.name : current.player2.name,
+          }))}
+        />
+      )}
+      {canPick && (
+        <p className="muted">
+          Your pick stats are public by default.{' '}
+          <Link to="/crowd-picks" hash="crowd-picks-visibility">
+            Manage visibility
+          </Link>
+        </p>
+      )}
+      <div className="ui-actions">
+        {needsProfile && current.status === 'open' && (
+          <Button asChild variant="primary">
+            <Link to="/me">{claimPending ? 'View profile claim' : 'Link player profile'}</Link>
+          </Button>
+        )}
+        <CrowdPicksLeaderboardLink />
       </div>
     </section>
   );

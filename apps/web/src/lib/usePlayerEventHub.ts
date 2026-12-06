@@ -61,11 +61,12 @@ export function usePlayerEventHub(planId: string) {
   const [preferredView, setView] = useState<string>();
   const [linkedDefaultAllowed, setLinkedDefaultAllowed] = useState(() => {
     const params = new URLSearchParams(window.location.search);
+    const hash = window.location.hash;
     return !(
       params.has('pool') ||
       params.has('station') ||
       params.has('match') ||
-      window.location.hash
+      (hash && hash !== '#crowd-picks')
     );
   });
   const [selectedPool, setSelectedPool] = usePoolFilter();
@@ -136,7 +137,7 @@ export function usePlayerEventHub(planId: string) {
   const hiddenHistory = matching.length - visible.length;
   const board = data ? playerHubView(data, player, selectedPool) : undefined;
   const [initialSection] = useState(() =>
-    /^#(?:my-matches|what-next|event-pools|event-brackets|event-results|event-archive)$/.test(
+    /^#(?:my-matches|what-next|event-pools|event-brackets|event-results|event-archive|crowd-picks)$/.test(
       window.location.hash,
     )
       ? window.location.hash.slice(1)
@@ -146,8 +147,9 @@ export function usePlayerEventHub(planId: string) {
   useEffect(() => {
     if (!data || !initialSection || initialSectionOpened.current) return;
     const frame = requestAnimationFrame(() => {
-      initialSectionOpened.current = true;
       const section = document.getElementById(initialSection);
+      if (initialSection === 'crowd-picks' && !section) return;
+      initialSectionOpened.current = true;
       // The directory asks for the archive entry. An old link whose section was
       // omitted can still open the archive at its available content.
       const target =

@@ -49,7 +49,8 @@ export const playerClaims = pgTable(
       .notNull()
       .references(() => players.id, { onDelete: 'cascade' }),
     status: claimStatusEnum('status').notNull().default('pending'),
-    crowdPicksVisible: boolean('crowd_picks_visible').notNull().default(false),
+    // Null uses the public default for approved claims. False is a privacy choice.
+    crowdPicksVisible: boolean('crowd_picks_visible'),
     note: text('note'),
     jevReview: jsonb('jev_review').$type<JevClaimReview>(),
     resolvedBy: text('resolved_by').references(() => user.id, { onDelete: 'set null' }),
