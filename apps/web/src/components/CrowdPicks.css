@@ -7,12 +7,34 @@
 .crowd-picks > * {
   margin: 0;
 }
-.crowd-picks-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+.crowd-picks-stake,
+.crowd-picks-stake > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: var(--s2);
 }
-.crowd-picks-actions > * {
+.crowd-picks-stake {
+  justify-content: space-between;
+}
+.crowd-picks-stake > p {
+  margin: 0;
+}
+.crowd-picks-market {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.crowd-picks-side {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  min-width: 0;
+}
+.crowd-picks-side > * {
+  margin: 0;
+}
+.crowd-picks-side > .btn {
   min-width: 0;
   white-space: normal;
 }

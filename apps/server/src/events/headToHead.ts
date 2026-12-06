@@ -1,26 +1,13 @@
 import { and, desc, eq, exists, inArray, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import {
-  companies,
-  playerRatings,
-  players,
-  ratingNights,
-  recomputes,
-  sets,
-  tournaments,
-  type Db,
-} from '@smashclub/db';
-import {
-  DISPLAY_CENTRE,
-  NATURAL_TO_DISPLAY,
-  parseScoresCsv,
-  probabilityFromRatings,
-} from '@smashclub/engine';
+import { companies, players, ratingNights, sets, tournaments, type Db } from '@smashclub/db';
+import { parseScoresCsv } from '@smashclub/engine';
 import { isBracketOver, isPlayedRatingResult, publicPlayerName } from '@smashclub/shared';
 import { z } from 'zod';
 import { readNightFitAvailability } from '../recompute/nightFitAvailability';
 import { latestCompletedRecompute } from '../recompute/recompute';
 import { nativeHistoryForTournaments } from './nativeHistory';
+import { publishedForecast } from './publishedForecast';
 
 const uuid = z.uuid();
 export const headToHeadInput = z.object({ first: uuid.optional(), second: uuid.optional() });
@@ -182,47 +169,6 @@ async function recentPairResults(db: Db, firstIds: string[], secondIds: string[]
     }
   }
   return { wins, gamesWon, scoredMeetings, recent: meetings.slice(0, RECENT_LIMIT) };
-}
-
-async function publishedForecast(db: Db, recomputeId: string, first: string, second: string) {
-  const rows = await db
-    .select({
-      playerId: playerRatings.playerId,
-      rating: playerRatings.rating,
-      rd: playerRatings.rd,
-      matchCount: playerRatings.matchCount,
-      provisional: playerRatings.isProvisional,
-      finishedAt: recomputes.finishedAt,
-    })
-    .from(playerRatings)
-    .innerJoin(recomputes, eq(playerRatings.recomputeId, recomputes.id))
-    .where(
-      and(
-        eq(playerRatings.recomputeId, recomputeId),
-        inArray(playerRatings.playerId, [first, second]),
-      ),
-    );
-  const a = rows.find((row) => row.playerId === first);
-  const b = rows.find((row) => row.playerId === second);
-  if (!a?.finishedAt || !b) return null;
-  if (
-    [a, b].some(
-      ({ rating, rd, matchCount }) =>
-        !Number.isFinite(rating) || !Number.isFinite(rd) || rd < 0 || matchCount === 0,
-    )
-  )
-    return null;
-
-  const probability = probabilityFromRatings(
-    (a.rating - DISPLAY_CENTRE) / NATURAL_TO_DISPLAY,
-    (b.rating - DISPLAY_CENTRE) / NATURAL_TO_DISPLAY,
-    (a.rd / NATURAL_TO_DISPLAY) ** 2 + (b.rd / NATURAL_TO_DISPLAY) ** 2,
-  );
-  return {
-    firstWinChance: probability,
-    ratedAt: a.finishedAt.toISOString(),
-    provisional: a.provisional || b.provisional,
-  };
 }
 
 async function sharedRatingNight(

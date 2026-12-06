@@ -144,8 +144,15 @@ function decisionFactVersion(
   previous: TournamentState,
   state: TournamentState,
   command: TournamentCommand,
+  crowdFeaturesChanged: boolean,
 ) {
   const kind = command.kind;
+  if (
+    (kind === 'featureCrowdPick' && command.forecast) ||
+    (kind === 'submitCrowdPick' && command.wager)
+  )
+    return 12 as const;
+  if (crowdFeaturesChanged || kind === 'submitCrowdPick') return 11 as const;
   if (kind === 'replayFinalsRoutesV2') return 9 as const;
   if (kind === 'replayFinalsSlotV1') return 7 as const;
   if (kind === 'substituteDoublesMember') return 8 as const;
@@ -434,7 +441,7 @@ export function decide(
   }
   if (command.kind === 'retire') after.entrants = structuredClone(next.entrants);
   return {
-    version: after.crowdFeatures || crowdPick ? 11 : decisionFactVersion(previous, next, command),
+    version: decisionFactVersion(previous, next, command, Boolean(after.crowdFeatures)),
     commandId: envelope.id,
     actorId: envelope.actorId,
     requestId: envelope.requestId,
@@ -480,6 +487,7 @@ export function reduceDecision(
           entrantId: command.entrantId,
           playerId: command.playerId,
           actorId: decision.actorId,
+          ...(command.wager && { wager: command.wager }),
         },
       ],
     }),

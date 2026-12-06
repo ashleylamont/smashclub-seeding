@@ -78,13 +78,13 @@ it('serializes submissions and play across independent Act runtimes', async () =
   const spectators = await Promise.all(
     state.entrants
       .filter(({ playerId }) => playerId !== match.player1Id && playerId !== match.player2Id)
-      .slice(0, 2)
-      .map(async ({ playerId }) => {
+      .slice(0, 3)
+      .map(async ({ playerId }, index) => {
         const id = crypto.randomUUID();
         const actor = { id, email: `${id}@example.test`, name: 'Spectator', role: 'user' as const };
         await db.insert(user).values(actor);
         await db.insert(playerClaims).values({ userId: id, playerId, status: 'approved' });
-        return caller(second, actor).crowdPicks;
+        return caller(index === 0 ? first : second, actor).crowdPicks;
       }),
   );
   const attempt = {
@@ -93,6 +93,24 @@ it('serializes submissions and play across independent Act runtimes', async () =
     entrantId: match.player1Id!,
     requestId: crypto.randomUUID(),
   };
+  const stake = { stake: 1, grossTenths: 19, quoteRevision: 0 } as const;
+  const [a, b] = await Promise.allSettled([
+    spectators[0]!.pick({ ...attempt, wager: stake }),
+    spectators[1]!.pick({ ...attempt, requestId: crypto.randomUUID(), wager: stake }),
+  ]);
+  expect([a.status, b.status].sort()).toEqual(['fulfilled', 'rejected']);
+  const rejected = a.status === 'rejected' ? a : b;
+  expect(rejected).toMatchObject({
+    reason: { code: 'CONFLICT', message: expect.stringContaining('Odds changed') },
+  });
+  const beforeStart = await spectators[2]!.view({ planId });
+  expect(beforeStart.featured[0]!.market).toMatchObject({
+    revision: 1,
+    sides: [
+      { picks: 1, stakedTenths: 10 },
+      { picks: 0, stakedTenths: 0 },
+    ],
+  });
   await command({
     kind: 'dispatch',
     matchId: match.id,
@@ -109,7 +127,7 @@ it('serializes submissions and play across independent Act runtimes', async () =
       expectedRevision: match.revision,
       expectedResourceRevision: called.settings.resourceRevision,
     }),
-    spectators[0]!.pick(attempt),
+    spectators[2]!.pick(attempt),
   ]);
   expect(start.status).toBe('fulfilled');
   const admission = pick.status === 'fulfilled' ? 'accepted' : pick.reason.code;
@@ -124,7 +142,7 @@ it('serializes submissions and play across independent Act runtimes', async () =
   await expect(spectators[1]!.pick(attempt)).rejects.toMatchObject({ code: 'CONFLICT' });
   expect(
     (await desk.live.history({ planId, limit: 20 })).entries.every(
-      ({ eventName }) => eventName !== 'CrowdPickRecordedV1',
+      ({ eventName }) => !['CrowdPickRecordedV1', 'CrowdStakeRecordedV1'].includes(eventName),
     ),
   ).toBe(true);
   const reopened = await connect();

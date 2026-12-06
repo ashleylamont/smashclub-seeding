@@ -36,7 +36,9 @@ type ImportedAudit = {
 const historyNames = [
   'BaselineCapturedV1',
   'LegacyStateImportedV1',
-  ...decisionEventNames.filter((name) => name !== 'CrowdPickRecordedV1'),
+  ...decisionEventNames.filter(
+    (name) => !['CrowdPickRecordedV1', 'CrowdStakeRecordedV1'].includes(name),
+  ),
   'PublicationRecordedV1',
 ];
 const isOrigin = (name: string) =>
