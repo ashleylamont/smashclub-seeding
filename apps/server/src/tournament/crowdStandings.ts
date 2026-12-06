@@ -1,6 +1,6 @@
 import { playerClaims, players, type Db } from '@smashclub/db';
 import { publicPlayerName } from '@smashclub/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { historicalPlayerIds } from '../identity/playerIds';
 import type { NativeRuntime } from './runtime';
 
@@ -38,7 +38,7 @@ function compareRecency(a: PickResult, b: PickResult) {
 }
 
 export async function readCrowdStandings(db: Db, runtime: NativeRuntime, profileId?: string) {
-  const optedIn = await db
+  const visibleClaims = await db
     .select({
       actorId: playerClaims.userId,
       playerId: players.id,
@@ -50,17 +50,20 @@ export async function readCrowdStandings(db: Db, runtime: NativeRuntime, profile
     .where(
       and(
         eq(playerClaims.status, 'approved'),
-        eq(playerClaims.crowdPicksVisible, true),
+        sql`${playerClaims.crowdPicksVisible} is not false`,
         eq(players.status, 'active'),
       ),
     );
   const entries: Standing[] = [];
   const totals = new Map<string, PickTotal>();
-  if (!optedIn.length || (profileId && !optedIn.some(({ playerId }) => playerId === profileId)))
+  if (
+    !visibleClaims.length ||
+    (profileId && !visibleClaims.some((claim) => claim.playerId === profileId))
+  )
     return { entries, totals };
 
-  const claimsByAccount = new Map(optedIn.map((claim) => [claim.actorId, claim]));
-  const names = new Map(optedIn.map((row) => [row.playerId, publicPlayerName(row)]));
+  const claimsByAccount = new Map(visibleClaims.map((claim) => [claim.actorId, claim]));
+  const names = new Map(visibleClaims.map((row) => [row.playerId, publicPlayerName(row)]));
   const recentByPlayer = new Map<string, PickResult[]>();
   const [settlements, resolve] = await Promise.all([
     runtime.crowdPickSettlements(),

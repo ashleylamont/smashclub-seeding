@@ -10,23 +10,35 @@ import './Auth.css';
 export function LoginPage() {
   const { data: session, isPending } = authClient.useSession();
   const search = useSearch({ from: '/login' });
-  const { claim } = search;
+  const { claim, crowdPicks } = search;
   const operator = operatorDestination(search);
-  const callbackURL = operator ? operatorPath(operator) : profileAccountPath(claim);
+  const callbackURL = operator
+    ? operatorPath(operator)
+    : crowdPicks === 'home'
+      ? '/crowd-picks'
+      : crowdPicks
+        ? `/play/${crowdPicks}#crowd-picks`
+        : profileAccountPath(claim);
   const options = useSignInOptions();
   const [error, setError] = useState<string | null>(null);
 
-  if (!isPending && session)
-    return operator ? (
-      <Navigate
-        to="/operate/$planId"
-        params={{ planId: operator.operate }}
-        search={{ view: operator.view, station: operator.station }}
-        replace
-      />
-    ) : (
-      <Navigate to="/me" search={{ claim }} replace />
-    );
+  if (!isPending && session) {
+    if (operator)
+      return (
+        <Navigate
+          to="/operate/$planId"
+          params={{ planId: operator.operate }}
+          search={{ view: operator.view, station: operator.station }}
+          replace
+        />
+      );
+    if (crowdPicks === 'home') return <Navigate to="/crowd-picks" replace />;
+    if (crowdPicks)
+      return (
+        <Navigate to="/play/$planId" params={{ planId: crowdPicks }} hash="crowd-picks" replace />
+      );
+    return <Navigate to="/me" search={{ claim }} replace />;
+  }
 
   const signIn = async (provider: 'discord' | 'google') => {
     setError(null);
@@ -47,7 +59,9 @@ export function LoginPage() {
             ? 'Use the account assigned to this event.'
             : claim
               ? 'Continue to your account to request a claim or edit your linked player profile.'
-              : 'Claim your player profile and edit your public alias and main characters.'}
+              : crowdPicks
+                ? 'Sign in with the account linked to your player profile to make Crowd Picks.'
+                : 'Claim your player profile and edit your public alias and main characters.'}
         </p>
         {options.isPending && <p role="status">Loading sign-in options…</p>}
         {options.error && (

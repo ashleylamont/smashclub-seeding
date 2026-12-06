@@ -128,7 +128,16 @@ export const meRouter = router({
 
       const [claim] = await ctx.db
         .insert(playerClaims)
-        .values({ userId: ctx.user.id, playerId: input.playerId, note: input.note ?? null })
+        .values({
+          userId: ctx.user.id,
+          playerId: input.playerId,
+          note: input.note ?? null,
+          // Re-linking can make the same journal entries eligible again.
+          crowdPicksVisible: sql<boolean | null>`case when exists (
+            select 1 from ${playerClaims}
+            where ${playerClaims.userId} = ${ctx.user.id} and ${playerClaims.crowdPicksVisible} = false
+          ) then false else null end`,
+        })
         .returning({ id: playerClaims.id });
       const claimId = claim!.id;
       const apiKey = input.reviewWithJev ? claimReviewKey(ctx.env) : undefined;
@@ -161,7 +170,8 @@ export const meRouter = router({
         .update(playerClaims)
         .set({
           status: 'revoked',
-          crowdPicksVisible: false,
+          crowdPicksVisible: sql`case when ${playerClaims.status} = 'approved'
+            then false else ${playerClaims.crowdPicksVisible} end`,
           resolvedAt: new Date(),
           updatedAt: new Date(),
         })

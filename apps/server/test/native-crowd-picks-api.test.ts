@@ -195,6 +195,15 @@ describe('Crowd Picks API', () => {
       requestId: crypto.randomUUID(),
     };
     await picker.pick(pick);
+    const publicSnapshot = await caller(null).eventOps.snapshot({ planId });
+    expect(publicSnapshot.featuredCrowdPick).toEqual({
+      status: 'open',
+      source: expect.stringMatching(/forecast|even/),
+      sides: [
+        { name: expect.any(String), picks: 1, stakedTenths: 0, probabilityBps: expect.any(Number) },
+        { name: expect.any(String), picks: 0, stakedTenths: 0, probabilityBps: expect.any(Number) },
+      ],
+    });
     await command({
       kind: 'beginPlay',
       matchId: match.id,

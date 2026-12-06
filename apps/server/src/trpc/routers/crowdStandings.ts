@@ -44,7 +44,11 @@ export const crowdStandingsRouter = router({
       .select({ visible: playerClaims.crowdPicksVisible })
       .from(playerClaims)
       .where(currentClaim(ctx, ctx.user.id));
-    return { enabled, eligible: Boolean(claim), visible: claim?.visible ?? false };
+    return {
+      enabled,
+      eligible: Boolean(claim),
+      visible: Boolean(claim && claim.visible !== false),
+    };
   }),
 
   setPreference: authedProcedure

@@ -46,6 +46,7 @@ import type { Match, QualifierSlot, TournamentState } from './schemas';
 import { nativeCharacterEvidence } from '../players/nativeCharacterEvidence';
 import { leadingCharacters } from '../players/characterEvidence';
 import { loadEventPlayerIdentity } from '../players/eventIdentity';
+import type { publicCrowdPick } from './crowdPicks';
 
 type SqlSnapshot = Awaited<ReturnType<typeof sqlSnapshot>>;
 type MatchViewFields = Pick<
@@ -64,6 +65,7 @@ export type EventSnapshot = Omit<
   publicCode?: number;
   callSnapshotVersion?: number;
   crowdPicksRehearsal?: boolean;
+  featuredCrowdPick?: ReturnType<typeof publicCrowdPick>;
   memberNames?: Record<string, string>;
   charactersPlayed?: Record<string, SetCharacterPick[]>;
   broadcastSides?: TournamentState['broadcastSides'];

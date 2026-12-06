@@ -144,12 +144,13 @@ test('an entrant can follow the odds and sees why they cannot pick their own set
   await page.goto(`/play/${PLAN_ID}`);
   const card = page.getByRole('region', { name: 'Crowd Picks' });
   await expect(card.getByRole('status')).toContainText('You can’t pick your own set');
+  await card.getByRole('button', { name: 'Odds and crowd picks' }).click();
   await expect(card.getByText('Live odds')).toBeVisible();
   await expect(card.getByRole('button', { name: names[0] })).toHaveCount(0);
   expect(fixture.unexpected).toEqual([]);
 });
 
-test('shows both markets and submits the displayed 3-point quote on a phone', async ({
+test('keeps picks free by default and pays more for the less likely winner on a phone', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -186,32 +187,78 @@ test('shows both markets and submits the displayed 3-point quote on a phone', as
     attempts.push(input);
     pairing.canPick = false;
     pairing.ownPick = pairing.player1.id;
-    pairing.ownWager = { stake: 3, grossTenths: 58 };
-    wallet.availableTenths = 270;
+    pairing.ownWager = { stake: 1, grossTenths: 21 };
+    wallet.availableTenths = 290;
     return null;
   });
   await page.goto(`/play/${PLAN_ID}`);
   const card = page.getByRole('region', { name: 'Crowd Picks' });
   await expect(card).toContainText('30 points available');
-  await expect(card).toContainText('Live odds · Opened at 50/50');
+  const stake = card.getByRole('switch', { name: 'Stake 1 play point' });
+  await expect(stake).toHaveAttribute('aria-checked', 'false');
+  await stake.focus();
+  await page.keyboard.press('Space');
+  await expect(card).toContainText('Get 2.1 points if correct');
+  await expect(card).toContainText('Get 1.7 points if correct');
+  await card.getByRole('button', { name: 'Odds and crowd picks' }).click();
   await expect(card).toContainText('1 pick · 1 pt staked');
   await expect(card).toContainText('2 picks · 3 pts staked');
-  const stake = card.getByRole('combobox', { name: 'Stake' });
-  await expect(stake).toContainText('Free');
-  await stake.press('Enter');
-  await page.getByRole('option', { name: '3 points', exact: true }).click();
-  await expect(card).toContainText('Get 5.8 points if correct');
   await ready(page);
   await page.screenshot({ path: info.outputPath('stake-preview.png') });
   await card.getByRole('button', { name: names[0] }).click();
-  await expect(card).toContainText('27 points available');
-  await expect(card).toContainText('5.8 points if correct');
+  await expect(card).toContainText('29 points available');
+  await expect(card).toContainText('2.1 points if correct');
   expect(attempts).toEqual([
     expect.objectContaining({
       planId: PLAN_ID,
       matchId: pairing.matchId,
       entrantId: pairing.player1.id,
-      wager: { stake: 3, grossTenths: 58, quoteRevision: 2 },
+      wager: { stake: 1, grossTenths: 21, quoteRevision: 2 },
     }),
   ]);
+});
+
+test('shows signed-out spectators where to join from a featured event', async ({ page }) => {
+  const fixture = await mockEvent(page);
+  fixture.responses['eventOps.snapshot'] = {
+    ...fixture.snapshot,
+    crowdPicksRehearsal: true,
+    featuredCrowdPick: {
+      status: 'open',
+      source: 'forecast',
+      sides: [
+        { ...evenSide, name: names[0], picks: 4 },
+        { ...evenSide, name: names[1] },
+      ],
+    },
+  };
+  await page.goto(`/play/${PLAN_ID}`);
+  const card = page.getByRole('region', { name: 'Crowd Picks' });
+  await expect(card.getByRole('link', { name: 'Sign in to pick' })).toHaveAttribute(
+    'href',
+    `/login?crowdPicks=${PLAN_ID}`,
+  );
+  await expect(card.getByRole('link', { name: 'Crowd Picks leaderboard' })).toBeVisible();
+  await card.getByRole('button', { name: 'Odds and crowd picks' }).click();
+  await expect(card).toContainText('4 picks');
+  await expect(card).toContainText(names[0]!);
+  expect(fixture.unexpected).toEqual([]);
+});
+
+test('the Crowd Picks link keeps the event’s linked-player context', async ({ page }) => {
+  const fixture = await mockEvent(page, { role: 'player' });
+  fixture.responses['eventOps.snapshot'] = { ...fixture.snapshot, crowdPicksRehearsal: true };
+  const player = fixture.snapshot.matches[0]!;
+  fixture.responses['me.claims'] = [
+    { status: 'approved', playerId: player.player1Id, playerName: player.player1Name },
+  ];
+  fixture.responses['eventOps.crowdPicks.view'] = {
+    featured: [],
+    tally: { decided: 0, correct: 0 },
+  };
+
+  await page.goto(`/play/${PLAN_ID}#crowd-picks`);
+  await expect(page.getByText('Your linked profile:')).toContainText(player.player1Name!);
+  await expect(page.locator('#crowd-picks')).toBeAttached();
+  expect(fixture.unexpected).toEqual([]);
 });
