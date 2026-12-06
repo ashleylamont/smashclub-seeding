@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.23.23
+
+### Patch Changes
+
+- 6 December 2026 · **Feature** · Rehearse Crowd Picks for a featured singles set in Event Night. Spectators with verified player profiles can pick a winner before play and see their personal event accuracy. [#664](https://github.com/ashleylamont/smashclub-seeding/pull/664) · [build e083d6a](https://github.com/ashleylamont/smashclub-seeding/commit/e083d6aa574279d670187105eef3076b6cac7e1f)
+
 ## 0.23.22
 
 ### Patch Changes
