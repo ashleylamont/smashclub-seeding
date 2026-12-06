@@ -2,6 +2,14 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.23.22
+
+### Patch Changes
+
+- 6 December 2026 · **Fix** · Keep the Nemesis site label readable beside Display setup in the OBS gameplay overlay. [#658](https://github.com/ashleylamont/smashclub-seeding/pull/658) · [build 27c9f54](https://github.com/ashleylamont/smashclub-seeding/commit/27c9f5424d96e6e1fa7b3191dea15948c557dd31)
+- 6 December 2026 · **Maintenance** · Save which UTC club nights contributed results to each new Rankings edition. This creates a record for future published ratings history. [#659](https://github.com/ashleylamont/smashclub-seeding/pull/659) · [build 8fd9e00](https://github.com/ashleylamont/smashclub-seeding/commit/8fd9e0093fcedb58d8f9855d1549ac620cbdb2fa)
+- 6 December 2026 · **Improvement** · In the organiser’s finals review, see the recorded opponents and scores when a changed pool result affects a finals route where play has already begun. [#660](https://github.com/ashleylamont/smashclub-seeding/pull/660) · [build b7358f5](https://github.com/ashleylamont/smashclub-seeding/commit/b7358f550c72177bb0df381cf3d7aac664c4698b)
+
 ## 0.23.21
 
 ### Patch Changes
