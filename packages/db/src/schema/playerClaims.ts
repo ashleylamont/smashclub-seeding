@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { user } from './auth';
 import { players } from './domain';
 
@@ -39,6 +49,7 @@ export const playerClaims = pgTable(
       .notNull()
       .references(() => players.id, { onDelete: 'cascade' }),
     status: claimStatusEnum('status').notNull().default('pending'),
+    crowdPicksVisible: boolean('crowd_picks_visible').notNull().default(false),
     note: text('note'),
     jevReview: jsonb('jev_review').$type<JevClaimReview>(),
     resolvedBy: text('resolved_by').references(() => user.id, { onDelete: 'set null' }),
@@ -47,6 +58,10 @@ export const playerClaims = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    check(
+      'player_claims_crowd_picks_approved',
+      sql`not ${table.crowdPicksVisible} or ${table.status} = 'approved'`,
+    ),
     uniqueIndex('player_claims_live_per_user_idx')
       .on(table.userId)
       .where(sql`${table.status} in ('pending', 'approved')`),

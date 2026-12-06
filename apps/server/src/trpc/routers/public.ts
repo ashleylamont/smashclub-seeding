@@ -43,6 +43,7 @@ import { archiveCharacterEvidence } from '../../events/archivedCharacters';
 import { archivedBracketGraphic } from '../../events/archiveBracketGraphic';
 import { headToHeadInput, readHeadToHead } from '../../events/headToHead';
 import { crowdPicksEnabled } from '../../env';
+import { readCrowdPicksProfile } from '../../tournament/crowdStandings';
 import { publicProcedure, router } from '../trpc';
 
 const playerName = publicPlayerName;
@@ -235,6 +236,10 @@ export const publicRouter = router({
       ratingScope: 'night' as const,
       doublesResults: doubles.results,
       doublesMatches: doubles.matches,
+      crowdPicks:
+        crowdPicksEnabled(ctx.env) && ctx.nativeRuntime
+          ? await readCrowdPicksProfile(ctx.db, ctx.nativeRuntime, player.id)
+          : undefined,
     };
   }),
 

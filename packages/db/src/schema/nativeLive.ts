@@ -11,6 +11,13 @@ export const nativeLiveHandoffs = pgTable('native_live_handoffs', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Candidate streams for public Crowd Picks reads. The journal owns the actual picks. */
+export const crowdPickPlans = pgTable('crowd_pick_plans', {
+  eventPlanId: uuid('event_plan_id')
+    .primaryKey()
+    .references(() => nativeLiveHandoffs.eventPlanId, { onDelete: 'cascade' }),
+});
+
 export const nativeResultPublications = pgTable(
   'native_result_publications',
   {

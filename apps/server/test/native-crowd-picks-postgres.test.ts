@@ -1,10 +1,13 @@
-import { PostgresStore } from '@rotorsoft/act-pg';
 import { playerClaims, user } from '@smashclub/db';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ChallongeClient } from '../src/challonge/client';
 import { loadEnv } from '../src/env';
 import { RecomputeTrigger } from '../src/recompute/trigger';
-import { createNativeRuntime, nativeStream, type NativeRuntime } from '../src/tournament/runtime';
+import {
+  createPostgresNativeRuntime,
+  nativeStream,
+  type NativeRuntime,
+} from '../src/tournament/runtime';
 import { appRouter } from '../src/trpc/router';
 import { nativeAdmin, seedNativeDraft } from './helpers/nativeLiveFixture';
 import { postgresCluster } from './helpers/postgres';
@@ -22,13 +25,7 @@ afterAll(async () => {
 });
 
 async function connect() {
-  const store = new PostgresStore({
-    connectionString: cluster.connectionString,
-    schema: 'native_act',
-    table: 'events',
-  });
-  await store.seed();
-  const runtime = createNativeRuntime(cluster.db, store);
+  const runtime = await createPostgresNativeRuntime(cluster.db, cluster.connectionString);
   runtimes.push(runtime);
   return runtime;
 }
@@ -145,6 +142,34 @@ it('serializes submissions and play across independent Act runtimes', async () =
       ({ eventName }) => !['CrowdPickRecordedV1', 'CrowdStakeRecordedV1'].includes(eventName),
     ),
   ).toBe(true);
+
+  const settlements = async () =>
+    (await second.crowdPickSettlements()).find((entry) => entry.planId === planId)?.picks;
+  expect(await settlements()).toEqual([]);
+  const readyToScore = (await first.state(planId)).matches.find((row) => row.id === match.id)!;
+  await command({
+    kind: 'score',
+    matchId: match.id,
+    expectedRevision: readyToScore.revision,
+    outcome: 'played',
+    score1: 2,
+    score2: 0,
+  });
+  expect((await settlements())!.map(({ correct }) => correct)).toEqual(
+    Array(accepted.length + 1).fill(true),
+  );
+  await command({
+    kind: 'score',
+    matchId: match.id,
+    expectedRevision: readyToScore.revision + 1,
+    outcome: 'played',
+    score1: 0,
+    score2: 2,
+  });
+  expect((await settlements())!.map(({ correct }) => correct)).toEqual(
+    Array(accepted.length + 1).fill(false),
+  );
+
   const reopened = await connect();
   expect(await reopened.replay(planId)).toEqual(await first.state(planId));
 });

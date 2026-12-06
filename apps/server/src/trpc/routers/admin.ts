@@ -790,6 +790,7 @@ export const adminRouter = router({
         .update(playerClaims)
         .set({
           status: input.action,
+          crowdPicksVisible: input.action === 'approved' ? playerClaims.crowdPicksVisible : false,
           resolvedBy: ctx.user.id,
           resolvedAt: new Date(),
           updatedAt: new Date(),

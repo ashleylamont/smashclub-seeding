@@ -288,6 +288,13 @@
       "when": 1796537314681,
       "tag": "0040_rating_night_coverage",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796547069920,
+      "tag": "0041_crowd_pick_standings",
+      "breakpoints": true
     }
   ]
 }

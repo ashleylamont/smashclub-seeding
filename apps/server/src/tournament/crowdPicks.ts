@@ -104,6 +104,32 @@ export function crowdPicksDesk(state: TournamentState) {
   return { eligible, latest };
 }
 
+/** Private input to the aggregate standings. Keep wagers and exact choices out of it. */
+export function settledPublicCrowdPicks(state: TournamentState) {
+  if (!state.baseline || !state.settings.published || state.retirement) return [];
+  const matches = new Map(state.matches.map((match) => [match.id, match]));
+  const decisions = new Map<string, { winnerId: string; completedAt: number }>();
+  for (const feature of state.crowdFeatures ?? []) {
+    const match = matches.get(feature.matchId);
+    const { winnerId } = crowdOutcome(feature, match);
+    if (!winnerId || match?.completedAt == null) continue;
+    decisions.set(feature.matchId, { winnerId, completedAt: match.completedAt });
+  }
+  return (state.crowdPicks ?? []).flatMap(({ matchId, actorId, playerId, entrantId }) => {
+    const decision = decisions.get(matchId);
+    if (!decision) return [];
+    return [
+      {
+        matchId,
+        actorId,
+        playerId,
+        completedAt: decision.completedAt,
+        correct: decision.winnerId === entrantId,
+      },
+    ];
+  });
+}
+
 function availableTenths(state: TournamentState, playerIds: ReadonlySet<string>) {
   const participated = [
     ...state.matches,
