@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.23.21
+
+### Patch Changes
+
+- 6 December 2026 · **Improvement** · Record why you release a setup after a match starts. Organisers can review the reason in History, and the match keeps its actual opponents and live score. [#653](https://github.com/ashleylamont/smashclub-seeding/pull/653) · [build 98427ef](https://github.com/ashleylamont/smashclub-seeding/commit/98427ef27091cd06e6eb10cd07091bfb8bf48cef)
+
 ## 0.23.20
 
 ### Patch Changes
