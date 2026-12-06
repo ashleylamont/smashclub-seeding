@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.24.0
+
+### Minor Changes
+
+- 6 December 2026 · **Feature** · Fit gameplay and camera sources to your OBS overlay. In Display setup, choose each aspect ratio, turn on the optional camera opening, then copy the configured Browser Source URL into OBS. [#662](https://github.com/ashleylamont/smashclub-seeding/pull/662) · [build 2599212](https://github.com/ashleylamont/smashclub-seeding/commit/2599212f333b663d6a1a7f80734f8aca33fa52a6)
+
 ## 0.23.23
 
 ### Patch Changes
