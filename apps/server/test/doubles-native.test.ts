@@ -988,7 +988,17 @@ async function verifyUntakenCallAndReportGuards(
     expectedRevision: match.revision,
     expectedResourceRevision: (await runtime.state(planId)).settings.resourceRevision,
   });
-  await returnCall();
+  const playing = await runtime.state(planId);
+  await command({
+    kind: 'matchControl',
+    matchId: match.id,
+    expectedRevision: playing.matches.find(({ id }) => id === match.id)!.revision,
+    expectedResourceRevision: playing.settings.resourceRevision,
+    status: 'ready',
+    stationId: null,
+    reason: null,
+    releaseReason: 'The players need a different setup',
+  });
   const started = await operator.eventOps.previewDoublesSubstitution({
     ...change,
     entrantId: match.player2Id!,

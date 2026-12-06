@@ -703,8 +703,9 @@ test('web-started Stage assignments are read-only on both cards and change throu
   const runTab = page.getByRole('tab', { name: 'Run matches', exact: true });
   const broadcastTab = page.getByRole('tab', { name: 'Broadcast', exact: true });
   const broadcast = page.getByRole('tabpanel', { name: 'Broadcast', exact: true });
-  const dialog = page.getByRole('alertdialog', { name: 'Confirm action' });
-  const confirm = dialog.getByRole('button', { name: 'Confirm', exact: true });
+  const dialog = page.getByRole('alertdialog', { name: 'Release match capacity' });
+  const reason = dialog.getByRole('textbox', { name: 'Reason for release' });
+  const confirm = dialog.getByRole('button', { name: 'Confirm release', exact: true });
   // Keep one real station in use until each surface confirms its release.
   for (const surface of ['Broadcast', 'Score / details'] as const) {
     const before = await load();
@@ -759,7 +760,7 @@ test('web-started Stage assignments are read-only on both cards and change throu
     });
     if (surface === 'Broadcast') {
       await release.press('Enter');
-      await expect(dialog).toBeVisible();
+      await reason.fill('The stage needs to be cleared');
       // Another operator changes shared resources while the confirmation is open.
       await mutate(page.request, 'eventOps.live.command', {
         planId,
@@ -781,6 +782,8 @@ test('web-started Stage assignments are read-only on both cards and change throu
       await broadcastTab.press('Enter');
     }
     await release.press('Enter');
+    await expect(confirm).toBeDisabled();
+    await reason.fill('The stage needs to be cleared');
     await confirm.press('Enter');
     await expect(release).toHaveCount(0);
     const released = await load();
