@@ -2,6 +2,13 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.23.20
+
+### Patch Changes
+
+- 6 December 2026 · **Fix** · See the division once in pool match captions when checking a pairing or reporting a score in Event Night. [#654](https://github.com/ashleylamont/smashclub-seeding/pull/654) · [build c14dfe5](https://github.com/ashleylamont/smashclub-seeding/commit/c14dfe5d204608d03e205b9aa9d4226ad52c70e0)
+- 6 December 2026 · **Maintenance** · Document how Nemesis can verify an original club-night Rankings edition and mark older nights whose edition is unknown. [#652](https://github.com/ashleylamont/smashclub-seeding/pull/652) · [build 7015dfb](https://github.com/ashleylamont/smashclub-seeding/commit/7015dfb561d7cc3290e508ce2e21c23d442480a8)
+
 ## 0.23.19
 
 ### Patch Changes
