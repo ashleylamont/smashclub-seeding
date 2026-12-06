@@ -2,6 +2,16 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.26.0
+
+### Minor Changes
+
+- 6 December 2026 · **Improvement** · Find Crowd Picks from Event Night, make a free pick in one tap, or stake a play point for a bigger return on an upset. [#674](https://github.com/ashleylamont/smashclub-seeding/pull/674) · [build 4d150b8](https://github.com/ashleylamont/smashclub-seeding/commit/4d150b8eee5f12a526cae968b1823e5b46c4f327)
+
+  Open **Crowd Picks** to find an event and see the leaderboard. In a featured set, turn on **Stake 1 play point** to see what each winner would return before you pick. Each event starts you with 30 play points, and playing a set earns 3 more.
+
+  Your pick accuracy appears publicly by default. Change that on the Crowd Picks page at any time. On upgrade, players who haven’t picked yet get the new default, and previously private picks stay private.
+
 ## 0.25.0
 
 ### Minor Changes
