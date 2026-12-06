@@ -273,21 +273,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
             <h1 title={data.plan.name}>{showName}</h1>
             {edition && <span className="broadcast-edition">{edition}</span>}
           </div>
-          {showCameraOpening ? (
-            <div className="broadcast-camera-slot">
-              <div
-                className="event-capture event-camera"
-                role="region"
-                aria-label="Transparent camera capture area"
-              >
-                <span className="camera-frame-label" aria-hidden="true">
-                  Camera
-                </span>
-              </div>
-            </div>
-          ) : (
-            <BroadcastRecentSets matches={visibleMatches} count={recentCount} />
-          )}
+          <BroadcastRecentSets matches={visibleMatches} count={recentCount} />
           <div className="broadcast-progress">
             <span>{selectedPool ? 'POOL PROGRESS' : 'EVENT PROGRESS'}</span>
             <strong>
@@ -302,6 +288,19 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
             <small>SETS COMPLETE</small>
           </div>
           {guestQr && <GuestOverlayQr planId={planId} invitation={guestQr} />}
+          {showCameraOpening && (
+            <div className="broadcast-camera-slot">
+              <div
+                className="event-capture event-camera"
+                role="region"
+                aria-label="Transparent camera capture area"
+              >
+                <span className="camera-frame-label" aria-hidden="true">
+                  Camera
+                </span>
+              </div>
+            </div>
+          )}
         </aside>
         <header className={`broadcast-topline${twitch ? ' has-twitch-link' : ''}`}>
           <span>

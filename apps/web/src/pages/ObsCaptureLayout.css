@@ -92,7 +92,7 @@
   height: var(--game-height);
   outline: 1px solid var(--event-rule);
 }
-/* The rail slot flexes between the identity and progress/guest reporting blocks. */
+/* The camera uses the space left beneath the rail information. */
 .event-overlay[data-camera] > .broadcast-rail {
   --rail-inset: max(var(--s2), 1.7vw);
   padding: 0;
@@ -128,10 +128,29 @@
 .event-overlay[data-camera] .broadcast-guest-pass {
   padding-block-end: 1.5vh;
 }
+.event-overlay[data-camera] .broadcast-recent-sets {
+  display: var(--camera-rail-results, none);
+  flex-shrink: 0;
+  padding-inline: var(--rail-inset);
+  background: var(--event-bone);
+}
+.event-overlay[data-camera] .broadcast-recent-sets article {
+  padding-block: var(--s1);
+}
+.event-overlay[data-camera] .broadcast-recent-sets strong {
+  -webkit-line-clamp: 1;
+}
+.event-overlay[data-camera] .broadcast-recent {
+  display: var(--camera-footer-ticker, flex);
+}
+.event-overlay[data-camera] .broadcast-results {
+  grid-template-rows: var(--camera-footer-rows, 27% minmax(0, 1fr));
+}
 .event-overlay[data-camera] .broadcast-camera-slot {
   flex: 1;
   display: grid;
-  place-items: center;
+  place-items: end center;
+  padding-bottom: var(--s4);
   container-type: size;
   overflow: hidden;
 }
@@ -164,6 +183,22 @@
   top: calc(var(--apertures-bottom) + var(--s2));
   bottom: auto;
   height: var(--scene-footer-height);
+}
+
+/* Short rails retain the ticker, with extra room reserved for a guest QR. */
+@media (orientation: landscape) and (min-width: 960px) and (min-height: 680px) {
+  .event-overlay[data-camera] {
+    --camera-rail-results: block;
+    --camera-footer-ticker: none;
+    --camera-footer-rows: minmax(0, 1fr);
+  }
+}
+@media (max-height: 899px) {
+  .event-overlay[data-camera]:has(> .broadcast-rail.has-guest-pass) {
+    --camera-rail-results: initial;
+    --camera-footer-ticker: initial;
+    --camera-footer-rows: initial;
+  }
 }
 
 @media (orientation: portrait) {
