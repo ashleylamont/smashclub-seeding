@@ -483,6 +483,64 @@ test('the left camera opening fits alongside event identity, progress and an ava
   expect(unexpected).toEqual([]);
 });
 
+test('long forfeit results and guest QR leave a usable portrait camera in the landscape rail', async ({
+  page,
+}, testInfo) => {
+  const { match, snapshot, responses, unexpected } = await activeFixture(page);
+  snapshot.plan.name = 'Tech In Place Invitational · October tournament night';
+  responses['eventOps.guests.overlayInvitation'] = {
+    token: 'fixture-guest-invitation',
+    expiresAt: null,
+  };
+  const forfeits = snapshot.matches.filter((item) => item.status === 'complete').slice(0, 2);
+  expect(forfeits).toHaveLength(2);
+  for (const [index, result] of forfeits.entries()) {
+    Object.assign(result, {
+      outcome: 'forfeit',
+      winnerId: result.player1Id,
+      player1Name: 'Alexandria with a long tournament alias / Emerald Feather',
+      player2Name: 'Chromatic Seas / Juniper with a long tournament alias',
+      resultUpdatedAt: `2026-12-06T01:0${index}:00Z`,
+    });
+  }
+  const source = path({
+    presentation: 'gameplay',
+    controls: '0',
+    station: match.stationId!,
+    recent: '2',
+    gameAspect: '16:9',
+    camera: '1',
+    cameraAspect: '9:16',
+  });
+  const rail = page.locator('.broadcast-rail');
+  const cards = rail.getByLabel('Recent resolved sets');
+  const ticker = page.getByLabel('Recent match outcomes');
+
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(source);
+  await expect(rail.getByRole('img', { name: 'Scan to report a match score' })).toBeVisible();
+  expect((await camera(page).boundingBox())!.height).toBeGreaterThanOrEqual(96);
+  await expect(cards).toBeHidden();
+  await expect(ticker.locator('.broadcast-recent-item')).toHaveCount(2);
+  await expect(ticker).toContainText('forfeits');
+  await inspectScene(page, testInfo, 'room-for-camera-and-qr-at-900p', 16 / 9, 9 / 16);
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.reload();
+  await expect(rail.getByRole('img', { name: 'Scan to report a match score' })).toBeVisible();
+  expect((await camera(page).boundingBox())!.height).toBeGreaterThanOrEqual(96);
+  await expect(cards).toBeVisible();
+  const articles = cards.getByRole('article');
+  await expect(articles).toHaveCount(2);
+  for (const card of await articles.all()) {
+    await expect(card.getByText('Forfeit', { exact: true })).toBeVisible();
+    await expect(card.getByText('Advances', { exact: true })).toBeVisible();
+  }
+  await expect(ticker).toBeHidden();
+  await inspectScene(page, testInfo, 'room-for-cards-camera-and-qr-at-1080p', 16 / 9, 9 / 16);
+  expect(unexpected).toEqual([]);
+});
+
 test('the two openings survive an interruption and disappear together in automatic intermission', async ({
   page,
 }, testInfo) => {

@@ -140,6 +140,12 @@
 .event-overlay[data-camera] .broadcast-recent-sets strong {
   -webkit-line-clamp: 1;
 }
+.event-overlay[data-camera] .broadcast-rail.has-guest-pass .broadcast-set-outcome {
+  display: none;
+}
+.event-overlay[data-camera] .broadcast-rail.has-guest-pass .broadcast-set-status {
+  display: block;
+}
 .event-overlay[data-camera] .broadcast-recent {
   display: var(--camera-footer-ticker, flex);
 }
@@ -193,7 +199,7 @@
     --camera-footer-rows: minmax(0, 1fr);
   }
 }
-@media (max-height: 899px) {
+@media (height < 1080px) {
   .event-overlay[data-camera]:has(> .broadcast-rail.has-guest-pass) {
     --camera-rail-results: initial;
     --camera-footer-ticker: initial;
