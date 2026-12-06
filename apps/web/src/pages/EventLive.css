@@ -549,7 +549,10 @@
 .broadcast-twitch-short {
   display: none;
 }
-.broadcast-topline.has-twitch-link > span:nth-child(2) {
+.broadcast-topline.has-twitch-link > span:nth-child(2),
+:where(.event-overlay:has(> .overlay-setup-toggle:not([hidden], [data-preview])))
+  .broadcast-topline
+  > span:nth-child(2) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -116,3 +116,35 @@ for (const [width, height] of [
       }
       expect(unexpected).toEqual([]);
     });
+
+test('A long gameplay station label leaves the site and setup readable above the phone breakpoint', async ({
+  page,
+}, testInfo) => {
+  const { snapshot, unexpected } = await mockEvent(page);
+  const station = snapshot.stations.find(({ name }) => name === 'Stage')!;
+  station.name = 'W'.repeat(60);
+  await page.setViewportSize({ width: 701, height: 394 });
+  await page.goto(`/overlay/${PLAN_ID}?station=${station.id}&presentation=gameplay&guestQr=0`);
+
+  const site = page.getByText('nemesis.ashl.dev', { exact: true });
+  const trigger = page.getByRole('button', { name: 'Display setup', exact: true });
+  const stationLabel = page.getByText(`${station.name} / ROUND ROBIN`, { exact: true });
+  await expect(page.getByText('PLAYING NOW')).toBeVisible();
+  await expect(stationLabel).toBeVisible();
+  await expect(trigger).toBeVisible();
+  await ready(page);
+  await page.screenshot({
+    path: testInfo.outputPath('obs-long-station.png'),
+    omitBackground: true,
+  });
+
+  await expect(site).toBeInViewport({ ratio: 1 });
+  const label = (await site.boundingBox())!;
+  expect(label.x + label.width).toBeLessThan((await trigger.boundingBox())!.x);
+  expect(
+    await stationLabel.evaluate(
+      (element) => element.clientWidth < element.scrollWidth && element.clientWidth > 0,
+    ),
+  ).toBe(true);
+  expect(unexpected).toEqual([]);
+});
