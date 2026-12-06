@@ -2,6 +2,18 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.25.0
+
+### Minor Changes
+
+- 6 December 2026 · **Feature** · Predict featured singles sets in Event Night and compare your recent accuracy on the Crowd Picks leaderboard. [#672](https://github.com/ashleylamont/smashclub-seeding/pull/672) · [build 4056c68](https://github.com/ashleylamont/smashclub-seeding/commit/4056c682658a01146f08428f500b070f701cfb1a)
+
+  Organisers can feature a set from **Broadcast** before play starts. Open **Event Night** to make a free pick, or set **Stake** to use 1 or 3 play points. Your saved pick keeps its return as the crowd changes the odds, and the official result settles it.
+
+  On the **Crowd Picks leaderboard**, turn on **Show my Crowd Picks stats publicly** to share your recent accuracy on your player profile. Your rank appears once you have eight settled picks.
+
+  ![Crowd Picks leaderboard on a phone with two ranked spectators and their settled pick records](./public/changelog/crowd-picks-leaderboard.png)
+
 ## 0.24.2
 
 ### Patch Changes
