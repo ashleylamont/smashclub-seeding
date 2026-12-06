@@ -23,6 +23,15 @@ pnpm --filter @smashclub/web build
 WEB_DIST_DIR="$PWD/apps/web/dist" pnpm dev:harness
 ```
 
+
+### Rehearse Crowd Picks
+
+Run `CROWD_PICKS_PILOT=true pnpm dev`. Sign in as **Event player** and open **Nemesis · Rehearsal Night** from Event Night. Pick a winner for the featured set while it is open. In a separate browser profile, sign in as **Event organiser**, open Broadcast for the same event and start the featured pairing on Setup 2 before the first game. The player card closes picks when play begins and shows the player's result after a score is recorded.
+
+The rehearsal supports free picks and personal event accuracy. It requires an approved player profile and accepts one pick across accounts linked to that profile. It also checks the signed-in account and blocks both entrants from picking. Picks are private to the account that placed them. A score report closes picks even when there was no recorded start. A corrected official result changes the tally and a non-played set is excluded.
+
+The server flag is off by default. Production rejects these procedures even when the flag is set. The seeded pairing is for the in-memory rehearsal. Other development sessions can use the signed-in organiser procedures `eventOps.crowdPicks.feature` and `eventOps.crowdPicks.withdraw` for a published native singles event with a named reserved station.
+
 ## Checks
 
 | Command | Coverage and prerequisites |

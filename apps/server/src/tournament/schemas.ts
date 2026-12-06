@@ -270,7 +270,23 @@ export const Receipt = z.object({
   commandId: id.optional(),
   attendanceEffect: z.object({ addedMatches: revision, affectedMatches: revision }).optional(),
 });
+const CrowdFeature = z.object({
+  matchId: id,
+  player1Id: id,
+  player2Id: id,
+  stationId: id,
+  closedAt: z.number().nullable(),
+  voidedFor: z.enum(['withdrawn', 'pairing_changed', 'event_ended']).optional(),
+});
+const CrowdPick = z.object({
+  matchId: id,
+  entrantId: id,
+  playerId: id,
+  actorId: z.string(),
+});
 export const LiveState = z.object({
+  crowdFeatures: z.array(CrowdFeature).optional(),
+  crowdPicks: z.array(CrowdPick).optional(),
   // Absent on old facts; display preferences never participate in competitive state.
   broadcastSides: z
     .record(
@@ -401,6 +417,15 @@ export const Command = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('unlock') }),
   z.object({ kind: z.literal('relock') }),
   z.object({ kind: z.literal('finalize') }),
+  z.object({
+    kind: z.literal('featureCrowdPick'),
+    matchId: id,
+    stationId: id,
+    expectedMatchRevision: revision,
+    expectedResourceRevision: revision,
+  }),
+  z.object({ kind: z.literal('withdrawCrowdPick'), matchId: id }),
+  z.object({ kind: z.literal('submitCrowdPick'), matchId: id, entrantId: id, playerId: id }),
   ...additionalCommands,
 ]);
 export const Envelope = z.object({
@@ -409,6 +434,7 @@ export const Envelope = z.object({
   actorId: z.string(),
   operator: z.boolean(),
   guest: z.boolean().optional(),
+  pickIdentityIds: z.array(id).optional(),
   at: z.number(),
   command: Command,
   inputHash: z.string().optional(),
@@ -441,6 +467,7 @@ export const Decision = z.object({
     sequence: true,
     announcements: true,
     prizes: true,
+    crowdPicks: true,
   })
     .extend({ announcements: z.array(Announcement), prizes: z.array(Prize) })
     .partial(),

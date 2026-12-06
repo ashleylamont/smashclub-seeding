@@ -42,6 +42,7 @@ export const NativeTournament = state({
   .emit((envelope, snapshot) => {
     const decision = decide(snapshot.state.current[0], envelope);
     if (!decision) return undefined;
+    if (envelope.command.kind === 'submitCrowdPick') return ['CrowdPickRecordedV1', decision];
     if (envelope.command.kind === 'retire') return ['PlanRetiredV1', decision];
     if (['finalize', 'replaceResult'].includes(envelope.command.kind))
       return ['ResultsSealedV1', decision];

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Decision, TournamentDecision, TournamentState } from './schemas';
 
-const numberedVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+const numberedVersions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 type DecisionVersion = (typeof numberedVersions)[number];
 type NumberedDecisionName<Version extends DecisionVersion> = `DecisionRecordedV${Version}`;
 
@@ -15,7 +15,7 @@ function numberedDecisionName<Version extends DecisionVersion>(
 // corresponding to each numbered event name.
 export const decisionVersionSchema = z.union(numberedVersions.map((version) => z.literal(version)));
 
-const specialDecisionNames = ['ResultsSealedV1', 'PlanRetiredV1'] as const;
+const specialDecisionNames = ['ResultsSealedV1', 'PlanRetiredV1', 'CrowdPickRecordedV1'] as const;
 export const decisionEventNames = [
   ...numberedVersions.map(numberedDecisionName),
   ...specialDecisionNames,

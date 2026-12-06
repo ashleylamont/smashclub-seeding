@@ -273,6 +273,14 @@ function describeDispatchCommand(
         summary: `${pairing} · ${station(command.stationId)}${command.callLocation ? ` · ${command.callLocation}` : ''}`,
       };
     }
+    case 'featureCrowdPick':
+      return {
+        category: 'broadcast' as const,
+        title: 'Crowd Picks opened',
+        summary: `${pairing} · ${station(command.stationId)}`,
+      };
+    case 'withdrawCrowdPick':
+      return { category: 'broadcast' as const, title: 'Crowd Picks withdrawn', summary: pairing };
     case 'beginPlay':
       return { category: 'matches' as const, title: 'Called match started', summary: pairing };
     case 'configureDispatch':

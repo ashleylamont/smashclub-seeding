@@ -18,6 +18,7 @@ import {
 import type { SessionUser } from '../auth';
 import { isOperator, requireOperator } from '../event-operations/access';
 import { NativeTournament } from './aggregate';
+import { isCrowdPicksCommand } from './crowdPicks';
 import { isDecisionEvent } from './decisionEvents';
 import {
   Baseline,
@@ -37,9 +38,11 @@ import { captureBaseline, receiptKey, reduceDecision, TournamentConflict } from 
 export const nativeStream = (planId: string) => `native:${planId}`;
 const systemActor = { id: 'native-publication', name: 'Native publication worker' };
 
-async function replayNative(
-  query: (fold: (event: { name: string; data: unknown }) => void) => Promise<unknown>,
-) {
+type NativeStreamQuery = (
+  fold: (event: { name: string; data: unknown }) => void,
+) => Promise<unknown>;
+
+async function replayNative(query: NativeStreamQuery) {
   let rebuilt = initialState();
   await query((event) => {
     if (isDecisionEvent(event.name)) {
@@ -65,6 +68,34 @@ async function replayNative(
     }
   });
   return rebuilt;
+}
+
+async function readNativeAudit(throughSequence: number, query: NativeStreamQuery) {
+  const audit: {
+    kind: string;
+    actorId: string;
+    at: number;
+    sequence: number;
+    command: typeof Command._output;
+    source: string;
+    correctionOf: string | null;
+  }[] = [];
+  await query((event) => {
+    if (isDecisionEvent(event.name)) {
+      const data = Decision.parse(event.data);
+      if (isCrowdPicksCommand(data.kind) || data.receipt.sequence > throughSequence) return;
+      audit.push({
+        kind: data.kind,
+        actorId: data.actorId,
+        at: data.at,
+        sequence: data.receipt.sequence,
+        command: data.command,
+        source: data.source,
+        correctionOf: data.correctionOf,
+      });
+    }
+  });
+  return audit.slice(-100);
 }
 
 function requireCommandAdmin(kind: string, role: string) {
@@ -198,11 +229,13 @@ export function createNativeRuntime(
     // Guest credentials may hold the SQL event row through the Act append. Use
     // that transaction for prerequisite reads (also avoids PGlite self-deadlock).
     readDb = db,
+    pickIdentityIds?: string[],
   ) {
     const parsed = Command.parse(input);
     requireCommandAdmin(parsed.kind, actor.role);
     const operator = await isOperator(readDb, planId, actor);
-    if (!['score', 'dispatch'].includes(parsed.kind)) await requireOperator(readDb, planId, actor);
+    if (!['score', 'dispatch', 'submitCrowdPick'].includes(parsed.kind))
+      await requireOperator(readDb, planId, actor);
     await transfer(planId, readDb);
     const envelope = Envelope.parse({
       id: randomUUID(),
@@ -213,6 +246,7 @@ export function createNativeRuntime(
       at: Date.now(),
       command: parsed,
       inputHash,
+      pickIdentityIds,
     });
     // Contention is internal. Semantic match/resource preconditions are checked again
     // in the action after each fresh load; unrelated commits do not reject a score.
@@ -317,31 +351,10 @@ export function createNativeRuntime(
       publication: publicationSummary(state, publicationBlocked),
     };
     if (!privateView) return { ...publicState, reports: [], audit: [] };
-    const audit: {
-      kind: string;
-      actorId: string;
-      at: number;
-      sequence: number;
-      command: typeof Command._output;
-      source: string;
-      correctionOf: string | null;
-    }[] = [];
-    await app.query({ stream: nativeStream(planId) }, (event) => {
-      if (isDecisionEvent(event.name)) {
-        const data = Decision.parse(event.data);
-        if (data.receipt.sequence > state.sequence) return;
-        audit.push({
-          kind: data.kind,
-          actorId: data.actorId,
-          at: data.at,
-          sequence: data.receipt.sequence,
-          command: data.command,
-          source: data.source,
-          correctionOf: data.correctionOf,
-        });
-      }
-    });
-    return { ...publicState, reports: state.reports, audit: audit.slice(-100) };
+    const audit = await readNativeAudit(state.sequence, (fold) =>
+      app.query({ stream: nativeStream(planId) }, fold),
+    );
+    return { ...publicState, reports: state.reports, audit };
   }
   async function snapshot(planId: string, privateView = false, cursor?: number) {
     return snapshotFromState(await readState(planId), privateView, cursor);

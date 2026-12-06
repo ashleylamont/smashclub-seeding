@@ -11,6 +11,11 @@ const envSchema = z.object({
     .string()
     .default('false')
     .transform((value) => value === 'true' || value === '1'),
+  // Rehearse authenticated Crowd Picks against a local server only.
+  CROWD_PICKS_PILOT: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   CHALLONGE_API_KEY: z.string().optional(),
   CHALLONGE_USERNAME: z.string().optional(),
   BETTER_AUTH_SECRET: z.string().optional(),
@@ -84,6 +89,10 @@ const envSchema = z.object({
 });
 
 export type Env = z.infer<typeof envSchema>;
+
+export function crowdPicksRehearsalEnabled(env: Env) {
+  return env.CROWD_PICKS_PILOT && env.NODE_ENV !== 'production';
+}
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
   return envSchema.parse(source);
