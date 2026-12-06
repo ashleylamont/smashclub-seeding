@@ -2,6 +2,10 @@
 
 Start with the [project README](../README.md) for a quick start and repository map.
 
+For the vocabulary used in tickets and code, see the [Nemesis glossary](../GLOSSARY.md). For the reasons behind long-lived technical choices, see the [architecture decision records](adr/README.md).
+
+To have an agent run the issue queue or preview what it would pick up, use the [software factory workflow](agents/software-factory.md).
+
 ## Current guides
 
 - [Deployment assurance](deployment-assurance.md): required database/image gates, reliability fixtures and publication policy.

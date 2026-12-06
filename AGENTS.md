@@ -19,3 +19,19 @@ UI changes are complete only after inspecting the rendered page and recording th
 ## Release notes
 
 For each pull request, add a Changeset for `@smashclub/web` following [the release guide](docs/development.md#versioned-releases). That package tracks the version of the entire Nemesis app. A release-only PR consumes the existing Changesets.
+
+## Agent skills
+
+### Issue tracker
+
+Read the [GitHub Issues guide](docs/agents/issue-tracker.md) when creating, fetching or linking tickets and specs.
+
+When the user points you at the issue queue and asks you to run it, act as the orchestrator. Follow the [software factory workflow](docs/agents/software-factory.md) to triage, claim, implement and review work, then hand back draft PRs and outstanding decisions. For a queue preview, use the same guide in read-only mode.
+
+### Triage labels
+
+Use the [triage label guide](docs/agents/triage-labels.md) to set the next action and apply the repo’s existing issue labels.
+
+### Domain docs
+
+Nemesis uses a single-context layout. Read the [domain guide](docs/agents/domain.md) before exploring the codebase.
