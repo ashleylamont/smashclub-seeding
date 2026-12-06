@@ -100,9 +100,11 @@ test('lets a spectator turn off the public default and later share again', async
     return { visible };
   });
 
-  await page.goto('/crowd-picks');
+  await page.setViewportSize({ width: 390, height: 360 });
+  await page.goto('/crowd-picks#crowd-picks-visibility');
   const preference = page.getByRole('switch', { name: 'Show my Crowd Picks stats publicly' });
   await expect(preference).toHaveAttribute('aria-checked', 'true');
+  await expect(preference).toBeInViewport();
   await preference.focus();
   await page.keyboard.press('Space');
   await expect(preference).toHaveAttribute('aria-checked', 'false');

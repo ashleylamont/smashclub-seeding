@@ -226,9 +226,9 @@ describe('public Crowd Picks standings', () => {
     expect(await profile(target.profile)).toBeNull();
 
     await owner.client.crowdStandings.setPreference({ visible: true });
-    await caller(nativeAdmin).admin.resolveClaim({ claimId: owner.claimId, action: 'revoked' });
+    await caller(nativeAdmin).admin.resolveClaim({ claimId: relink.claimId, action: 'revoked' });
     expect(await profile(target.profile)).toBeNull();
-    await caller(nativeAdmin).admin.resolveClaim({ claimId: owner.claimId, action: 'approved' });
+    await caller(nativeAdmin).admin.resolveClaim({ claimId: relink.claimId, action: 'approved' });
     expect(await profile(target.profile)).toBeNull();
 
     await owner.client.crowdStandings.setPreference({ visible: true });

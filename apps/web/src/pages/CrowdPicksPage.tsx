@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { InfoTip } from '../components/InfoTip';
@@ -16,6 +16,7 @@ const standingsKey = ['crowd-standings'];
 function VisibilitySetting({ userId, sessionId }: { userId: string; sessionId: string }) {
   const inputId = useId();
   const descriptionId = useId();
+  const setting = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const claims = useMyClaims(userId);
   const queryKey = ['crowd-standings-preference', sessionId];
@@ -34,6 +35,11 @@ function VisibilitySetting({ userId, sessionId }: { userId: string; sessionId: s
       ]);
     },
   });
+  const available = preference.data?.enabled && preference.data.eligible;
+  useEffect(() => {
+    if (available && window.location.hash === '#crowd-picks-visibility')
+      setting.current?.scrollIntoView();
+  }, [available]);
 
   if (preference.isPending) return <LoadingState>Loading your visibility setting…</LoadingState>;
   if (preference.isError)
@@ -61,7 +67,7 @@ function VisibilitySetting({ userId, sessionId }: { userId: string; sessionId: s
       </p>
     );
   return (
-    <div id="crowd-picks-visibility" className="card crowd-standings-preference">
+    <div ref={setting} id="crowd-picks-visibility" className="card crowd-standings-preference">
       <div className="crowd-standings-toggle">
         <label htmlFor={inputId}>Show my Crowd Picks stats publicly</label>
         <Switch
