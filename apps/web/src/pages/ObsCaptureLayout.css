@@ -1,52 +1,36 @@
-/* Configured sources fit both apertures inside a fixed browser-source canvas. */
+/* Configured sources fit gameplay into the main area of the fixed OBS canvas. */
 .event-overlay[data-capture-layout] {
   --scene-height: calc(100vh - var(--preview-toolbar-height, 0px));
   --scene-inset: max(var(--s3), 2vw);
   --scene-left: 20vw;
   --scene-width: calc(100vw - var(--scene-left) - var(--scene-inset));
-  --scene-gap: clamp(var(--s3), 1.6vw, var(--s6));
+  --scene-header-offset: 0px;
   --scene-topline-height: clamp(26px, 4.5vh, 52px);
   --scene-score-height: clamp(50px, 8vh, 100px);
-  --scene-footer-height: clamp(48px, 8vh, 90px);
-  --game-top: calc(var(--scene-topline-height) + var(--scene-score-height) + var(--s2));
-  --game-slot-height: calc(
+  --scene-footer-height: clamp(48px, 7vh, 86px);
+  --score-top: calc(var(--scene-header-offset) + var(--scene-topline-height));
+  --game-top: calc(var(--score-top) + var(--scene-score-height) + var(--s2));
+  --apertures-room: calc(
     var(--scene-height) - var(--game-top) - var(--scene-footer-height) - var(--s4)
   );
-  --camera-column: 0px;
-  --camera-gap: 0px;
-  --game-slot-width: calc(var(--scene-width) - var(--camera-column) - var(--camera-gap));
-  --game-width: min(var(--game-slot-width), calc(var(--game-slot-height) * var(--game-ratio)));
+  --game-slot-height: var(--apertures-room);
+  --game-width: min(var(--scene-width), calc(var(--game-slot-height) * var(--game-ratio)));
   --game-height: calc(var(--game-width) / var(--game-ratio));
-  --apertures-width: calc(var(--game-width) + var(--camera-gap) + var(--camera-column));
-  --apertures-left: calc(var(--scene-left) + (var(--scene-width) - var(--apertures-width)) / 2);
-  --game-left: var(--apertures-left);
-  --camera-width: min(
-    var(--camera-column),
-    calc((var(--game-slot-height) - var(--s5)) * var(--camera-ratio))
-  );
-  --camera-height: calc(var(--camera-width) / var(--camera-ratio));
-  --camera-left: calc(
-    var(--game-left) + var(--game-width) + var(--camera-gap) +
-      (var(--camera-column) - var(--camera-width)) / 2
-  );
-  --camera-top: calc(
-    var(--game-top) + max(var(--s5), (var(--game-height) - var(--camera-height)) / 2)
-  );
+  --game-left: calc(var(--scene-left) + (var(--scene-width) - var(--game-width)) / 2);
   --apertures-bottom: calc(var(--game-top) + var(--game-height));
-  --score-width: max(min(var(--scene-width), 52vw), var(--apertures-width));
+  --score-width: max(min(var(--scene-width), 1440px), var(--game-width));
   --score-left: calc(var(--scene-left) + (var(--scene-width) - var(--score-width)) / 2);
+  --cut-left: 0px;
+  --cut-top: 0px;
+  --cut-width: 0px;
+  --cut-height: 0px;
 }
-
 .event-overlay[data-capture-layout][data-camera] {
-  --camera-column: min(19vw, 40vh);
-  --camera-gap: var(--scene-gap);
-  --apertures-bottom: max(
-    calc(var(--game-top) + var(--game-height)),
-    calc(var(--camera-top) + var(--camera-height))
-  );
+  --cut-width: 18.5vw;
+  --cut-height: 100%;
 }
 
-/* Paint the ink around both openings. The openings are alpha in the Browser Source. */
+/* The extra cut clears the rail for its own framing, or the stacked camera in portrait. */
 .event-overlay[data-capture-layout]::before {
   inset: 0;
   width: auto;
@@ -54,8 +38,8 @@
     linear-gradient(#000 0 0),
     linear-gradient(#000 0 0) var(--game-left) var(--game-top) / var(--game-width)
       var(--game-height) no-repeat,
-    linear-gradient(#000 0 0) var(--camera-left) var(--camera-top) / var(--camera-width)
-      var(--camera-height) no-repeat;
+    linear-gradient(#000 0 0) var(--cut-left) var(--cut-top) / var(--cut-width) var(--cut-height)
+      no-repeat;
   mask-composite: exclude;
 }
 .event-overlay[data-capture-layout]::after {
@@ -72,10 +56,11 @@
   padding-inline: 0;
 }
 .event-overlay[data-capture-layout] > .broadcast-topline {
+  top: var(--scene-header-offset);
   height: var(--scene-topline-height);
 }
 .event-overlay[data-capture-layout] > .broadcast-matchup {
-  top: var(--scene-topline-height);
+  top: var(--score-top);
   height: var(--scene-score-height);
   grid-template-rows: minmax(0, 1fr);
   padding-block-end: 0;
@@ -83,6 +68,13 @@
 .event-overlay[data-capture-layout] .broadcast-fighter {
   gap: clamp(var(--s1), 0.6vw, var(--s3));
   container-type: inline-size;
+}
+.event-overlay[data-capture-layout] .broadcast-fighter b {
+  min-width: min(3.5vw, 68px);
+}
+.event-overlay[data-capture-layout] .broadcast-fighter .character-icon {
+  width: min(1.4vw, 28px);
+  height: min(1.4vw, 28px);
 }
 .event-overlay[data-capture-layout] .broadcast-fighter strong {
   display: -webkit-box;
@@ -100,11 +92,59 @@
   height: var(--game-height);
   outline: 1px solid var(--event-rule);
 }
-.event-overlay[data-capture-layout] > .event-camera {
-  left: var(--camera-left);
-  top: var(--camera-top);
-  width: var(--camera-width);
-  height: var(--camera-height);
+/* The rail slot flexes between the identity and progress/guest reporting blocks. */
+.event-overlay[data-camera] > .broadcast-rail {
+  --rail-inset: max(var(--s2), 1.7vw);
+  padding: 0;
+  background: transparent;
+}
+.event-overlay[data-camera]
+  > .broadcast-rail
+  > :is(.broadcast-club, .broadcast-identity, .broadcast-progress, .broadcast-guest-pass) {
+  flex-shrink: 0;
+  margin: 0;
+  padding-inline: var(--rail-inset);
+  background: var(--event-bone);
+}
+.event-overlay[data-camera] .broadcast-club {
+  padding-block: 3vh var(--s2);
+}
+.event-overlay[data-camera] .broadcast-identity {
+  padding-block: var(--s2) var(--s3);
+}
+.event-overlay[data-camera] .broadcast-identity :is(h1, .broadcast-edition) {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.event-overlay[data-camera] .broadcast-identity h1 {
+  margin-block: 0 var(--s1);
+  font-size: clamp(14px, min(2.5vw, 4.6vh), 50px);
+}
+.event-overlay[data-camera] .broadcast-progress {
+  padding-block: var(--s2) 2vh;
+}
+.event-overlay[data-camera] .broadcast-guest-pass {
+  padding-block-end: 1.5vh;
+}
+.event-overlay[data-camera] .broadcast-camera-slot {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  overflow: hidden;
+}
+.event-overlay[data-camera] .event-camera {
+  position: relative;
+  inset: auto;
+  width: min(
+    calc(100cqw - 2 * var(--rail-inset)),
+    calc((100cqh - var(--s5) - var(--s4)) * var(--camera-ratio))
+  );
+  height: auto;
+  aspect-ratio: var(--camera-ratio);
+  box-shadow: 0 0 0 100vmax var(--event-bone);
   outline: 2px solid var(--event-orange);
 }
 .event-overlay[data-capture-layout] .camera-frame-label {
@@ -115,6 +155,7 @@
   background: var(--event-orange);
   color: var(--event-ink);
   font-size: clamp(9px, 0.65vw, 13px);
+  line-height: 1.15;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -125,30 +166,111 @@
   height: var(--scene-footer-height);
 }
 
-@media (max-width: 740px) and (orientation: portrait) {
+@media (orientation: portrait) {
   .event-overlay[data-capture-layout] {
-    --scene-gap: var(--s5);
+    --scene-left: var(--scene-inset);
+    --scene-width: calc(100vw - 2 * var(--scene-inset));
+    --scene-header-offset: clamp(76px, 10vh, 120px);
     --scene-score-height: clamp(52px, 7vh, 70px);
     --score-width: var(--scene-width);
   }
   .event-overlay[data-capture-layout][data-camera] {
-    --camera-column: 0px;
-    --camera-gap: 0px;
-    --game-width: min(
-      var(--game-slot-width),
-      calc(var(--game-slot-height) * 0.62 * var(--game-ratio))
-    );
+    --scene-gap: var(--s5);
+    --camera-min-height: clamp(70px, min(20vh, 29vw), 180px);
+    --game-slot-height: calc(var(--apertures-room) - var(--camera-min-height) - var(--scene-gap));
     --camera-width: min(
-      var(--scene-width) * 0.52,
-      calc((var(--game-slot-height) * 0.38 - var(--scene-gap)) * var(--camera-ratio))
+      var(--scene-width) * 0.58,
+      calc(
+        min(30vh, var(--apertures-room) - var(--game-height) - var(--scene-gap)) *
+          var(--camera-ratio)
+      )
     );
+    --camera-height: calc(var(--camera-width) / var(--camera-ratio));
     --camera-left: calc(var(--scene-left) + (var(--scene-width) - var(--camera-width)) / 2);
     --camera-top: calc(var(--game-top) + var(--game-height) + var(--scene-gap));
+    --apertures-bottom: calc(var(--camera-top) + var(--camera-height));
+    --cut-left: var(--camera-left);
+    --cut-top: var(--camera-top);
+    --cut-width: var(--camera-width);
+    --cut-height: var(--camera-height);
+  }
+  .event-overlay[data-capture-layout] > .broadcast-rail {
+    inset: 0 0 auto;
+    width: auto;
+    height: var(--scene-header-offset);
+    border: 0;
+    border-bottom: 2px solid var(--event-red);
+    padding: var(--s2) var(--scene-inset);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--s3);
+    background: var(--event-bone);
+    overflow: visible;
+  }
+  .event-overlay[data-capture-layout] > .broadcast-rail.has-guest-pass {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .event-overlay[data-capture-layout]
+    > .broadcast-rail
+    > :is(.broadcast-club, .broadcast-identity, .broadcast-progress, .broadcast-guest-pass) {
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+  }
+  .event-overlay[data-capture-layout] .broadcast-club {
+    gap: var(--s1);
+    font-size: clamp(7px, 1.75vw, 13px);
+  }
+  .event-overlay[data-capture-layout] .broadcast-club svg {
+    width: clamp(20px, 4vw, 42px);
+    height: auto;
   }
   .event-overlay[data-capture-layout] .broadcast-identity h1 {
-    font-size: clamp(13px, 3.5vw, 25px);
-    overflow-wrap: normal;
-    word-break: normal;
+    margin-block: 0 var(--s1);
+    font-size: clamp(14px, 3.5vw, 25px);
+    overflow-wrap: anywhere;
+  }
+  .event-overlay[data-capture-layout] .broadcast-progress {
+    grid-template-columns: 1fr;
+    gap: var(--s1);
+  }
+  .event-overlay[data-capture-layout] .broadcast-progress strong {
+    font-size: clamp(20px, 4.4vw, 32px);
+  }
+  .event-overlay[data-capture-layout] .broadcast-progress small {
+    display: none;
+  }
+  .event-overlay[data-capture-layout] .broadcast-guest-pass {
+    border: 0;
+    gap: var(--s1);
+  }
+  .event-overlay[data-capture-layout] .broadcast-guest-heading {
+    justify-content: center;
+  }
+  .event-overlay[data-capture-layout] .broadcast-guest-heading strong {
+    font-size: clamp(8px, 1.7vw, 13px);
+  }
+  .event-overlay[data-capture-layout]
+    .broadcast-guest-pass
+    :is(p, .broadcast-guest-heading > span) {
+    display: none;
+  }
+  .event-overlay[data-capture-layout] .broadcast-guest-pass .guest-qr {
+    width: clamp(36px, 13vw, 72px) !important;
+  }
+  .event-overlay[data-capture-layout] .broadcast-recent-sets {
+    display: none;
+  }
+  .event-overlay[data-camera] .broadcast-camera-slot {
+    display: contents;
+  }
+  .event-overlay[data-camera] .event-camera {
+    position: absolute;
+    inset: var(--camera-top) auto auto var(--camera-left);
+    width: var(--camera-width);
+    height: var(--camera-height);
+    box-shadow: none;
   }
   .event-overlay[data-capture-layout] .broadcast-fighter .broadcast-side {
     display: none;

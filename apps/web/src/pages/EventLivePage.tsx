@@ -248,12 +248,13 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     presentation === 'event' ? (data.broadcastPresentationMode ?? 'auto') : presentation;
   const intermission =
     effectivePresentation === 'progress' || (effectivePresentation === 'auto' && !onStream);
+  const showCameraOpening = layout.camera && !intermission;
   if (overlay)
     return (
       <div
         className={`event-display event-overlay${intermission ? ' is-intermission' : ''}`}
         data-capture-layout={usesCaptureLayout && !intermission ? '' : undefined}
-        data-camera={layout.camera && !intermission ? '' : undefined}
+        data-camera={showCameraOpening ? '' : undefined}
         style={variables}
       >
         <aside
@@ -272,7 +273,21 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
             <h1 title={data.plan.name}>{showName}</h1>
             {edition && <span className="broadcast-edition">{edition}</span>}
           </div>
-          <BroadcastRecentSets matches={visibleMatches} count={recentCount} />
+          {showCameraOpening ? (
+            <div className="broadcast-camera-slot">
+              <div
+                className="event-capture event-camera"
+                role="region"
+                aria-label="Transparent camera capture area"
+              >
+                <span className="camera-frame-label" aria-hidden="true">
+                  Camera
+                </span>
+              </div>
+            </div>
+          ) : (
+            <BroadcastRecentSets matches={visibleMatches} count={recentCount} />
+          )}
           <div className="broadcast-progress">
             <span>{selectedPool ? 'POOL PROGRESS' : 'EVENT PROGRESS'}</span>
             <strong>
@@ -358,6 +373,9 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
             key={planId}
             matches={data.matches}
             announcement={announcement?.message ?? ''}
+            recentScope={
+              showCameraOpening ? { matches: visibleMatches, limit: recentCount } : undefined
+            }
           />
         </footer>
         {intermission && (

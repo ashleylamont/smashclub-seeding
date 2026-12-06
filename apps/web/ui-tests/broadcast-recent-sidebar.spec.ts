@@ -418,7 +418,7 @@ for (const theme of ['dark', 'light'] as const)
       const setup = page.getByRole('button', { name: 'Display setup', exact: true });
       const dialog = page.getByRole('dialog', { name: 'Display setup' });
       const count = dialog.getByRole('combobox', {
-        name: 'Recent results in the gameplay sidebar',
+        name: 'Recent gameplay results',
       });
       const cards = page.getByRole('region', { name: 'Recent resolved sets' }).locator('article');
       const rail = page.locator('.broadcast-rail');

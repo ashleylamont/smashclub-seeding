@@ -69,6 +69,7 @@ async function inspectScene(
   await ready(page);
   const gameBox = (await game(page).boundingBox())!;
   const cameraBox = (await camera(page).boundingBox())!;
+  const frameLabel = (await camera(page).getByText('Camera', { exact: true }).boundingBox())!;
   const scoreboard = (await page.locator('.broadcast-matchup').boundingBox())!;
   const footer = (await page.locator('.broadcast-footer').boundingBox())!;
   const viewport = page.viewportSize()!;
@@ -85,6 +86,28 @@ async function inspectScene(
     expect(intersects(box, footer)).toBe(false);
   }
   expect(intersects(gameBox, cameraBox)).toBe(false);
+  const rail = page.locator('.broadcast-rail');
+  if (viewport.width >= viewport.height) {
+    const railBox = (await rail.boundingBox())!;
+    expect(cameraBox.x).toBeGreaterThan(railBox.x);
+    expect(cameraBox.x + cameraBox.width).toBeLessThan(railBox.x + railBox.width);
+    expect(cameraBox.y).toBeGreaterThanOrEqual(railBox.y);
+    expect(cameraBox.y + cameraBox.height).toBeLessThanOrEqual(railBox.y + railBox.height);
+    expect(cameraBox.x + cameraBox.width).toBeLessThan(gameBox.x);
+    for (const item of await rail
+      .locator(
+        ':is(.broadcast-club, .broadcast-identity, .broadcast-progress, .broadcast-guest-pass)',
+      )
+      .all()) {
+      const bounds = (await item.boundingBox())!;
+      expect(intersects(cameraBox, bounds)).toBe(false);
+      expect(intersects(frameLabel, bounds)).toBe(false);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(railBox.y + railBox.height);
+    }
+  } else {
+    expect(cameraBox.y).toBeGreaterThan(gameBox.y + gameBox.height);
+    expect(gameBox.width).toBeGreaterThanOrEqual(viewport.width * 0.9);
+  }
   for (const fighter of await page.locator('.broadcast-fighter').all()) {
     const panel = (await fighter.boundingBox())!;
     expect(intersects(gameBox, panel)).toBe(false);
@@ -105,8 +128,8 @@ async function inspectScene(
     }
   }
   const between =
-    gameBox.x + gameBox.width < cameraBox.x
-      ? [Math.floor((gameBox.x + gameBox.width + cameraBox.x) / 2), centre(cameraBox)[1]!]
+    viewport.width >= viewport.height
+      ? [Math.floor((cameraBox.x + cameraBox.width + gameBox.x) / 2), centre(cameraBox)[1]!]
       : [centre(cameraBox)[0]!, Math.floor((gameBox.y + gameBox.height + cameraBox.y) / 2)];
   const pixels = await capture(page, testInfo, name);
   expect(
@@ -119,6 +142,10 @@ async function inspectScene(
       centre(scoreboard, 0.3),
     ]),
   ).toEqual([0, 0, 0, 0, 255, 255]);
+  if (viewport.width >= viewport.height) {
+    const railPixel = [Math.floor(cameraBox.x / 2), centre(cameraBox)[1]!];
+    expect(await pixels([railPixel])).toEqual([255]);
+  }
   await expect(page.locator('video')).toHaveCount(0);
   expect(
     await page.evaluate(
@@ -130,64 +157,74 @@ async function inspectScene(
   return gameBox;
 }
 
-for (const [gameAspect, gameRatio] of Object.entries(games)) {
-  test(`OBS fits ${gameAspect} gameplay with every camera ratio on the same 1080p canvas`, async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    const { match, unexpected } = await activeFixture(page);
-    const options = {
-      presentation: 'gameplay',
-      controls: '0',
-      station: match.stationId!,
-      gameAspect,
-    };
-    let previousGameBox: Bounds | undefined;
-    for (const [cameraAspect, cameraRatio] of Object.entries(cameras)) {
-      await page.goto(path({ ...options, camera: '1', cameraAspect }));
-      await expect(page.locator('.broadcast-fighter strong')).toHaveText([
-        match.player1Name!,
-        match.player2Name!,
-      ]);
-      await expect(page.locator('.broadcast-fighter b')).toHaveText(['1', '2']);
-      const currentGameBox = await inspectScene(
-        page,
-        testInfo,
-        cameraAspect.replace(':', 'x'),
-        gameRatio,
-        cameraRatio,
-      );
-      if (previousGameBox) expect(currentGameBox).toEqual(previousGameBox);
-      previousGameBox = currentGameBox;
-    }
-    await page.goto(path({ ...options, cameraAspect: '9:16' }));
-    await expect(camera(page)).toHaveCount(0);
-    expect((await game(page).boundingBox())!.width).toBeGreaterThanOrEqual(previousGameBox!.width);
-    expect(unexpected).toEqual([]);
-  });
+for (const [width, height] of [
+  [1920, 1080],
+  [390, 844],
+]) {
+  for (const [gameAspect, gameRatio] of Object.entries(games)) {
+    test(`OBS fits ${gameAspect} gameplay with every camera ratio on the same ${width}×${height} canvas`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      const { match, unexpected } = await activeFixture(page);
+      const options = {
+        presentation: 'gameplay',
+        controls: '0',
+        station: match.stationId!,
+        gameAspect,
+      };
+      let previousGameBox: Bounds | undefined;
+      for (const [cameraAspect, cameraRatio] of Object.entries(cameras)) {
+        await page.goto(path({ ...options, camera: '1', cameraAspect }));
+        await expect(page.locator('.broadcast-fighter strong')).toHaveText([
+          match.player1Name!,
+          match.player2Name!,
+        ]);
+        await expect(page.locator('.broadcast-fighter b')).toHaveText(['1', '2']);
+        const currentGameBox = await inspectScene(
+          page,
+          testInfo,
+          cameraAspect.replace(':', 'x'),
+          gameRatio,
+          cameraRatio,
+        );
+        if (previousGameBox) expect(currentGameBox).toEqual(previousGameBox);
+        previousGameBox = currentGameBox;
+      }
+      await page.goto(path({ ...options, cameraAspect: '9:16' }));
+      await expect(camera(page)).toHaveCount(0);
+      const cameraOff = (await game(page).boundingBox())!;
+      expect(cameraOff).toEqual(previousGameBox);
+      if (width === 1920 && gameAspect === '16:9') expect(cameraOff.width).toBeGreaterThan(1490);
+      expect(unexpected).toEqual([]);
+    });
+  }
 }
 
 for (const [width, height] of [
+  [640, 360],
   [854, 480],
   [1280, 720],
   [2560, 1080],
   [720, 1280],
   [390, 844],
+  [390, 640],
 ]) {
   test(`OBS capture openings and score fit at ${width} × ${height}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     const { match, unexpected } = await activeFixture(page);
+    const gameAspect = height === 640 ? '16:9' : '4:3';
     await page.goto(
       path({
         presentation: 'gameplay',
         controls: width === 390 ? 'preview' : '0',
         station: match.stationId!,
-        gameAspect: '4:3',
+        gameAspect,
         camera: '1',
         cameraAspect: '9:16',
       }),
     );
-    await inspectScene(page, testInfo, 'two-openings', 4 / 3, 9 / 16);
+    await inspectScene(page, testInfo, 'two-openings', games[gameAspect], 9 / 16);
     expect(unexpected).toEqual([]);
   });
 }
@@ -294,6 +331,53 @@ for (const [theme, width, height] of [
     });
   });
 }
+
+test('the left camera opening fits alongside event identity, progress and an available guest QR', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const { match, snapshot, responses, unexpected } = await activeFixture(page);
+  snapshot.plan.name = 'Tech In Place Invitational · October tournament night';
+  const [poolResult, otherResult] = snapshot.matches.filter((item) => item.status === 'complete');
+  if (!poolResult || !otherResult) throw new Error('Expected two completed sets in the fixture');
+  Object.assign(poolResult, {
+    division: match.division,
+    poolIndex: match.poolIndex,
+    player1Name: 'Pool winner',
+    player2Name: 'Pool opponent',
+    resultUpdatedAt: '2026-12-06T01:00:00Z',
+  });
+  Object.assign(otherResult, {
+    player1Name: 'Other pool winner',
+    resultUpdatedAt: '2026-12-06T01:01:00Z',
+  });
+  responses['eventOps.guests.overlayInvitation'] = {
+    token: 'fixture-guest-invitation',
+    expiresAt: null,
+  };
+  await page.goto(
+    path({
+      presentation: 'gameplay',
+      controls: '0',
+      station: match.stationId!,
+      pool: `${match.division}:${match.poolIndex}`,
+      recent: '1',
+      gameAspect: '16:9',
+      camera: '1',
+      cameraAspect: '9:16',
+    }),
+  );
+  const rail = page.locator('.broadcast-rail');
+  await expect(rail.getByRole('img', { name: 'Scan to report a match score' })).toBeVisible();
+  await expect(rail.getByRole('heading', { name: 'TECH IN PLACE INVITATIONAL' })).toBeVisible();
+  await expect(rail.getByRole('progressbar', { name: 'Sets completed' })).toBeVisible();
+  await expect(rail.getByLabel('Recent resolved sets')).toHaveCount(0);
+  const ticker = page.getByLabel('Recent match outcomes');
+  await expect(ticker.locator('.broadcast-recent-item')).toHaveCount(1);
+  await expect(ticker).toContainText('Pool winner');
+  await inspectScene(page, testInfo, 'guest-qr-and-camera', 16 / 9, 9 / 16);
+  expect(unexpected).toEqual([]);
+});
 
 test('the two openings survive an interruption and disappear together in automatic intermission', async ({
   page,

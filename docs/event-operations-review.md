@@ -33,7 +33,7 @@ These synthetic accounts exist only in the local harness. Its database resets wh
 1. In **Broadcast**, open a browser source preview such as **Automatic intermission overlay** or **Gameplay-only overlay**. Open **Display setup**, then **Use with OBS**.
 2. Under **Capture layout**, choose a **Gameplay aspect ratio** of 16:9, 4:3, 3:2 or 1:1. Turn on **Camera opening** to leave space for a second video source. Choose a **Camera aspect ratio** of 16:9, 4:3, 1:1 or 9:16 independently.
 3. Select **Copy OBS source URL**. Paste the URL into a Browser Source set to your stream canvas, usually 1920×1080. Keep the canvas dimensions when changing either aspect ratio.
-4. Put the Browser Source above the gameplay and camera sources in OBS. Position and scale each video to its matching transparent opening. OBS handles the video inputs.
+4. Put the Browser Source above the gameplay and camera sources in OBS. Position and scale each video to its matching transparent opening. The camera sits in the left rail on landscape canvases and below gameplay in portrait. OBS handles the video inputs.
 
 Each URL keeps its own settings. The camera opening is off by default. Existing URLs using `captureWidth` or `captureHeight` retain their layout with the camera off. A camera layout uses 16:9 gameplay by default. Choosing a gameplay preset replaces the legacy dimensions in the copied URL.
 

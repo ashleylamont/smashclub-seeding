@@ -74,7 +74,7 @@ Normal macOS run `41173394995` exposed seven unintended player typography change
 
 ## OBS capture layout
 
-The capture fixture checks all four gameplay ratios against all four camera ratios on the same 1920 × 1080 canvas. Browser PNG samples verify alpha inside both openings and opaque framing around them at 480p, 720p, 1080p, ultrawide and portrait sizes. The scoreboard check includes long pairs and live scores. It also covers waiting, interrupted polling and automatic intermission.
+The capture fixture checks all four gameplay ratios against all four camera ratios on the same 1920 × 1080 canvas. Browser PNG samples verify alpha inside both openings and opaque framing around them at 480p, 720p, 1080p, ultrawide and portrait sizes. The camera fits in the landscape identity rail beside event progress and an available guest QR. Gameplay uses the same rectangle with the camera on or off. The scoreboard check includes long pairs and live scores. It also covers waiting, interrupted polling and automatic intermission.
 
 Display setup is reviewed in both themes at 390px and 1440px. The fixture exercises touch on the phone, keyboard selection, Escape and focus return, clipboard handoff, reload and two independent sources. The camera switch leaves device permissions untouched. The procedure for lining up separate video sources in OBS is in the [OBS guide](event-operations-review.md#obs).
 

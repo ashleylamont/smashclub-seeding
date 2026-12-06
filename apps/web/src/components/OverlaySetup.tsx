@@ -160,17 +160,6 @@ export function OverlaySetup({
         <span className="capture-corner capture-corner-tl" />
         <span className="capture-corner capture-corner-br" />
       </div>
-      {captureLayout.camera && (
-        <div
-          className="event-capture event-camera"
-          role="region"
-          aria-label="Transparent camera capture area"
-        >
-          <span className="camera-frame-label" aria-hidden="true">
-            Camera
-          </span>
-        </div>
-      )}
       {showButton && (
         <Button
           type="submit"
