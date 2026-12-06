@@ -298,6 +298,8 @@ export const recomputes = pgTable('recomputes', {
   engineVersion: text('engine_version').notNull(),
   settingsSnapshot: jsonb('settings_snapshot').notNull(),
   stats: jsonb('stats'),
+  /** Eligible UTC rating nights in this completed edition. Null means coverage was unrecorded. */
+  coveredRatingNights: date('covered_rating_nights').array(),
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
 });

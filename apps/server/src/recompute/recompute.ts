@@ -230,6 +230,7 @@ async function computeRatings(db: Db): Promise<RatingRecomputeResult> {
           status: 'complete',
           finishedAt: new Date(),
           stats,
+          coveredRatingNights: [...history.prefixEnds.keys()],
           settingsSnapshot: { rating: effectiveSettings, version: effectiveVersion },
         })
         .where(eq(recomputes.id, recomputeId));

@@ -86,15 +86,26 @@ it.each(['glicko2', 'whr'])(
           scoresCsv: '3-1',
         })
         .returning();
+      const oldRunSettings = { glicko: oldSettings, version: 9 };
+      const insertedRun = await local.execute<{ id: string }>(sql`
+        insert into recomputes (model, engine_version, status, settings_snapshot)
+        values (${oldModel}, '1.0.0', 'complete', ${JSON.stringify(oldRunSettings)}::jsonb)
+        returning id
+      `);
       const [oldRun] = await db
-        .insert(recomputes)
-        .values({
-          model: oldModel,
-          engineVersion: '1.0.0',
-          status: 'complete',
-          settingsSnapshot: { glicko: oldSettings, version: 9 },
+        .select({
+          id: recomputes.id,
+          status: recomputes.status,
+          model: recomputes.model,
+          engineVersion: recomputes.engineVersion,
+          settingsSnapshot: recomputes.settingsSnapshot,
+          stats: recomputes.stats,
+          startedAt: recomputes.startedAt,
+          finishedAt: recomputes.finishedAt,
         })
-        .returning();
+        .from(recomputes)
+        .where(eq(recomputes.id, insertedRun.rows[0]!.id));
+      const migratedRun = { ...oldRun, coveredRatingNights: null };
       const [event] = await db
         .insert(ratingEvents)
         .values({
@@ -149,7 +160,7 @@ it.each(['glicko2', 'whr'])(
       expect(await latestRecomputeId(db)).toBeNull();
       expect(await needsRatingRecompute(db)).toBe(true);
       expect((await db.select().from(sets))[0]).toEqual(match);
-      expect((await db.select().from(recomputes))[0]).toEqual(oldRun);
+      expect((await db.select().from(recomputes))[0]).toEqual(migratedRun);
       expect((await db.select().from(ratingEvents))[0]).toEqual(event);
 
       const run = await runRecompute(db);
@@ -166,7 +177,7 @@ it.each(['glicko2', 'whr'])(
       expect((await db.select().from(seedingRuns))[0]).toEqual(seeding);
       expect((await db.select().from(seedingEntries))[0]).toEqual(seed);
       expect((await db.select().from(recomputes).where(eq(recomputes.id, oldRun!.id)))[0]).toEqual(
-        oldRun,
+        migratedRun,
       );
       expect(
         (await db.select().from(ratingEvents).where(eq(ratingEvents.id, event!.id)))[0],

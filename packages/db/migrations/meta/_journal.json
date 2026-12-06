@@ -281,6 +281,13 @@
       "when": 1795406077929,
       "tag": "0039_event_broadcast_presentation",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796537314681,
+      "tag": "0040_rating_night_coverage",
+      "breakpoints": true
     }
   ]
 }
