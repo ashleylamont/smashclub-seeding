@@ -2,6 +2,20 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.24.2
+
+### Patch Changes
+
+- 6 December 2026 · **Maintenance** · Experiment with live odds and practice points in the local **Crowd Picks** rehearsal. A featured singles set starts from its match forecast when one is available. See how many picks and points each side has attracted as spectators make their choices. [#669](https://github.com/ashleylamont/smashclub-seeding/pull/669) · [build 5e93f06](https://github.com/ashleylamont/smashclub-seeding/commit/5e93f0643a51d3be65c22cacf26e82aba90330a9)
+
+  Open **Event Night** in the rehearsal and leave **Stake** on **Free**, or choose **1 point** or **3 points**. For example, if a 3-point pick shows a 5.3-point return, a correct pick returns 5.3 points in total. The card keeps that return once the pick is saved.
+
+- 6 December 2026 · **Improvement** · See recent set results above the camera on the OBS overlay. [#668](https://github.com/ashleylamont/smashclub-seeding/pull/668) · [build 90f9784](https://github.com/ashleylamont/smashclub-seeding/commit/90f978467d8984204998493b940c436b600ebdbe)
+
+  In **Display setup → Use with OBS**, turn on **Camera opening**. Landscape overlays place the camera near the bottom of the left rail, with results and event progress above it and the full gameplay opening beside it. Smaller canvases use the recent-results ticker.
+
+  ![Landscape OBS overlay with recent results above the camera and the gameplay opening beside it](./public/changelog/obs-camera-rail-results.png)
+
 ## 0.24.1
 
 ### Patch Changes
