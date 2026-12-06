@@ -82,6 +82,16 @@ historical tournament IDs. Rating-intent completion is independent of the
 publication acknowledgement. The desk exposes both statuses and a recovery
 control, plus a reviewed score/forfeit correction form on sealed native events.
 
+### Shared dispatch exceptions
+
+Returning an untaken call, reordering ready pairings, and reviewing a capacity
+change use the existing scheduling actions. History identifies the organiser and
+the action. Releasing capacity after play starts requires a reason in the shared
+desk. Send `releaseReason` on `matchControl` with `status: ready` and the
+reviewed match and resource revisions. The action releases the setup while retaining the
+actual pairing and live score. The explanation is recorded in organiser History.
+Use the same request ID and reason when retrying a release after a lost response.
+
 ### Reporting a played result
 
 Signed-in attendees and QR guests can report a known pairing directly from their

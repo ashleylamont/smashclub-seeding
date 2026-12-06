@@ -1,3 +1,4 @@
+import { describeDecision } from '../src/tournament/historySummary';
 import { finalsToken } from '../src/tournament/operations';
 import { reviewFinalsReset } from '../src/tournament/finalsPreview';
 import { attendancePreview } from '../src/tournament/attendance';
@@ -53,13 +54,15 @@ function call(
   });
 }
 function release(state: TournamentState, matchId = state.matches[0]!.id) {
+  const match = state.matches.find((m) => m.id === matchId)!;
   return apply(state, {
     kind: 'matchControl',
     matchId,
-    expectedRevision: state.matches.find((m) => m.id === matchId)!.revision,
+    expectedRevision: match.revision,
     expectedResourceRevision: state.settings.resourceRevision,
     stationId: null,
     reason: null,
+    ...(match.started && { releaseReason: 'The setup needs to be moved' }),
     status: 'ready',
   });
 }
@@ -297,7 +300,7 @@ describe('shared native dispatch', () => {
       score1: 1,
       score2: 0,
     });
-    execute({
+    const releaseStarted = {
       kind: 'matchControl',
       matchId: first.id,
       status: 'ready',
@@ -305,8 +308,30 @@ describe('shared native dispatch', () => {
       reason: null,
       expectedRevision: 0,
       expectedResourceRevision: state.settings.resourceRevision,
+    } as const;
+    expect(() => apply(state, releaseStarted)).toThrow(/reason/);
+    expect(() => apply(state, { ...releaseStarted, releaseReason: '  ' })).toThrow(/reason/);
+    const releaseReason = 'The setup lost power';
+    execute({ ...releaseStarted, releaseReason });
+    expect(state.matches[0]).toMatchObject({
+      started: true,
+      liveScore1: 1,
+      stationId: null,
+      blockedReason: null,
     });
-    expect(state.matches[0]).toMatchObject({ started: true, liveScore1: 1 });
+    const releaseEvent = Decision.parse(events.at(-1));
+    expect(releaseEvent.command).toEqual({ ...releaseStarted, releaseReason });
+    expect(describeDecision(releaseEvent, state, () => undefined)).toMatchObject({
+      title: 'Capacity released',
+      summary: expect.stringContaining(releaseReason),
+    });
+    expect(() =>
+      apply(state, {
+        ...releaseStarted,
+        expectedResourceRevision: state.settings.resourceRevision,
+        releaseReason,
+      }),
+    ).toThrow(/no longer playing/);
     let replay = baseline;
     for (const event of events) replay = reduceDecision(replay, Decision.parse(event));
     expect(replay).toEqual(state);

@@ -4,12 +4,13 @@ import { useLocation } from '@tanstack/react-router';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Feedback';
 import { Input } from '../../components/ui/Input';
+import { Field } from '../../components/ui/Field';
 import { Select, SelectItem } from '../../components/ui/Select';
 import { ConfirmCancel, ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { authClient } from '../../lib/auth';
 import { returnCallControlId } from '../../lib/opsWorkspace';
 import type { Command, Overview, Desk, Run } from './dispatchTypes';
-import { namedStationStart } from './dispatchCommand';
+import { namedStationStart, type DispatchCommandController } from './dispatchCommand';
 import type { StartPairing } from './pairingDispatch';
 
 type MatchControl = Extract<Command, { kind: 'matchControl' }>;
@@ -32,13 +33,13 @@ export function DispatchConfirmation({ text }: { text?: string }) {
 export function ActiveCall({
   match,
   desk,
-  run,
+  dispatch,
   disabled,
   onMatch,
 }: {
   match: Overview['matches'][number];
   desk: Desk;
-  run: Run;
+  dispatch: DispatchCommandController;
   disabled: boolean;
   onMatch: (id: string) => void;
 }) {
@@ -55,7 +56,7 @@ export function ActiveCall({
         <ActiveCallControls
           match={match}
           resourceRevision={desk.resourceRevision}
-          run={run}
+          dispatch={dispatch}
           disabled={disabled}
           returnControlId={returnCallControlId(match.id)}
         >
@@ -71,7 +72,7 @@ export function ActiveCall({
 export function ActiveCallControls({
   match,
   resourceRevision,
-  run,
+  dispatch,
   disabled,
   size,
   returnControlId,
@@ -79,7 +80,7 @@ export function ActiveCallControls({
 }: {
   match: Overview['matches'][number];
   resourceRevision: number;
-  run: Run;
+  dispatch: DispatchCommandController;
   disabled: boolean;
   size?: 'small';
   returnControlId?: string;
@@ -115,7 +116,7 @@ export function ActiveCallControls({
         <Button
           size={size}
           disabled={disabled}
-          onClick={() => void run({ kind: 'beginPlay', ...basis })}
+          onClick={() => void dispatch.run({ kind: 'beginPlay', ...basis })}
         >
           Mark playing
         </Button>
@@ -125,7 +126,7 @@ export function ActiveCallControls({
         <ReleaseCapacityButton
           key={releaseScope}
           command={release}
-          run={run}
+          dispatch={dispatch}
           disabled={disabled}
           size={size}
         />
@@ -134,7 +135,7 @@ export function ActiveCallControls({
           id={returnControlId}
           size={size}
           disabled={disabled}
-          onClick={() => void run({ ...release, onlyIfUntaken: true })}
+          onClick={() => void dispatch.run({ ...release, onlyIfUntaken: true })}
         >
           Return untaken call
         </Button>
@@ -145,41 +146,64 @@ export function ActiveCallControls({
 
 function ReleaseCapacityButton({
   command,
-  run,
+  dispatch,
   disabled,
   size,
 }: {
   command: MatchControl;
-  run: Run;
+  dispatch: DispatchCommandController;
   disabled: boolean;
   size?: 'small';
 }) {
   // Keep the revisions from the click so a subsequent resource change is checked by the server.
   const [reviewed, setReviewed] = useState<MatchControl | null>(null);
+  const open = () => {
+    const prior = dispatch.retryCommand();
+    if (
+      prior?.kind === 'matchControl' &&
+      prior.releaseReason !== undefined &&
+      prior.status === 'ready' &&
+      prior.matchId === command.matchId &&
+      prior.expectedRevision === command.expectedRevision &&
+      prior.expectedResourceRevision === command.expectedResourceRevision
+    )
+      setReviewed(prior);
+    else setReviewed(command);
+  };
+  const reason = reviewed?.releaseReason?.trim();
   return (
     <>
-      <Button size={size} disabled={disabled} onClick={() => setReviewed(command)}>
+      <Button size={size} disabled={disabled} onClick={open}>
         Release capacity
       </Button>
       {reviewed && (
         <ConfirmDialog
-          title="Confirm action"
-          description="Release this match’s capacity? Actual play and live scores remain recorded. Resolve any result before changing its opponents."
+          title="Release match capacity"
+          description="This frees the setup for another match. Actual play and live scores remain recorded. The reason is visible to organisers in History."
           open
           onOpenChange={(open) => {
             if (!open) setReviewed(null);
           }}
         >
+          <Field
+            label="Reason for release"
+            required
+            maxLength={200}
+            value={reviewed.releaseReason ?? ''}
+            onChange={(event) => setReviewed({ ...reviewed, releaseReason: event.target.value })}
+          />
           <div className="modal-actions">
             <ConfirmCancel />
             <Button
               variant="primary"
+              disabled={!reason}
               onClick={() => {
+                if (!reason) return;
                 setReviewed(null);
-                void run(reviewed);
+                void dispatch.run({ ...reviewed, releaseReason: reason });
               }}
             >
-              Confirm
+              Confirm release
             </Button>
           </div>
         </ConfirmDialog>

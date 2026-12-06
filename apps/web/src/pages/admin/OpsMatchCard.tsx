@@ -140,7 +140,7 @@ export function MatchCard({
           <ActiveCallControls
             match={match}
             resourceRevision={sharedCall.resourceRevision}
-            run={sharedCall.dispatch.run}
+            dispatch={sharedCall.dispatch}
             disabled={disabled || sharedCall.dispatch.busy}
             size="small"
           />

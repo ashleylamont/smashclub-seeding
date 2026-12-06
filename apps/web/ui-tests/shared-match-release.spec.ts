@@ -78,7 +78,7 @@ for (const theme of ['dark', 'light'] as const)
       const { broadcastUrl, details, card, release, station, unexpected } = await activeStage(page);
       await page.goto(broadcastUrl);
       await ready(page);
-      const dialog = page.getByRole('alertdialog', { name: 'Confirm action' });
+      const dialog = page.getByRole('alertdialog', { name: 'Release match capacity' });
       for (const surface of ['broadcast', 'details'] as const) {
         if (surface === 'details') await details();
         await expect(card.locator('.ops-contestant b')).toHaveText(['1', '0']);
@@ -93,6 +93,13 @@ for (const theme of ['dark', 'light'] as const)
           /Actual play and live scores remain recorded/,
         );
         await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+        const reason = dialog.getByRole('textbox', { name: 'Reason for release' });
+        const confirm = dialog.getByRole('button', { name: 'Confirm release' });
+        await expect(confirm).toBeDisabled();
+        await page.keyboard.press('Tab');
+        await expect(reason).toBeFocused();
+        await page.keyboard.type('The station has lost power');
+        await expect(confirm).toBeEnabled();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         expect(
           (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
@@ -136,8 +143,10 @@ test('the match card release stays offline-safe and retries the same command fro
   try {
     await page.goto(broadcastUrl);
     const dialog = page.getByRole('alertdialog');
-    const confirm = dialog.getByRole('button', { name: 'Confirm', exact: true });
+    const confirm = dialog.getByRole('button', { name: 'Confirm release', exact: true });
+    const reason = dialog.getByRole('textbox', { name: 'Reason for release' });
     await release.press('Enter');
+    await reason.fill('The station has lost power');
     // Simulate the browser losing connectivity while the operator reads the prompt.
     await context.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
@@ -150,6 +159,7 @@ test('the match card release stays offline-safe and retries the same command fro
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(release).toBeEnabled();
     await release.press('Enter');
+    await reason.fill('The station has lost power');
     await confirm.press('Enter');
     await expect.poll(() => requests.length).toBe(1);
     await expect(card.getByRole('button', { name: 'Update live score' })).toBeDisabled();
@@ -161,6 +171,7 @@ test('the match card release stays offline-safe and retries the same command fro
     const queue = page.getByRole('region', { name: 'TO match queue', exact: true });
     await expect(queue.getByRole('alert')).toBeVisible();
     await retry.press('Enter');
+    await expect(reason).toHaveValue('The station has lost power');
     await confirm.press('Enter');
     await expect(retry).toHaveCount(0);
     expect(requests[0]).toEqual({
@@ -172,6 +183,7 @@ test('the match card release stays offline-safe and retries the same command fro
         status: 'ready',
         stationId: null,
         reason: null,
+        releaseReason: 'The station has lost power',
         expectedRevision: match.revision,
         expectedResourceRevision: 12,
       },
@@ -212,7 +224,7 @@ test('browser Back dismisses a release prompt when leaving the event in the same
     history.pushState(null, '', url);
   }, broadcastUrl);
   await release.press('Enter');
-  const dialog = page.getByRole('alertdialog', { name: 'Confirm action' });
+  const dialog = page.getByRole('alertdialog', { name: 'Release match capacity' });
   await expect(dialog).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL('/');
@@ -232,7 +244,7 @@ test('browser Back dismisses a release prompt when switching to another mounted 
   await page.goto(broadcastUrl);
   await details();
   await release.press('Enter');
-  const dialog = page.getByRole('alertdialog', { name: 'Confirm action' });
+  const dialog = page.getByRole('alertdialog', { name: 'Release match capacity' });
   await expect(dialog).toBeVisible();
   await page.goBack();
   await expect(dialog).toBeHidden();

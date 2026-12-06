@@ -107,6 +107,12 @@ export function describeDecision(
         result(command.score1, command.score2, 'in progress'),
       );
     case 'matchControl':
+      if (command.releaseReason)
+        return description(
+          'matches',
+          'Capacity released',
+          `${pairing} · ${command.releaseReason.trim()}`,
+        );
       return description(
         'matches',
         command.status === 'blocked' ? 'Match held' : 'Match made ready',
