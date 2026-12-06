@@ -433,7 +433,7 @@ describe('native rolling-finals progression', () => {
         status: held ? 'blocked' : 'ready',
         stationId: null,
         reason: held ? 'Explicit TO hold' : null,
-        ...(!held && { releaseReason: 'The setup lost power' }),
+        releaseReason: 'The setup lost power',
         expectedRevision: final.revision,
         expectedResourceRevision: state.settings.resourceRevision,
       });

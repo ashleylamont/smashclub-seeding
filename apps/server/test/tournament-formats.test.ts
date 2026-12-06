@@ -913,6 +913,7 @@ async function verifyWithdrawalPreview(
       expectedRevision: target.revision,
       expectedResourceRevision: state.settings.resourceRevision,
       reason: 'Stage paused',
+      releaseReason: 'The stage needs to be cleared',
     });
   }
 

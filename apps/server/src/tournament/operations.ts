@@ -148,8 +148,7 @@ function controlMatch(
   basis: Record<string, number>,
 ) {
   const m = requireMatchControlTarget(state, command);
-  const releasingStartedCapacity =
-    sharedDispatch(state) && m.status === 'playing' && m.started && command.status === 'ready';
+  const releasingStartedCapacity = sharedDispatch(state) && m.status === 'playing' && m.started;
   if (releasingStartedCapacity)
     requireFact(command.releaseReason?.trim(), 'Enter a reason for releasing match capacity.');
   else requireFact(command.releaseReason === undefined, 'The match is no longer playing.');
@@ -159,8 +158,8 @@ function controlMatch(
   delete m.callSequence;
   if (sharedDispatch(state) || rollingFinals(state)) m.held = command.status === 'blocked';
   m.stationId = command.stationId;
-  // Release explanations belong to organiser History, not shared match status.
-  m.blockedReason = releasingStartedCapacity ? null : command.reason;
+  // The separate hold reason still describes a blocked match. Release reasons stay in History.
+  m.blockedReason = releasingStartedCapacity && command.status === 'ready' ? null : command.reason;
   if (sharedDispatch(state) && command.status === 'ready') {
     m.stationId = null;
     m.calledAt = null;

@@ -87,10 +87,13 @@ control, plus a reviewed score/forfeit correction form on sealed native events.
 Returning an untaken call, reordering ready pairings, and reviewing a capacity
 change use the existing scheduling actions. History identifies the organiser and
 the action. Releasing capacity after play starts requires a reason in the shared
-desk. Send `releaseReason` on `matchControl` with `status: ready` and the
-reviewed match and resource revisions. The action releases the setup while retaining the
-actual pairing and live score. The explanation is recorded in organiser History.
-Use the same request ID and reason when retrying a release after a lost response.
+desk. Send `releaseReason` on `matchControl` when moving a started playing
+match to `ready` or `blocked`, with the reviewed match and resource revisions.
+The action frees the setup while retaining the actual pairing and live score.
+Organiser History records the release explanation. For a blocked match,
+`reason` still supplies its separate hold message, which appears in match
+status. Use the same request ID and release reason when retrying after a lost
+response.
 
 ### Reporting a played result
 
