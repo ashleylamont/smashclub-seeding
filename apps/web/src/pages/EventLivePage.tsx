@@ -24,6 +24,15 @@ import { recentResultCount } from '../lib/broadcastSidebar';
 import { useGuestClock } from '../lib/guestReporting';
 
 import { defaultBroadcastStation, liveSections, overlayGeometry } from '../lib/eventDisplay';
+import {
+  cameraAspects,
+  readCaptureLayout,
+  defaultCaptureAspect,
+  gameAspects,
+  writeCaptureLayout,
+  type CaptureLayout,
+} from '../lib/obsCaptureLayout';
+import './ObsCaptureLayout.css';
 export function EventLivePage() {
   return <PlayerEventAlias />;
 }
@@ -51,6 +60,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
   );
   const [cycleSeconds, setCycleSeconds] = useState(() => progressInterval(location.search));
   const [recentCount, setRecentCount] = useState(() => recentResultCount(location.search));
+  const [layout, setLayout] = useState(() => readCaptureLayout(location.search));
   const [showGuestQr, setShowGuestQr] = useState(
     () => new URLSearchParams(location.search).get('guestQr') !== '0',
   );
@@ -119,6 +129,12 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     url.searchParams.set('recent', String(count));
     history.replaceState(history.state, '', url);
     setRecentCount(count);
+  };
+  const changeCaptureLayout = (next: CaptureLayout) => {
+    const url = new URL(location.href);
+    writeCaptureLayout(url.searchParams, next);
+    history.replaceState(history.state, '', url);
+    setLayout(next);
   };
   const changeGuestQr = (show: boolean) => {
     const url = new URL(location.href);
@@ -194,10 +210,16 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
   const geometry = overlayGeometry(window.location.search);
   const search = new URLSearchParams(window.location.search);
   const customGeometry = search.has('captureWidth') || search.has('captureHeight');
+  const usesCaptureLayout = layout.gameAspect !== null || layout.camera;
   const variables = (
-    customGeometry
-      ? { '--capture-width': `${geometry.width}vw`, '--capture-height': `${geometry.height}vh` }
-      : {}
+    usesCaptureLayout
+      ? {
+          '--game-ratio': gameAspects[layout.gameAspect ?? defaultCaptureAspect],
+          '--camera-ratio': cameraAspects[layout.cameraAspect],
+        }
+      : customGeometry
+        ? { '--capture-width': `${geometry.width}vw`, '--capture-height': `${geometry.height}vh` }
+        : {}
   ) as CSSProperties;
   const focusedStation = focus
     ? data.stations.find(
@@ -230,6 +252,8 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     return (
       <div
         className={`event-display event-overlay${intermission ? ' is-intermission' : ''}`}
+        data-capture-layout={usesCaptureLayout && !intermission ? '' : undefined}
+        data-camera={layout.camera && !intermission ? '' : undefined}
         style={variables}
       >
         <aside
@@ -302,6 +326,9 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
           stations={data.stations}
           focus={focusedStation?.id ?? focus}
           onFocus={changeFocus}
+          captureLayout={layout}
+          customGameGeometry={customGeometry}
+          onCaptureLayout={changeCaptureLayout}
           presentationControls={
             <>
               <BroadcastPresentationControls

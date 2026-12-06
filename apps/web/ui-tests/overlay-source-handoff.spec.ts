@@ -59,7 +59,7 @@ for (const theme of ['dark', 'light'] as const)
       expect(preview.searchParams.get('controls')).toBe('1');
       expect(preview.searchParams.get('token')).toBe('synthetic-private-query');
       expect(preview.hash).toBe('#synthetic-private-fragment');
-      const instructions = dialog.getByText('Add this URL as a Browser Source at 1920 × 1080.');
+      const instructions = dialog.getByText(/Browser Source sized to your OBS canvas/);
       await instructions.scrollIntoViewIfNeeded();
       await ready(page);
       await page.screenshot({ path: testInfo.outputPath('configured-display-setup.png') });

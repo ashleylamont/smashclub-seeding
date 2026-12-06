@@ -72,6 +72,12 @@ New fixtures cover both themes at 390px and 1440px, DE lanes/reset, long pairs, 
 
 Normal macOS run `41173394995` exposed seven unintended player typography changes after extracting shared styles; those were corrected by making the app-panel selector independent of stylesheet import order. No existing reference was updated for that regression. Run `41173887647` then passed all 99 existing cases and differed only on the four new TO references. All four actual images were manually inspected before byte-for-byte Darwin copies. The normal suite is rerun with the same assertions and 0.3% tolerance.
 
+## OBS capture layout
+
+The capture fixture checks all four gameplay ratios against all four camera ratios on the same 1920 × 1080 canvas. Browser PNG samples verify alpha inside both openings and opaque framing around them at 480p, 720p, 1080p, ultrawide and portrait sizes. The scoreboard check includes long pairs and live scores. It also covers waiting, interrupted polling and automatic intermission.
+
+Display setup is reviewed in both themes at 390px and 1440px. The fixture exercises touch on the phone, keyboard selection, Escape and focus return, clipboard handoff, reload and two independent sources. The camera switch leaves device permissions untouched. The procedure for lining up separate video sources in OBS is in the [OBS guide](event-operations-review.md#obs).
+
 ## OBS intermission progress (#83)
 
 OBS sources default to `auto`, showing tournament progress until the focused station actually starts play. Explicit `gameplay` keeps the transparent capture layout visible, and `progress` keeps the progress scene visible. TO Broadcast includes source links, and Display setup edits the current source URL. These choices apply to individual source URLs. The TO desk can also switch sources that explicitly use `presentation=event` (#502).

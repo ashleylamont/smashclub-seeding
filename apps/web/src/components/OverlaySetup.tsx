@@ -1,12 +1,21 @@
 import { Dialog } from './ui/Dialog';
 import { Button } from './ui/Button';
 import { Select, SelectItem } from './ui/Select';
+import { Switch } from './ui/Switch';
 import { Disclosure } from './ui/Disclosure';
 import { Notice } from './ui/Feedback';
 import { Textarea } from './ui/Input';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { captureError, LocalCapture } from '../lib/localCapture';
 import { progressContent } from '../lib/broadcastProgress';
+import {
+  cameraAspects,
+  readCaptureLayout,
+  defaultCaptureAspect,
+  gameAspects,
+  writeCaptureLayout,
+  type CaptureLayout,
+} from '../lib/obsCaptureLayout';
 
 /** Capture stays on this device: no upload, audio request, or automatic permission prompt. */
 export function OverlaySetup({
@@ -14,11 +23,17 @@ export function OverlaySetup({
   focus,
   onFocus,
   presentationControls,
+  captureLayout,
+  customGameGeometry,
+  onCaptureLayout,
 }: {
   stations: { id: string; name: string }[];
   focus: string;
   onFocus: (id: string) => void;
   presentationControls?: ReactNode;
+  captureLayout: CaptureLayout;
+  customGameGeometry: boolean;
+  onCaptureLayout: (layout: CaptureLayout) => void;
 }) {
   const [open, setOpen] = useState(() => new URLSearchParams(location.search).get('setup') === '1');
   const [showButton, setShowButton] = useState(
@@ -145,6 +160,17 @@ export function OverlaySetup({
         <span className="capture-corner capture-corner-tl" />
         <span className="capture-corner capture-corner-br" />
       </div>
+      {captureLayout.camera && (
+        <div
+          className="event-capture event-camera"
+          role="region"
+          aria-label="Transparent camera capture area"
+        >
+          <span className="camera-frame-label" aria-hidden="true">
+            Camera
+          </span>
+        </div>
+      )}
       {showButton && (
         <Button
           type="submit"
@@ -176,18 +202,25 @@ export function OverlaySetup({
               ))}
             </Select>
           </label>
-          {presentationControls}
           <Disclosure title="Use with OBS" defaultOpen>
-            <p>Changes update this preview. Paste the copied URL into your OBS Browser Source.</p>
+            <CaptureLayoutControls
+              layout={captureLayout}
+              customGameGeometry={customGameGeometry}
+              onChange={onCaptureLayout}
+            />
             <ObsSourceCopy />
             <ol>
-              <li>Add this URL as a Browser Source at 1920 × 1080.</li>
               <li>
-                Place the browser source <strong>above</strong> your gameplay video source in OBS.
+                Paste the URL into a Browser Source sized to your OBS canvas, usually 1920 × 1080.
               </li>
-              <li>Fit your video underneath the transparent centre. Keep its 16:9 shape.</li>
+              <li>
+                Place the browser source <strong>above</strong> your gameplay and any camera source
+                in OBS.
+              </li>
+              <li>Fit each video to its transparent opening.</li>
             </ol>
           </Disclosure>
+          {presentationControls}
           <Disclosure title="Show video directly in this browser">
             <p>
               For a standalone event screen, choose a window or a capture card that appears as a
@@ -258,6 +291,71 @@ export function OverlaySetup({
   );
 }
 
+function CaptureLayoutControls({
+  layout,
+  customGameGeometry,
+  onChange,
+}: {
+  layout: CaptureLayout;
+  customGameGeometry: boolean;
+  onChange: (layout: CaptureLayout) => void;
+}) {
+  const heading = useId();
+  return (
+    <section className="obs-capture-settings" aria-labelledby={heading}>
+      <h3 id={heading}>Capture layout</h3>
+      <label>
+        Gameplay aspect ratio
+        <Select
+          value={layout.gameAspect ?? (customGameGeometry ? '' : defaultCaptureAspect)}
+          onValueChange={(value) =>
+            onChange({
+              ...layout,
+              gameAspect: value ? (value as NonNullable<CaptureLayout['gameAspect']>) : null,
+            })
+          }
+        >
+          {customGameGeometry && <SelectItem value="">Existing custom dimensions</SelectItem>}
+          {Object.keys(gameAspects).map((aspect) => (
+            <SelectItem key={aspect} value={aspect}>
+              {aspect}
+            </SelectItem>
+          ))}
+        </Select>
+      </label>
+      <label className="ui-actions overlay-source-switch">
+        <Switch
+          checked={layout.camera}
+          onCheckedChange={(camera) => onChange({ ...layout, camera })}
+        />
+        Camera opening
+      </label>
+      {layout.camera && customGameGeometry && !layout.gameAspect && (
+        <p className="muted">
+          Camera layouts use 16:9 gameplay until you choose a gameplay aspect ratio.
+        </p>
+      )}
+      {layout.camera && (
+        <label>
+          Camera aspect ratio
+          <Select
+            value={layout.cameraAspect}
+            onValueChange={(value) =>
+              onChange({ ...layout, cameraAspect: value as CaptureLayout['cameraAspect'] })
+            }
+          >
+            {Object.keys(cameraAspects).map((aspect) => (
+              <SelectItem key={aspect} value={aspect}>
+                {aspect}
+              </SelectItem>
+            ))}
+          </Select>
+        </label>
+      )}
+    </section>
+  );
+}
+
 function ObsSourceCopy() {
   const [feedback, setFeedback] = useState<{
     url: string;
@@ -284,6 +382,7 @@ function ObsSourceCopy() {
   const content = progressContent(current.toString());
   if (content !== 'all') source.searchParams.set('progressContent', content);
   if (current.get('twitchMode') === 'event') source.searchParams.set('twitchMode', 'event');
+  writeCaptureLayout(source.searchParams, readCaptureLayout(current.toString()));
   source.searchParams.set('controls', '0');
   const url = source.href;
   const copying = feedback?.state === 'copying';

@@ -1,0 +1,189 @@
+/* Configured sources fit both apertures inside a fixed browser-source canvas. */
+.event-overlay[data-capture-layout] {
+  --scene-height: calc(100vh - var(--preview-toolbar-height, 0px));
+  --scene-inset: max(var(--s3), 2vw);
+  --scene-left: 20vw;
+  --scene-width: calc(100vw - var(--scene-left) - var(--scene-inset));
+  --scene-gap: clamp(var(--s3), 1.6vw, var(--s6));
+  --scene-topline-height: clamp(26px, 4.5vh, 52px);
+  --scene-score-height: clamp(50px, 8vh, 100px);
+  --scene-footer-height: clamp(48px, 8vh, 90px);
+  --game-top: calc(var(--scene-topline-height) + var(--scene-score-height) + var(--s2));
+  --game-slot-height: calc(
+    var(--scene-height) - var(--game-top) - var(--scene-footer-height) - var(--s4)
+  );
+  --camera-column: 0px;
+  --camera-gap: 0px;
+  --game-slot-width: calc(var(--scene-width) - var(--camera-column) - var(--camera-gap));
+  --game-width: min(var(--game-slot-width), calc(var(--game-slot-height) * var(--game-ratio)));
+  --game-height: calc(var(--game-width) / var(--game-ratio));
+  --apertures-width: calc(var(--game-width) + var(--camera-gap) + var(--camera-column));
+  --apertures-left: calc(var(--scene-left) + (var(--scene-width) - var(--apertures-width)) / 2);
+  --game-left: var(--apertures-left);
+  --camera-width: min(
+    var(--camera-column),
+    calc((var(--game-slot-height) - var(--s5)) * var(--camera-ratio))
+  );
+  --camera-height: calc(var(--camera-width) / var(--camera-ratio));
+  --camera-left: calc(
+    var(--game-left) + var(--game-width) + var(--camera-gap) +
+      (var(--camera-column) - var(--camera-width)) / 2
+  );
+  --camera-top: calc(
+    var(--game-top) + max(var(--s5), (var(--game-height) - var(--camera-height)) / 2)
+  );
+  --apertures-bottom: calc(var(--game-top) + var(--game-height));
+  --score-width: max(min(var(--scene-width), 52vw), var(--apertures-width));
+  --score-left: calc(var(--scene-left) + (var(--scene-width) - var(--score-width)) / 2);
+}
+
+.event-overlay[data-capture-layout][data-camera] {
+  --camera-column: min(19vw, 40vh);
+  --camera-gap: var(--scene-gap);
+  --apertures-bottom: max(
+    calc(var(--game-top) + var(--game-height)),
+    calc(var(--camera-top) + var(--camera-height))
+  );
+}
+
+/* Paint the ink around both openings. The openings are alpha in the Browser Source. */
+.event-overlay[data-capture-layout]::before {
+  inset: 0;
+  width: auto;
+  mask:
+    linear-gradient(#000 0 0),
+    linear-gradient(#000 0 0) var(--game-left) var(--game-top) / var(--game-width)
+      var(--game-height) no-repeat,
+    linear-gradient(#000 0 0) var(--camera-left) var(--camera-top) / var(--camera-width)
+      var(--camera-height) no-repeat;
+  mask-composite: exclude;
+}
+.event-overlay[data-capture-layout]::after {
+  content: none;
+}
+
+.event-overlay[data-capture-layout]
+  > :is(.broadcast-topline, .broadcast-matchup, .broadcast-footer) {
+  left: var(--score-left);
+  right: auto;
+  width: var(--score-width);
+}
+.event-overlay[data-capture-layout] > :is(.broadcast-matchup, .broadcast-footer) {
+  padding-inline: 0;
+}
+.event-overlay[data-capture-layout] > .broadcast-topline {
+  height: var(--scene-topline-height);
+}
+.event-overlay[data-capture-layout] > .broadcast-matchup {
+  top: var(--scene-topline-height);
+  height: var(--scene-score-height);
+  grid-template-rows: minmax(0, 1fr);
+  padding-block-end: 0;
+}
+.event-overlay[data-capture-layout] .broadcast-fighter {
+  gap: clamp(var(--s1), 0.6vw, var(--s3));
+  container-type: inline-size;
+}
+.event-overlay[data-capture-layout] .broadcast-fighter strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: clamp(13px, min(5.2cqw, 3.2vh), 38px);
+  line-height: 1.13;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.event-overlay[data-capture-layout] > .event-capture {
+  left: var(--game-left);
+  top: var(--game-top);
+  width: var(--game-width);
+  height: var(--game-height);
+  outline: 1px solid var(--event-rule);
+}
+.event-overlay[data-capture-layout] > .event-camera {
+  left: var(--camera-left);
+  top: var(--camera-top);
+  width: var(--camera-width);
+  height: var(--camera-height);
+  outline: 2px solid var(--event-orange);
+}
+.event-overlay[data-capture-layout] .camera-frame-label {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  padding: 2px var(--s2);
+  background: var(--event-orange);
+  color: var(--event-ink);
+  font-size: clamp(9px, 0.65vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.event-overlay[data-capture-layout] > .broadcast-footer {
+  top: calc(var(--apertures-bottom) + var(--s2));
+  bottom: auto;
+  height: var(--scene-footer-height);
+}
+
+@media (max-width: 740px) and (orientation: portrait) {
+  .event-overlay[data-capture-layout] {
+    --scene-gap: var(--s5);
+    --scene-score-height: clamp(52px, 7vh, 70px);
+    --score-width: var(--scene-width);
+  }
+  .event-overlay[data-capture-layout][data-camera] {
+    --camera-column: 0px;
+    --camera-gap: 0px;
+    --game-width: min(
+      var(--game-slot-width),
+      calc(var(--game-slot-height) * 0.62 * var(--game-ratio))
+    );
+    --camera-width: min(
+      var(--scene-width) * 0.52,
+      calc((var(--game-slot-height) * 0.38 - var(--scene-gap)) * var(--camera-ratio))
+    );
+    --camera-left: calc(var(--scene-left) + (var(--scene-width) - var(--camera-width)) / 2);
+    --camera-top: calc(var(--game-top) + var(--game-height) + var(--scene-gap));
+  }
+  .event-overlay[data-capture-layout] .broadcast-identity h1 {
+    font-size: clamp(13px, 3.5vw, 25px);
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .event-overlay[data-capture-layout] .broadcast-fighter .broadcast-side {
+    display: none;
+  }
+  .event-overlay[data-capture-layout] .broadcast-fighter strong {
+    -webkit-line-clamp: 3;
+    line-height: 1.1;
+  }
+  .event-overlay[data-capture-layout] .broadcast-fighter-one strong {
+    margin-left: var(--s1);
+  }
+  .event-overlay[data-capture-layout] .broadcast-fighter-two .character-icons,
+  .event-overlay[data-capture-layout] .broadcast-fighter-two strong {
+    margin-right: var(--s1);
+  }
+  .event-overlay[data-capture-layout] .broadcast-fighter b {
+    min-width: var(--s5);
+  }
+  .event-overlay[data-capture-layout] .broadcast-fighter .character-icon {
+    width: clamp(8px, 1.6vw, 12px);
+    height: clamp(8px, 1.6vw, 12px);
+  }
+}
+@media (max-width: 480px) {
+  .event-overlay[data-capture-layout] .broadcast-recent-item:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+.overlay-setup .obs-capture-settings {
+  display: grid;
+  gap: var(--s2);
+  margin-block: var(--s3);
+}
+.overlay-setup .obs-capture-settings h3,
+.overlay-setup .obs-capture-settings label {
+  margin: 0;
+}
