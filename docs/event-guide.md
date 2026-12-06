@@ -23,7 +23,7 @@ Open **Run event** from the planner. Set up stations and pool queues, assign TOs
 
 ### Feature a set in Crowd Picks
 
-For a published Nemesis singles event using shared dispatch, open **Broadcast** and choose a ready or called pairing at an eligible reserved station. Open Crowd Picks for the pairing before play starts. Feature one set at a time. Starting the set or receiving a report closes picks. A withdrawn pick window or an official non-played result returns any play points staked on that set.
+For a published Nemesis singles event using shared dispatch, open **Broadcast** and choose a ready or called pairing at an eligible reserved station. Select **Open Crowd Picks** before play starts. Feature one set at a time. Starting the set or receiving a report closes picks. A withdrawn pick window or an official non-played result returns any play points staked on that set.
 
 Spectators with verified player profiles can pick in **Event Night**. Each event starts with 30 play points. A recorded played set earns three more once per event. Free picks are always available. An accepted stake keeps the return shown when it was placed, including the stake itself.
 

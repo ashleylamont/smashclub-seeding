@@ -78,6 +78,10 @@ The capture fixture checks all four gameplay ratios against all four camera rati
 
 Display setup is reviewed in both themes at 390px and 1440px. The fixture exercises touch on the phone, keyboard selection, Escape and focus return, clipboard handoff, reload and two independent sources. The camera switch leaves device permissions untouched. The procedure for lining up separate video sources in OBS is in the [OBS guide](event-operations-review.md#obs).
 
+## Crowd Picks
+
+The browser fixtures exercise the leaderboard, profile summary and signed-in public visibility switch. Review the board and profile at 390px and 1440px in both themes with long aliases and keyboard navigation. Check that the standings fit without horizontal scrolling and that the profile keeps its rating and Crowd Picks records visually distinct. Broadcast and Event Night fixtures exercise the organiser controls, both live odds, the point selector, own-set feedback and the official result state.
+
 ## OBS intermission progress (#83)
 
 OBS sources default to `auto`, showing tournament progress until the focused station actually starts play. Explicit `gameplay` keeps the transparent capture layout visible, and `progress` keeps the progress scene visible. TO Broadcast includes source links, and Display setup edits the current source URL. These choices apply to individual source URLs. The TO desk can also switch sources that explicitly use `presentation=event` (#502).

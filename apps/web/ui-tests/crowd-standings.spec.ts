@@ -16,7 +16,16 @@ for (const theme of ['light', 'dark'] as const) {
       const { responses, unexpected } = await mockEvent(page);
       responses['crowdStandings.leaderboard'] = {
         enabled: true,
-        entries: [{ playerId, name: playerName, ...stats }],
+        entries: [
+          { playerId, name: playerName, ...stats },
+          {
+            playerId: '05de9625-1e4c-4071-9274-789cb5802548',
+            name: 'Moss',
+            rank: 2,
+            correct: 6,
+            decided: 9,
+          },
+        ],
         minimum: 8,
         window: 12,
       };
@@ -47,6 +56,10 @@ for (const theme of ['light', 'dark'] as const) {
         (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations,
       ).toEqual([]);
       await page.screenshot({ path: testInfo.outputPath('crowd-standings.png') });
+      if (width === 390 && theme === 'light')
+        await page.locator('.crowd-standings-page').screenshot({
+          path: testInfo.outputPath('crowd-picks-release.png'),
+        });
 
       const playerLink = row.getByRole('link', { name: playerName });
       await playerLink.focus();
@@ -58,6 +71,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(profile.getByRole('link', { name: 'Crowd Picks leaderboard' })).toBeVisible();
       await ready(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await profile.scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath('crowd-picks-profile.png') });
       expect(unexpected).toEqual([]);
     });
