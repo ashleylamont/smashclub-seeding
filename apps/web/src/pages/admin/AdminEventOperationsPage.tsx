@@ -225,7 +225,7 @@ export function EventOperationsPanel({
   const closed = ['complete', 'cancelled'].includes(data?.plan.status ?? '');
   const liveDisabled = !online || pending || closed || Boolean(data?.plan.drawPaused);
   const dispatchDisabled = !data || liveDisabled || event.isError;
-  const dispatch = useDispatchCommand(planId, dispatchDisabled);
+  const dispatch = useDispatchCommand(planId, dispatchDisabled, session?.session.id);
   const accessError = event.data?.accessError ?? overviewErrorCode(event.error);
   if (!data || terminalOverviewErrors.includes(accessError ?? ''))
     return (

@@ -142,6 +142,32 @@ function requireMatchControlTarget(
   return m;
 }
 
+function controlMatch(
+  state: TournamentState,
+  command: Extract<CommandEnvelope['command'], { kind: 'matchControl' }>,
+  basis: Record<string, number>,
+) {
+  const m = requireMatchControlTarget(state, command);
+  const releasingStartedCapacity = sharedDispatch(state) && m.status === 'playing' && m.started;
+  if (releasingStartedCapacity)
+    requireFact(command.releaseReason?.trim(), 'Enter a reason for releasing match capacity.');
+  else requireFact(command.releaseReason === undefined, 'The match is no longer playing.');
+  basis[m.id] = m.revision;
+  basis.resources = state.settings.resourceRevision;
+  m.status = command.status;
+  delete m.callSequence;
+  if (sharedDispatch(state) || rollingFinals(state)) m.held = command.status === 'blocked';
+  m.stationId = command.stationId;
+  // The separate hold reason still describes a blocked match. Release reasons stay in History.
+  m.blockedReason = releasingStartedCapacity && command.status === 'ready' ? null : command.reason;
+  if (sharedDispatch(state) && command.status === 'ready') {
+    m.stationId = null;
+    m.calledAt = null;
+    m.callLocation = null;
+  }
+  state.settings.resourceRevision++;
+}
+
 export function additionalDecision(
   state: TournamentState,
   envelope: CommandEnvelope,
@@ -205,23 +231,9 @@ export function additionalDecision(
       m.progressRevision++;
       break;
     }
-    case 'matchControl': {
-      const m = requireMatchControlTarget(state, command);
-      basis[m.id] = m.revision;
-      basis.resources = state.settings.resourceRevision;
-      m.status = command.status;
-      delete m.callSequence;
-      if (sharedDispatch(state) || rollingFinals(state)) m.held = command.status === 'blocked';
-      m.stationId = command.stationId;
-      m.blockedReason = command.reason;
-      if (sharedDispatch(state) && command.status === 'ready') {
-        m.stationId = null;
-        m.calledAt = null;
-        m.callLocation = null;
-      }
-      state.settings.resourceRevision++;
+    case 'matchControl':
+      controlMatch(state, command, basis);
       break;
-    }
     case 'configurePools': {
       requireFact(
         !sharedDispatch(state) || command.pools.every((p) => !p.stationIds.length),

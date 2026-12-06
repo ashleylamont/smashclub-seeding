@@ -214,6 +214,7 @@ describe('late singles call recovery through the native event API', () => {
       status: 'ready',
       stationId: null,
       reason: null,
+      releaseReason: 'The setup needs to be moved',
     });
     const released = await state();
     expect(released.matches.find(({ id }) => id === first.id)).toMatchObject({ started: true });

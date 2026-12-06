@@ -65,6 +65,96 @@ describe('organiser event history', () => {
       code: 'FORBIDDEN',
     });
   });
+  it.each(['ready', 'blocked'] as const)(
+    'records one private reason when a started match releases its setup and becomes %s',
+    async (status) => {
+      const planId = await seedNativeDraft(db);
+      const operator = caller();
+      const publicApi = caller(null);
+      await operator.eventOps.softLockPools({ planId, confirm: true });
+      const station = (await operator.eventOps.saveStation({ planId, name: 'Stage' }))[0]!;
+      const match = (await operator.eventOps.overview({ planId })).matches[0]!;
+      await operator.eventOps.updateMatch({
+        matchId: match.id,
+        expectedRevision: match.revision,
+        expectedResourceRevision: match.resourceRevision,
+        status: 'playing',
+        stationId: station.id,
+      });
+      const playing = (await operator.eventOps.overview({ planId })).matches[0]!;
+      await operator.eventOps.updateLiveScore({
+        matchId: match.id,
+        expectedRevision: match.revision,
+        expectedProgressRevision: playing.progressRevision,
+        score1: 1,
+        score2: 1,
+      });
+      await operator.eventOps.live.command({
+        planId,
+        requestId: 'configure-shared-desk',
+        command: {
+          kind: 'configureDispatch',
+          capacity: 1,
+          reservedStationIds: [station.id],
+          expectedResourceRevision: (await runtime.state(planId)).settings.resourceRevision,
+        },
+      });
+      const releaseBasis = {
+        matchId: match.id,
+        expectedRevision: playing.revision,
+        expectedResourceRevision: (await runtime.state(planId)).settings.resourceRevision,
+        status,
+        stationId: null,
+      };
+      const releaseReason = 'Power at the reserved station was disconnected';
+      const holdReason = status === 'blocked' ? 'Wait for a replacement setup' : null;
+      const release = {
+        planId,
+        requestId: 'release-without-reason',
+        command: { ...releaseBasis, kind: 'matchControl' as const, reason: holdReason },
+      };
+      const before = await runtime.state(planId);
+      await expect(
+        operator.eventOps.updateMatch({ ...releaseBasis, blockedReason: releaseReason }),
+      ).rejects.toThrow(/reason for releasing/);
+      await expect(operator.eventOps.live.command(release)).rejects.toThrow(/reason for releasing/);
+      expect(await runtime.state(planId)).toEqual(before);
+
+      const reviewed = {
+        ...release,
+        requestId: 'reviewed-release',
+        command: { ...release.command, releaseReason },
+      };
+      const released = await operator.eventOps.live.command(reviewed);
+      expect((await operator.eventOps.live.command(reviewed)).receipt).toEqual(released.receipt);
+      const publicSnapshot = await publicApi.eventOps.snapshot({ planId });
+      expect(publicSnapshot.matches.find((item) => item.id === match.id)).toMatchObject({
+        started: true,
+        status,
+        stationId: null,
+        blockedReason: holdReason,
+      });
+      expect(JSON.stringify(publicSnapshot)).not.toContain(releaseReason);
+      const after = await operator.eventOps.overview({ planId });
+      expect(after.stations.find((item) => item.id === station.id)?.currentMatchId).toBeNull();
+      expect(
+        (await runtime.state(planId)).matches.find((item) => item.id === match.id),
+      ).toMatchObject({
+        player1Id: match.player1Id,
+        player2Id: match.player2Id,
+        liveScore1: 1,
+        liveScore2: 1,
+      });
+      const history = await operator.eventOps.live.history({ planId });
+      expect(history.entries.filter(({ title }) => title === 'Capacity released')).toEqual([
+        expect.objectContaining({
+          matchId: match.id,
+          summary: expect.stringContaining(releaseReason),
+        }),
+      ]);
+      expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
+    },
+  );
   it('pages all recorded events across checkpoints without truncation, duplication or read side effects', async () => {
     const planId = await seedNativeDraft(db);
     expect((await caller().eventOps.live.history({ planId })).entries).toEqual([]);

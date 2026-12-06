@@ -122,7 +122,7 @@ export function DispatchDesk({
                     key={match.id}
                     match={match}
                     desk={desk}
-                    run={run}
+                    dispatch={dispatch}
                     disabled={busy}
                     onMatch={onMatch}
                   />
