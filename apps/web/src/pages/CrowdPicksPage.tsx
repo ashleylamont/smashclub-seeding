@@ -76,6 +76,8 @@ export function CrowdPicksPage() {
     queryKey: standingsKey,
     queryFn: () => trpc.crowdStandings.leaderboard.query(),
     retry: false,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
   return (
     <div className="crowd-standings-page">

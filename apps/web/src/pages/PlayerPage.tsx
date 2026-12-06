@@ -32,6 +32,10 @@ export function PlayerPage() {
   const query = useQuery({
     queryKey: ['player', playerId],
     queryFn: () => trpc.public.player.query({ playerId, verifiedFits: true }),
+    refetchInterval: ({ state: { data } }) =>
+      data && 'crowdPicks' in data && data.crowdPicks ? 30_000 : false,
+    refetchOnWindowFocus: ({ state: { data } }) =>
+      Boolean(data && 'crowdPicks' in data && data.crowdPicks),
   });
 
   // Merged players redirect to their canonical record.

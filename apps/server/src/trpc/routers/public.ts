@@ -42,6 +42,7 @@ import { nativeHistory } from '../../events/nativeHistory';
 import { archiveCharacterEvidence } from '../../events/archivedCharacters';
 import { archivedBracketGraphic } from '../../events/archiveBracketGraphic';
 import { headToHeadInput, readHeadToHead } from '../../events/headToHead';
+import { crowdPicksEnabled } from '../../env';
 import { publicProcedure, router } from '../trpc';
 
 const playerName = publicPlayerName;
@@ -156,6 +157,7 @@ export const publicRouter = router({
       /** Occasions the club has run, not brackets — a main+rookie night is one. */
       eventCount,
       activityPolicy,
+      crowdPicksEnabled: crowdPicksEnabled(ctx.env) && Boolean(ctx.nativeRuntime),
       rows: rows.map(({ canonicalName, displayName, ...row }) => ({
         ...row,
         /** The public alias; the names it was derived from stay server-side. */
