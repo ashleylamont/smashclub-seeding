@@ -63,6 +63,7 @@ async function inspectScene(
   name: string,
   gameRatio: number,
   cameraRatio: number,
+  minimumGameWidth?: number,
 ) {
   await expect(game(page)).toBeVisible();
   await expect(camera(page)).toBeVisible();
@@ -106,7 +107,7 @@ async function inspectScene(
     }
   } else {
     expect(cameraBox.y).toBeGreaterThan(gameBox.y + gameBox.height);
-    expect(gameBox.width).toBeGreaterThanOrEqual(viewport.width * 0.9);
+    expect(gameBox.width).toBeGreaterThanOrEqual(minimumGameWidth ?? viewport.width * 0.9);
   }
   for (const fighter of await page.locator('.broadcast-fighter').all()) {
     const panel = (await fighter.boundingBox())!;
@@ -225,6 +226,37 @@ for (const [width, height] of [
       }),
     );
     await inspectScene(page, testInfo, 'two-openings', games[gameAspect], 9 / 16);
+    expect(unexpected).toEqual([]);
+  });
+}
+
+for (const [height, minimumGameWidth] of [
+  [640, 230],
+  [450, 80],
+]) {
+  test(`square gameplay gets the available height in a 390×${height} portrait preview`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height });
+    const { match, unexpected } = await activeFixture(page);
+    await page.goto(
+      path({
+        controls: 'preview',
+        presentation: 'gameplay',
+        station: match.stationId!,
+        gameAspect: '1:1',
+        camera: '1',
+        cameraAspect: '9:16',
+      }),
+    );
+    await inspectScene(
+      page,
+      testInfo,
+      'square-game-and-portrait-camera',
+      1,
+      9 / 16,
+      minimumGameWidth,
+    );
     expect(unexpected).toEqual([]);
   });
 }
@@ -355,18 +387,17 @@ test('the left camera opening fits alongside event identity, progress and an ava
     token: 'fixture-guest-invitation',
     expiresAt: null,
   };
-  await page.goto(
-    path({
-      presentation: 'gameplay',
-      controls: '0',
-      station: match.stationId!,
-      pool: `${match.division}:${match.poolIndex}`,
-      recent: '1',
-      gameAspect: '16:9',
-      camera: '1',
-      cameraAspect: '9:16',
-    }),
-  );
+  const settings = {
+    presentation: 'gameplay',
+    controls: '0',
+    station: match.stationId!,
+    pool: `${match.division}:${match.poolIndex}`,
+    recent: '1',
+    gameAspect: '16:9',
+    camera: '1',
+    cameraAspect: '9:16',
+  };
+  await page.goto(path(settings));
   const rail = page.locator('.broadcast-rail');
   await expect(rail.getByRole('img', { name: 'Scan to report a match score' })).toBeVisible();
   await expect(rail.getByRole('heading', { name: 'TECH IN PLACE INVITATIONAL' })).toBeVisible();
@@ -376,6 +407,13 @@ test('the left camera opening fits alongside event identity, progress and an ava
   await expect(ticker.locator('.broadcast-recent-item')).toHaveCount(1);
   await expect(ticker).toContainText('Pool winner');
   await inspectScene(page, testInfo, 'guest-qr-and-camera', 16 / 9, 9 / 16);
+
+  await page.setViewportSize({ width: 720, height: 1280 });
+  await page.goto(path({ ...settings, gameAspect: '4:3', camera: '0' }));
+  await expect(rail.getByLabel('Recent resolved sets')).toBeHidden();
+  await expect(camera(page)).toHaveCount(0);
+  await expect(ticker.locator('.broadcast-recent-item')).toHaveCount(1);
+  await expect(ticker).toContainText('Pool winner');
   expect(unexpected).toEqual([]);
 });
 

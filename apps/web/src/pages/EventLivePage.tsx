@@ -374,7 +374,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
             matches={data.matches}
             announcement={announcement?.message ?? ''}
             recentScope={
-              showCameraOpening ? { matches: visibleMatches, limit: recentCount } : undefined
+              usesCaptureLayout ? { matches: visibleMatches, limit: recentCount } : undefined
             }
           />
         </footer>

@@ -176,7 +176,7 @@
   }
   .event-overlay[data-capture-layout][data-camera] {
     --scene-gap: var(--s5);
-    --camera-min-height: clamp(70px, min(20vh, 29vw), 180px);
+    --camera-min-height: min(clamp(64px, min(18vh, 23vw), 180px), calc(var(--apertures-room) / 3));
     --game-slot-height: calc(var(--apertures-room) - var(--camera-min-height) - var(--scene-gap));
     --camera-width: min(
       var(--scene-width) * 0.58,
