@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.24.1
+
+### Patch Changes
+
+- 6 December 2026 · **Improvement** · Read the recent Changelog entries for OBS capture setup and finals correction review with clearer highlights and steps. [#667](https://github.com/ashleylamont/smashclub-seeding/pull/667) · [build 620a9b8](https://github.com/ashleylamont/smashclub-seeding/commit/620a9b83728938237231263b42e63a542c4698e6)
+
 ## 0.24.0
 
 Give gameplay most of the stream canvas and put the camera in the left rail. Set the two video shapes independently from **Display setup**.
