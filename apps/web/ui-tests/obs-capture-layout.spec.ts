@@ -97,7 +97,7 @@ async function inspectScene(
     expect(cameraBox.x + cameraBox.width).toBeLessThan(gameBox.x);
     for (const item of await rail
       .locator(
-        ':is(.broadcast-club, .broadcast-identity, .broadcast-progress, .broadcast-guest-pass)',
+        ':is(.broadcast-club, .broadcast-identity, .broadcast-recent-sets, .broadcast-progress, .broadcast-guest-pass):visible',
       )
       .all()) {
       const bounds = (await item.boundingBox())!;
@@ -364,6 +364,51 @@ for (const [theme, width, height] of [
   });
 }
 
+test('a landscape camera source shows two recent cards above the camera without a second ticker', async ({
+  page,
+}, testInfo) => {
+  await page.clock.install({ time: new Date('2026-10-04T00:00:00Z') });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { match, unexpected } = await activeFixture(page);
+  await page.goto(
+    path({
+      presentation: 'gameplay',
+      controls: '0',
+      station: match.stationId!,
+      recent: '2',
+      gameAspect: '16:9',
+      camera: '1',
+      cameraAspect: '16:9',
+    }),
+  );
+
+  const rail = page.locator('.broadcast-rail');
+  const cards = rail.getByLabel('Recent resolved sets');
+  await expect(cards).toBeVisible();
+  await expect(cards.getByRole('article')).toHaveCount(2);
+  await expect(page.getByLabel('Recent match outcomes')).toBeHidden();
+  const cameraBox = (await camera(page).boundingBox())!;
+  const progress = (await rail.getByRole('progressbar').boundingBox())!;
+  expect(cameraBox.y).toBeGreaterThan(progress.y + progress.height);
+  expect(cameraBox.y + cameraBox.height).toBeGreaterThan(1040);
+  await inspectScene(page, testInfo, 'rail-results-and-camera', 16 / 9, 16 / 9);
+
+  Object.assign(match, {
+    status: 'complete',
+    outcome: 'played',
+    winnerId: match.player2Id,
+    resultUpdatedAt: '2026-10-04T23:00:00Z',
+  });
+  await page.clock.runFor(5100);
+  await expect(cards).toContainText(match.player2Name!);
+  const notice = page.getByTestId('broadcast-result-notice');
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('FINISHED');
+  await expect(page.getByLabel('Recent match outcomes')).toBeHidden();
+
+  expect(unexpected).toEqual([]);
+});
+
 test('the left camera opening fits alongside event identity, progress and an available guest QR', async ({
   page,
 }, testInfo) => {
@@ -402,11 +447,32 @@ test('the left camera opening fits alongside event identity, progress and an ava
   await expect(rail.getByRole('img', { name: 'Scan to report a match score' })).toBeVisible();
   await expect(rail.getByRole('heading', { name: 'TECH IN PLACE INVITATIONAL' })).toBeVisible();
   await expect(rail.getByRole('progressbar', { name: 'Sets completed' })).toBeVisible();
-  await expect(rail.getByLabel('Recent resolved sets')).toHaveCount(0);
+  await expect(rail.getByLabel('Recent resolved sets')).toBeHidden();
   const ticker = page.getByLabel('Recent match outcomes');
   await expect(ticker.locator('.broadcast-recent-item')).toHaveCount(1);
   await expect(ticker).toContainText('Pool winner');
   await inspectScene(page, testInfo, 'guest-qr-and-camera', 16 / 9, 9 / 16);
+
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.reload();
+  const compactQr = rail.getByRole('img', { name: 'Scan to report a match score' });
+  await expect(compactQr).toBeVisible();
+  expect((await compactQr.boundingBox())!.width).toBeGreaterThanOrEqual(64);
+  await expect(camera(page)).toBeVisible();
+  expect((await camera(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(rail.getByLabel('Recent resolved sets')).toBeHidden();
+  await expect(ticker).toContainText('Pool winner');
+  await inspectScene(page, testInfo, 'compact-rail-qr-and-camera', 16 / 9, 9 / 16);
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const cards = rail.getByLabel('Recent resolved sets');
+  await expect(cards).toBeVisible();
+  await expect(cards.getByRole('article')).toHaveCount(1);
+  await expect(cards).toContainText('Pool winner');
+  await expect(ticker).toBeHidden();
+  const qr = (await rail.getByRole('img', { name: 'Scan to report a match score' }).boundingBox())!;
+  expect((await camera(page).boundingBox())!.y).toBeGreaterThan(qr.y + qr.height);
+  await inspectScene(page, testInfo, 'tall-rail-results-guest-qr-and-camera', 16 / 9, 9 / 16);
 
   await page.setViewportSize({ width: 720, height: 1280 });
   await page.goto(path({ ...settings, gameAspect: '4:3', camera: '0' }));
@@ -414,6 +480,64 @@ test('the left camera opening fits alongside event identity, progress and an ava
   await expect(camera(page)).toHaveCount(0);
   await expect(ticker.locator('.broadcast-recent-item')).toHaveCount(1);
   await expect(ticker).toContainText('Pool winner');
+  expect(unexpected).toEqual([]);
+});
+
+test('long forfeit results and guest QR leave a usable portrait camera in the landscape rail', async ({
+  page,
+}, testInfo) => {
+  const { match, snapshot, responses, unexpected } = await activeFixture(page);
+  snapshot.plan.name = 'Tech In Place Invitational · October tournament night';
+  responses['eventOps.guests.overlayInvitation'] = {
+    token: 'fixture-guest-invitation',
+    expiresAt: null,
+  };
+  const forfeits = snapshot.matches.filter((item) => item.status === 'complete').slice(0, 2);
+  expect(forfeits).toHaveLength(2);
+  for (const [index, result] of forfeits.entries()) {
+    Object.assign(result, {
+      outcome: 'forfeit',
+      winnerId: result.player1Id,
+      player1Name: 'Alexandria with a long tournament alias / Emerald Feather',
+      player2Name: 'Chromatic Seas / Juniper with a long tournament alias',
+      resultUpdatedAt: `2026-12-06T01:0${index}:00Z`,
+    });
+  }
+  const source = path({
+    presentation: 'gameplay',
+    controls: '0',
+    station: match.stationId!,
+    recent: '2',
+    gameAspect: '16:9',
+    camera: '1',
+    cameraAspect: '9:16',
+  });
+  const rail = page.locator('.broadcast-rail');
+  const cards = rail.getByLabel('Recent resolved sets');
+  const ticker = page.getByLabel('Recent match outcomes');
+
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(source);
+  await expect(rail.getByRole('img', { name: 'Scan to report a match score' })).toBeVisible();
+  expect((await camera(page).boundingBox())!.height).toBeGreaterThanOrEqual(96);
+  await expect(cards).toBeHidden();
+  await expect(ticker.locator('.broadcast-recent-item')).toHaveCount(2);
+  await expect(ticker).toContainText('forfeits');
+  await inspectScene(page, testInfo, 'room-for-camera-and-qr-at-900p', 16 / 9, 9 / 16);
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.reload();
+  await expect(rail.getByRole('img', { name: 'Scan to report a match score' })).toBeVisible();
+  expect((await camera(page).boundingBox())!.height).toBeGreaterThanOrEqual(96);
+  await expect(cards).toBeVisible();
+  const articles = cards.getByRole('article');
+  await expect(articles).toHaveCount(2);
+  for (const card of await articles.all()) {
+    await expect(card.getByText('Forfeit', { exact: true })).toBeVisible();
+    await expect(card.getByText('Advances', { exact: true })).toBeVisible();
+  }
+  await expect(ticker).toBeHidden();
+  await inspectScene(page, testInfo, 'room-for-cards-camera-and-qr-at-1080p', 16 / 9, 9 / 16);
   expect(unexpected).toEqual([]);
 });
 
