@@ -12,6 +12,8 @@ Consider existing user workflows, API clients, persisted event data and OBS brow
 
 Lead with what the reader can do or what works differently. Use the names people see on screen and give a starting point for an unfamiliar action. Put any required setup in the first sentence when it fits. Use a follow-up paragraph for steps or links when they need more room.
 
+Give substantial player, organiser and broadcast features a minor bump. For those release notes, write a short highlight, then use a second paragraph to show how to try the change with **the labels people will see**. Include a screenshot when it makes a visual change easier to understand. Use a maintenance patch for a local rehearsal and say where it runs.
+
 | Audience | Example |
 | --- | --- |
 | Players | `**Fix** · Keep your unsent score when you reload Event Night in the same tab.` |

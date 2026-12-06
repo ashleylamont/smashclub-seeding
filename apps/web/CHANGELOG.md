@@ -4,23 +4,33 @@ Dates show when each change landed, in Sydney time. Select a version to open its
 
 ## 0.24.0
 
+Give gameplay most of the stream canvas and put the camera in the left rail. Set the two video shapes independently from **Display setup**.
+
 ### Minor Changes
 
-- 6 December 2026 · **Feature** · Fit gameplay and camera sources to your OBS overlay. In Display setup, choose each aspect ratio, turn on the optional camera opening, then copy the configured Browser Source URL into OBS. [#662](https://github.com/ashleylamont/smashclub-seeding/pull/662) · [build 2599212](https://github.com/ashleylamont/smashclub-seeding/commit/2599212f333b663d6a1a7f80734f8aca33fa52a6)
+- 6 December 2026 · **Feature** · Fit a widescreen game, a 4:3 capture, or a separate camera into the same OBS scene. [#662](https://github.com/ashleylamont/smashclub-seeding/pull/662) · [build 2599212](https://github.com/ashleylamont/smashclub-seeding/commit/2599212f333b663d6a1a7f80734f8aca33fa52a6)
+
+  Open the overlay in a browser and go to **Display setup** → **Use with OBS** → **Capture layout**. Set **Gameplay aspect ratio**. If you use a camera, turn on **Camera opening** and choose **Camera aspect ratio**. Select **Copy OBS source URL** when the preview fits.
+
+  Paste that URL into the OBS Browser Source at your usual stream resolution. Place the game and camera sources beneath it so the feeds show through their own transparent openings.
 
 ## 0.23.23
 
 ### Patch Changes
 
-- 6 December 2026 · **Feature** · Rehearse Crowd Picks for a featured singles set in Event Night. Spectators with verified player profiles can pick a winner before play and see their personal event accuracy. [#664](https://github.com/ashleylamont/smashclub-seeding/pull/664) · [build e083d6a](https://github.com/ashleylamont/smashclub-seeding/commit/e083d6aa574279d670187105eef3076b6cac7e1f)
+- 6 December 2026 · **Maintenance** · Try free spectator picks and a personal tally in the local Event Night rehearsal. [#664](https://github.com/ashleylamont/smashclub-seeding/pull/664) · [build e083d6a](https://github.com/ashleylamont/smashclub-seeding/commit/e083d6aa574279d670187105eef3076b6cac7e1f)
+
+  Run `CROWD_PICKS_PILOT=true pnpm dev`. Sign in as **Event player** and open **Nemesis · Rehearsal Night**. Pick a winner for the featured set. Picks close when the organiser starts play, and the official result updates your tally.
 
 ## 0.23.22
 
 ### Patch Changes
 
-- 6 December 2026 · **Fix** · Keep the Nemesis site label readable beside Display setup in the OBS gameplay overlay. [#658](https://github.com/ashleylamont/smashclub-seeding/pull/658) · [build 27c9f54](https://github.com/ashleylamont/smashclub-seeding/commit/27c9f5424d96e6e1fa7b3191dea15948c557dd31)
+- 6 December 2026 · **Fix** · Keep the site label clear of **Display setup** on the OBS overlay. [#658](https://github.com/ashleylamont/smashclub-seeding/pull/658) · [build 27c9f54](https://github.com/ashleylamont/smashclub-seeding/commit/27c9f5424d96e6e1fa7b3191dea15948c557dd31)
 - 6 December 2026 · **Maintenance** · Save which UTC club nights contributed results to each new Rankings edition. This creates a record for future published ratings history. [#659](https://github.com/ashleylamont/smashclub-seeding/pull/659) · [build 8fd9e00](https://github.com/ashleylamont/smashclub-seeding/commit/8fd9e0093fcedb58d8f9855d1549ac620cbdb2fa)
-- 6 December 2026 · **Improvement** · In the organiser’s finals review, see the recorded opponents and scores when a changed pool result affects a finals route where play has already begun. [#660](https://github.com/ashleylamont/smashclub-seeding/pull/660) · [build b7358f5](https://github.com/ashleylamont/smashclub-seeding/commit/b7358f550c72177bb0df381cf3d7aac664c4698b)
+- 6 December 2026 · **Improvement** · See which finals sets are affected before correcting a pool score. [#660](https://github.com/ashleylamont/smashclub-seeding/pull/660) · [build b7358f5](https://github.com/ashleylamont/smashclub-seeding/commit/b7358f550c72177bb0df381cf3d7aac664c4698b)
+
+  When a pool score would change a qualifier after a finals set has started, the organiser’s review shows who actually played, the recorded score, and any reports or calls that need attention. Use it to check the consequences before making a ruling.
 
 ## 0.23.21
 
