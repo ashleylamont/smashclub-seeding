@@ -107,3 +107,28 @@ test('keeps the public standings preference off until the spectator turns it on'
   await expect(preference).toHaveAttribute('aria-checked', 'false');
   expect(unexpected).toEqual([]);
 });
+
+test('hides previously shared stats if a public leaderboard refresh fails', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-10-04T00:00:00Z') });
+  const { responses, queryFailures, unexpected } = await mockEvent(page);
+  const procedure = 'crowdStandings.leaderboard';
+  responses[procedure] = {
+    enabled: true,
+    minimum: 8,
+    window: 12,
+    entries: [{ playerId, name: playerName, ...stats }],
+  };
+
+  await page.goto('/crowd-picks');
+  await expect(page.getByRole('link', { name: playerName })).toBeVisible();
+  queryFailures.set(procedure, 'Connection interrupted');
+  await page.clock.fastForward(31_000);
+  await expect(page.getByText('Crowd Picks standings could not be loaded.')).toBeVisible();
+  await expect(page.getByRole('link', { name: playerName })).toHaveCount(0);
+
+  queryFailures.delete(procedure);
+  responses[procedure] = { enabled: true, minimum: 8, window: 12, entries: [] };
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'No ranked spectators yet' })).toBeVisible();
+  expect(unexpected).toEqual([]);
+});

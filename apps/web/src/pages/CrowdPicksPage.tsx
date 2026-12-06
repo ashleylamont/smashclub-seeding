@@ -79,6 +79,7 @@ export function CrowdPicksPage() {
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });
+  const standings = board.isSuccess ? board.data : undefined;
   return (
     <div className="crowd-standings-page">
       <PageHeader
@@ -99,18 +100,18 @@ export function CrowdPicksPage() {
           </Button>
         </Notice>
       )}
-      {board.data && !board.data.enabled && <EmptyState title="Crowd Picks is unavailable" />}
-      {board.data?.enabled && (
+      {standings && !standings.enabled && <EmptyState title="Crowd Picks is unavailable" />}
+      {standings?.enabled && (
         <>
           <p className="muted">
-            Ranked on the latest {board.data.window} settled picks. At least {board.data.minimum}{' '}
-            are needed to rank.{' '}
+            Ranked on the latest {standings.window} settled picks. At least {standings.minimum} are
+            needed to rank.{' '}
             <InfoTip label="How Crowd Picks ranks spectators">
               The ranking adds two correct and two missed picks to each record before comparing
               accuracy, so a shorter streak carries less weight. The table shows actual picks.
             </InfoTip>
           </p>
-          {board.data.entries.length === 0 ? (
+          {standings.entries.length === 0 ? (
             <EmptyState title="No ranked spectators yet">
               Spectators appear here once they’ve shared their stats and have enough settled picks.
             </EmptyState>
@@ -124,7 +125,7 @@ export function CrowdPicksPage() {
                 </tr>
               </thead>
               <tbody>
-                {board.data.entries.map(({ playerId, name, rank, correct, decided }) => (
+                {standings.entries.map(({ playerId, name, rank, correct, decided }) => (
                   <tr key={playerId}>
                     <td className="num">{rank}</td>
                     <th scope="row">
