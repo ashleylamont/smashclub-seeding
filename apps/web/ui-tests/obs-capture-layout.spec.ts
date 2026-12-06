@@ -453,6 +453,17 @@ test('the left camera opening fits alongside event identity, progress and an ava
   await expect(ticker).toContainText('Pool winner');
   await inspectScene(page, testInfo, 'guest-qr-and-camera', 16 / 9, 9 / 16);
 
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.reload();
+  const compactQr = rail.getByRole('img', { name: 'Scan to report a match score' });
+  await expect(compactQr).toBeVisible();
+  expect((await compactQr.boundingBox())!.width).toBeGreaterThanOrEqual(64);
+  await expect(camera(page)).toBeVisible();
+  expect((await camera(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(rail.getByLabel('Recent resolved sets')).toBeHidden();
+  await expect(ticker).toContainText('Pool winner');
+  await inspectScene(page, testInfo, 'compact-rail-qr-and-camera', 16 / 9, 9 / 16);
+
   await page.setViewportSize({ width: 1920, height: 1080 });
   const cards = rail.getByLabel('Recent resolved sets');
   await expect(cards).toBeVisible();

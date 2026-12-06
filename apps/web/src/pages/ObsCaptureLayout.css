@@ -150,7 +150,7 @@
   flex: 1;
   display: grid;
   place-items: end center;
-  padding-bottom: var(--s4);
+  padding-bottom: var(--camera-bottom-inset, var(--s4));
   container-type: size;
   overflow: hidden;
 }
@@ -159,7 +159,7 @@
   inset: auto;
   width: min(
     calc(100cqw - 2 * var(--rail-inset)),
-    calc((100cqh - var(--s5) - var(--s4)) * var(--camera-ratio))
+    calc((100cqh - var(--camera-label-inset, calc(var(--s5) + var(--s4)))) * var(--camera-ratio))
   );
   height: auto;
   aspect-ratio: var(--camera-ratio);
@@ -198,6 +198,18 @@
     --camera-rail-results: initial;
     --camera-footer-ticker: initial;
     --camera-footer-rows: initial;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .event-overlay[data-camera] > .broadcast-rail.has-guest-pass {
+    --camera-bottom-inset: var(--s1);
+    --camera-label-inset: var(--s4);
+  }
+  .event-overlay[data-camera]
+    > .broadcast-rail.has-guest-pass
+    > :is(.broadcast-club, .broadcast-identity, .broadcast-progress, .broadcast-guest-pass) {
+    padding-block: var(--s1);
   }
 }
 
