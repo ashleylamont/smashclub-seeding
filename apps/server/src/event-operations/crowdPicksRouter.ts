@@ -2,7 +2,7 @@ import { playerClaims, players, type Db } from '@smashclub/db';
 import { TRPCError } from '@trpc/server';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { crowdPicksRehearsalEnabled } from '../env';
+import { crowdPicksEnabled } from '../env';
 import { historicalPlayerIds, lockPlayerRows, playerIdResolver } from '../identity/playerIds';
 import { crowdPicksView } from '../tournament/crowdPicks';
 import { crowdForecast } from '../tournament/crowdForecast';
@@ -16,9 +16,8 @@ const plan = z.object({ planId: z.uuid() });
 const request = plan.extend({ matchId: z.uuid(), requestId: z.string().min(1).max(128) });
 const revision = z.number().int().nonnegative();
 
-function rehearsalRuntime(ctx: TrpcContext) {
-  if (!crowdPicksRehearsalEnabled(ctx.env) || !ctx.nativeRuntime)
-    throw new TRPCError({ code: 'NOT_FOUND' });
+function crowdPicksRuntime(ctx: TrpcContext) {
+  if (!crowdPicksEnabled(ctx.env) || !ctx.nativeRuntime) throw new TRPCError({ code: 'NOT_FOUND' });
   return ctx.nativeRuntime;
 }
 
@@ -51,7 +50,7 @@ async function transport<T>(execute: () => Promise<T>) {
 
 export const crowdPicksRouter = router({
   view: authedProcedure.input(plan).query(async ({ ctx, input }) => {
-    const runtime = rehearsalRuntime(ctx);
+    const runtime = crowdPicksRuntime(ctx);
     const state = await runtime.state(input.planId);
     if (!state.baseline || !state.settings.published) throw new TRPCError({ code: 'NOT_FOUND' });
     const profiles = await ctx.db.select().from(players);
@@ -76,7 +75,7 @@ export const crowdPicksRouter = router({
       }),
     )
     .mutation(({ ctx, input: { planId, requestId, ...feature } }) => {
-      const runtime = rehearsalRuntime(ctx);
+      const runtime = crowdPicksRuntime(ctx);
       return transport(async () => {
         await requireOperator(ctx.db, planId, ctx.user);
         const state = await runtime.state(planId);
@@ -93,7 +92,7 @@ export const crowdPicksRouter = router({
       });
     }),
   withdraw: authedProcedure.input(request).mutation(({ ctx, input }) => {
-    const runtime = rehearsalRuntime(ctx);
+    const runtime = crowdPicksRuntime(ctx);
     return transport(async () => {
       await runtime.command(ctx.user, input.planId, input.requestId, {
         kind: 'withdrawCrowdPick',
@@ -104,7 +103,7 @@ export const crowdPicksRouter = router({
   pick: authedProcedure
     .input(request.extend({ entrantId: z.uuid(), wager: CrowdWager.optional() }))
     .mutation(({ ctx, input }) => {
-      const runtime = rehearsalRuntime(ctx);
+      const runtime = crowdPicksRuntime(ctx);
       // Merges lock players before adjusting claims. Use the same lock order,
       // then verify the link again before appending to the authoritative stream.
       return transport(() =>
