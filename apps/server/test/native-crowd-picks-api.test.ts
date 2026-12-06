@@ -10,7 +10,7 @@ import { appRouter } from '../src/trpc/router';
 import { nativeAdmin, seedNativeDraft } from './helpers/nativeLiveFixture';
 import { createTestDb } from './helpers/testDb';
 
-describe('Crowd Picks rehearsal API', () => {
+describe('Crowd Picks API', () => {
   let db: Db, close: () => Promise<void>, runtime: NativeRuntime;
   beforeAll(async () => {
     ({ db, close } = await createTestDb());
@@ -21,7 +21,11 @@ describe('Crowd Picks rehearsal API', () => {
     await close?.();
   });
 
-  function caller(actor: typeof nativeAdmin | null, enabled = true, production = false) {
+  function caller(
+    actor: typeof nativeAdmin | null,
+    enabled: boolean | null = true,
+    production = false,
+  ) {
     return appRouter.createCaller({
       db,
       nativeRuntime: runtime,
@@ -29,7 +33,7 @@ describe('Crowd Picks rehearsal API', () => {
       env: loadEnv({
         DATABASE_URL: 'pglite://memory',
         NODE_ENV: production ? 'production' : 'test',
-        CROWD_PICKS_PILOT: String(enabled),
+        ...(enabled !== null && { CROWD_PICKS_PILOT: String(enabled) }),
       }),
       challonge: new ChallongeClient({}),
       recomputeTrigger: new RecomputeTrigger(db),
@@ -85,7 +89,7 @@ describe('Crowd Picks rehearsal API', () => {
       code: 'NOT_FOUND',
     });
     await expect(
-      caller(nativeAdmin, true, true).eventOps.crowdPicks.feature(feature),
+      caller(nativeAdmin, false, true).eventOps.crowdPicks.feature(feature),
     ).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
@@ -106,6 +110,65 @@ describe('Crowd Picks rehearsal API', () => {
     expect((await entrant.view({ planId })).featured[0]).toMatchObject({
       status: 'open',
       ownPick: null,
+    });
+  });
+
+  it('defaults on in production and shows ready/called choices only to an organiser', async () => {
+    const { planId, command, feature, match } = await setup();
+    const admin = caller(nativeAdmin, null, true).eventOps;
+    const off = caller(nativeAdmin, false, true).eventOps;
+    const outsider = caller(await claim(match.player1Id!), null, true).eventOps;
+    const desk = () => admin.overview({ planId });
+    expect(await admin.snapshot({ planId })).not.toHaveProperty('crowdPicksRehearsal');
+    expect(await desk()).toMatchObject({
+      crowdPicksDesk: {
+        latest: null,
+        eligible: expect.arrayContaining([{ matchId: match.id, stationIds: [feature.stationId] }]),
+      },
+    });
+    expect(await off.overview({ planId })).toMatchObject({ crowdPicksDesk: null });
+    await expect(outsider.overview({ planId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await command({
+      kind: 'dispatch',
+      matchId: match.id,
+      stationId: feature.stationId,
+      callOnly: true,
+      expectedRevision: match.revision,
+      expectedResourceRevision: feature.expectedResourceRevision,
+    });
+    const called = await runtime.state(planId);
+    expect(await desk()).toMatchObject({
+      crowdPicksDesk: {
+        latest: null,
+        eligible: [{ matchId: match.id, stationIds: [feature.stationId] }],
+      },
+    });
+    await admin.crowdPicks.feature({
+      ...feature,
+      expectedResourceRevision: called.settings.resourceRevision,
+    });
+    expect(await admin.snapshot({ planId })).toHaveProperty('crowdPicksRehearsal', true);
+    expect(await off.snapshot({ planId })).not.toHaveProperty('crowdPicksRehearsal');
+    expect(await desk()).toMatchObject({
+      crowdPicksDesk: {
+        latest: { status: 'open', matchId: match.id, canWithdraw: true },
+        eligible: [],
+      },
+    });
+    const receipt = { planId, matchId: match.id, requestId: crypto.randomUUID() };
+    await expect(outsider.crowdPicks.withdraw(receipt)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await admin.crowdPicks.withdraw(receipt);
+    await admin.crowdPicks.withdraw(receipt);
+    expect(await desk()).toMatchObject({
+      crowdPicksDesk: {
+        latest: { status: 'void', matchId: match.id, canWithdraw: false },
+        eligible: [],
+      },
+    });
+    expect(await admin.crowdPicks.view({ planId })).toMatchObject({
+      featured: [{ status: 'void' }],
     });
   });
 

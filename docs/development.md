@@ -34,7 +34,7 @@ The opening odds use the published match forecast within a 20–80% range and st
 
 The rehearsal requires an approved player profile and accepts one pick across accounts linked to that profile. It blocks both entrants from picking on their own set. Individual picks are private to the account that placed them. A score report closes picks even when there was no recorded start.
 
-The server flag is off by default. Production rejects these procedures even when the flag is set. The seeded pairing is for the in-memory rehearsal. Other development sessions can use the signed-in organiser procedures `eventOps.crowdPicks.feature` and `eventOps.crowdPicks.withdraw` for a published native singles event with a named reserved station.
+Crowd Picks is available by default. Set `CROWD_PICKS_PILOT=false` on the server to hide the controls and disable the API. The in-memory rehearsal opens a sample set only when you start it explicitly with `CROWD_PICKS_PILOT=true pnpm dev`.
 
 ## Checks
 
@@ -144,6 +144,7 @@ The source of truth is [`apps/server/src/env.ts`](../apps/server/src/env.ts). Va
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth provider credentials. |
 | `ADMIN_EMAILS` | Comma-separated verified primary emails allowed to bootstrap the first administrator. |
 | `CHALLONGE_API_KEY`, `CHALLONGE_USERNAME` | External sync and seeding integration. Native events do not need them. |
+| `CROWD_PICKS_PILOT` | Defaults to `true`. Set `false` to hide Crowd Picks and block its API. Organisers open each set individually. |
 | `CHALLONGE_SCORE_WRITES` | Explicit opt-in to send organiser scores upstream; defaults to `false`. Rehearse with a disposable Challonge tournament before enabling it. |
 | `WEB_DIST_DIR` | Built frontend directory when Fastify serves the SPA. |
 | `TRUST_PROXY` | Set to `true` only behind a trusted proxy so per-client live-feed limits use the forwarded address. |

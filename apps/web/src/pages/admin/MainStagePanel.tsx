@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Disclosure } from '../../components/ui/Disclosure';
 import { Notice } from '../../components/ui/Feedback';
@@ -6,6 +6,7 @@ import { Textarea } from '../../components/ui/Input';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Select, SelectItem } from '../../components/ui/Select';
 import { BroadcastSideControls } from './BroadcastSideControls';
+import { BroadcastCrowdPicks } from './BroadcastCrowdPicks';
 import { MatchCard } from './OpsMatchCard';
 import { defaultBroadcastStation } from '../../lib/eventDisplay';
 import { matchPresentation } from '../../lib/matchPresentation';
@@ -42,6 +43,23 @@ export function MainStagePanel({
     setAutomaticStationId(station?.id);
   const match = data.matches.find((item) => item.id === station?.currentMatchId);
   const desk = data.operatorDispatch;
+  const crowdRequest = useRef<{ intent: string; id: string } | null>(null);
+  const renderCrowdPicks = (candidate?: Overview['matches'][number]) => (
+    <BroadcastCrowdPicks
+      data={data}
+      station={station}
+      candidate={candidate}
+      resourceRevision={desk?.resourceRevision}
+      disabled={disabled || unavailable || dispatch.busy}
+      act={act}
+      requestId={(intent) => {
+        const key = JSON.stringify(intent);
+        if (crowdRequest.current?.intent !== key)
+          crowdRequest.current = { intent: key, id: crypto.randomUUID() };
+        return crowdRequest.current.id;
+      }}
+    />
+  );
   const matchDisabled = disabled || (desk?.mode === 'shared' && dispatch.busy);
   // Run exposes direct named starts only for shared dispatch's reserved resources.
   const idleReservedStation =
@@ -88,6 +106,7 @@ export function MainStagePanel({
             disabled={matchDisabled || unavailable}
             act={act}
           />
+          {renderCrowdPicks(match)}
           <MatchCard
             key={match.id}
             match={match}
@@ -111,9 +130,13 @@ export function MainStagePanel({
           desk={desk}
           matches={data.matches}
           dispatch={dispatch}
+          crowdPicks={renderCrowdPicks}
         />
       ) : (
-        <p>No match playing at this station.</p>
+        <>
+          <p>No match playing at this station.</p>
+          {renderCrowdPicks()}
+        </>
       )}
       <a
         className="btn"
@@ -272,11 +295,13 @@ function ReadyStageStart({
   desk,
   matches,
   dispatch,
+  crowdPicks,
 }: {
   station: Desk['stations'][number];
   desk: Desk;
   matches: Overview['matches'];
   dispatch: DispatchCommandController;
+  crowdPicks: (candidate?: Overview['matches'][number]) => ReactNode;
 }) {
   const selectedPairingId = useId();
   const [selection, setSelection] = useState<
@@ -299,7 +324,13 @@ function ReadyStageStart({
       : undefined;
   // Restoring eligibility later still requires a fresh choice.
   if (selection && selection !== 'changed' && !selected) setSelection('changed');
-  if (!ready.length) return <p>No pairings are ready for this station.</p>;
+  if (!ready.length)
+    return (
+      <>
+        <p>No pairings are ready for this station.</p>
+        {crowdPicks()}
+      </>
+    );
   return (
     <div className="ops-stage-start">
       <label>
@@ -348,6 +379,7 @@ function ReadyStageStart({
       >
         Start on {station.name}
       </Button>
+      {crowdPicks(selected)}
     </div>
   );
 }

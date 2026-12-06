@@ -1,4 +1,4 @@
-import { dispatchAvailability, isReserved, sharedDispatch } from './dispatch';
+import { dispatchAvailability, dispatchContext, sharedDispatch } from './dispatch';
 import { requireFact } from './facts';
 import { crowdMarket } from './crowdMarket';
 import type { CommandEnvelope, Match, TournamentState } from './schemas';
@@ -25,19 +25,19 @@ function samePairing(feature: Feature, match: Match | undefined): match is Match
   );
 }
 
+function crowdStationIds(state: TournamentState, match: Match, context = dispatchContext(state)) {
+  if (state.lifecycle !== 'locked' || !state.settings.published || !sharedDispatch(state))
+    return [];
+  if (match.status === 'ready')
+    return dispatchAvailability(state, match, context).eligibleStationIds;
+  if (match.status !== 'playing' || match.callSequence === undefined) return [];
+  return context.reservedStations
+    .filter((station) => station.id === match.stationId)
+    .map((station) => station.id);
+}
+
 function canOpen(state: TournamentState, match: Match, stationId: string) {
-  return (
-    state.lifecycle === 'locked' &&
-    state.settings.published &&
-    sharedDispatch(state) &&
-    isReserved(state, stationId) &&
-    state.stations.some((station) => station.id === stationId && station.enabled) &&
-    ((match.status === 'playing' &&
-      match.callSequence !== undefined &&
-      match.stationId === stationId) ||
-      (match.status === 'ready' &&
-        dispatchAvailability(state, match).eligibleStationIds.includes(stationId)))
-  );
+  return crowdStationIds(state, match).includes(stationId);
 }
 
 function crowdOutcome(feature: Feature, match: Match | undefined) {
@@ -47,6 +47,61 @@ function crowdOutcome(feature: Feature, match: Match | undefined) {
     (match.status === 'complete' && match.outcome !== 'played');
   const winnerId = !voided && match?.status === 'complete' ? match.winnerId : null;
   return { voided, winnerId };
+}
+
+function featureStatus(
+  state: TournamentState,
+  feature: Feature,
+  match: Match | undefined,
+): 'void' | 'settled' | 'locked' | 'open' | 'paused' {
+  const { voided, winnerId } = crowdOutcome(feature, match);
+  if (voided) return 'void';
+  if (winnerId) return 'settled';
+  if (feature.closedAt !== null) return 'locked';
+  return match && canOpen(state, match, feature.stationId) ? 'open' : 'paused';
+}
+
+export function crowdPicksDesk(state: TournamentState) {
+  if (
+    !state.settings.published ||
+    state.baseline?.competitionFormat === 'doubles' ||
+    !sharedDispatch(state)
+  )
+    return null;
+  const features = state.crowdFeatures ?? [];
+  const open = features.find((feature) => feature.closedAt === null);
+  const feature = open ?? features.at(-1);
+  const featuredIds = new Set(features.map((row) => row.matchId));
+  const context = dispatchContext(state);
+  const eligible = open
+    ? []
+    : state.matches.flatMap((match) => {
+        if (
+          !match.player1Id ||
+          !match.player2Id ||
+          match.skipped ||
+          featuredIds.has(match.id) ||
+          playedOrReported(state, match)
+        )
+          return [];
+        const stationIds = crowdStationIds(state, match, context);
+        return stationIds.length ? [{ matchId: match.id, stationIds }] : [];
+      });
+  const latest = feature
+    ? {
+        matchId: feature.matchId,
+        stationId: feature.stationId,
+        player1Id: feature.player1Id,
+        player2Id: feature.player2Id,
+        status: featureStatus(
+          state,
+          feature,
+          state.matches.find((row) => row.id === feature.matchId),
+        ),
+        canWithdraw: feature.closedAt === null,
+      }
+    : null;
+  return { eligible, latest };
 }
 
 function availableTenths(state: TournamentState, playerIds: ReadonlySet<string>) {
