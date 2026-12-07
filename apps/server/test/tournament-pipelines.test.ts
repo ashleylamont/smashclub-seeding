@@ -136,8 +136,29 @@ describe('custom tournament pipelines through shipped APIs', () => {
     const initial = await runtime.state(planId);
     expect(initial.matches).toHaveLength(6);
     expect(initial.pools[0]!.adaptive?.byes).toHaveLength(1);
+    const initialField = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
+    expect(initialField.ladderHistory).toEqual([
+      { round: 0, order: initialField.standings.map((row) => row.id) },
+    ]);
     expect((await caller().eventOps.native.preview({ planId })).allowed).toBe(false);
+    const first = initial.matches[0]!;
+    await caller().eventOps.reportScore({
+      matchId: first.id,
+      expectedRevision: first.revision,
+      requestId: crypto.randomUUID(),
+      score1: 0,
+      score2: 2,
+      outcome: 'played',
+    });
+    const partial = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
+    expect(partial.played).toBe(1);
+    expect(partial.ladderHistory).toEqual(initialField.ladderHistory);
+
     await scoreReady(planId);
+    const finished = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
+    expect(finished.ladderHistory?.map((point) => point.round)).toEqual([0, 1, 2, 3]);
+    expect(finished.ladderHistory?.[1]?.order).not.toEqual(initialField.ladderHistory?.[0]?.order);
+    expect(finished.ladderHistory?.at(-1)?.order).toEqual(finished.standings.map((row) => row.id));
     const qualified = await runtime.state(planId);
     expect(qualified.matches).toHaveLength(18);
     expect(new Set(qualified.pools[0]!.adaptive?.byes.map((bye) => bye.entrantId)).size).toBe(3);
@@ -189,6 +210,9 @@ describe('custom tournament pipelines through shipped APIs', () => {
       Array.from({ length: 13 }, (_, i) => i + 1),
     );
     expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
+    expect(
+      (await caller(null).eventOps.snapshot({ planId })).qualification![0]?.ladderHistory,
+    ).toEqual(finished.ladderHistory);
   }, 120_000);
 
   it('keeps original pool order and feeds independent Upper and Lower finals', async () => {

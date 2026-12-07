@@ -1,0 +1,144 @@
+.ladder-movement {
+  margin-block: var(--s3);
+}
+
+.ladder-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s2);
+  padding-block-end: var(--s2);
+  min-width: 0;
+}
+
+.ladder-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+}
+
+.ladder-chart-controls .form-field {
+  min-width: 0;
+  max-width: min(100%, 22rem);
+}
+
+.ladder-chart-controls .ui-select {
+  width: 100%;
+}
+
+.ladder-chart-cut {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--fs-xs);
+}
+
+.ladder-chart-cut::before {
+  content: '';
+  display: inline-block;
+  width: var(--s4);
+  border-top: 2px dashed var(--text-soft);
+  margin-inline-end: var(--s2);
+  vertical-align: middle;
+}
+
+.ladder-chart-plot {
+  position: relative;
+  height: clamp(10rem, 30vw, 17rem);
+  border-block: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+
+.ladder-chart-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ladder-chart-plot :is(line, path) {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+
+.ladder-chart-guide {
+  stroke: var(--border);
+}
+
+.ladder-chart-track {
+  stroke: var(--text-soft);
+  opacity: 0.34;
+}
+
+.ladder-chart-cut-line {
+  stroke: var(--text-soft);
+  stroke-dasharray: 4 4;
+}
+
+.ladder-chart-followed {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.ladder-chart-dot {
+  position: absolute;
+  width: 0.45rem;
+  aspect-ratio: 1;
+  background: var(--accent);
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+
+.ladder-chart-axis {
+  display: none;
+}
+
+.ladder-chart-places {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: 0;
+  text-align: center;
+  font-size: clamp(0.64rem, 2.3vw, 0.8rem);
+  font-family: var(--font-number);
+}
+
+.ladder-chart-places li {
+  display: grid;
+  color: var(--text-soft);
+}
+
+.ladder-chart-places strong {
+  color: var(--text-h);
+}
+
+.ladder-chart .form-hint {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .ladder-chart-track {
+    opacity: 0.24;
+  }
+
+  .ladder-chart[data-dense] .ladder-chart-axis {
+    display: flex;
+    justify-content: space-between;
+    color: var(--text-soft);
+    font-size: var(--fs-xs);
+  }
+
+  .ladder-chart[data-dense] .ladder-chart-places {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.65rem), 1fr));
+    gap: var(--s1);
+    font-size: var(--fs-xs);
+  }
+
+  .ladder-chart[data-dense] .ladder-chart-places li {
+    background: var(--bg-elev);
+    padding: var(--s1) 0;
+  }
+}
