@@ -1,16 +1,17 @@
 import { BroadcastIntermission } from '../components/BroadcastIntermission';
-import { BroadcastPresentationControls } from '../components/BroadcastPresentationControls';
+import {
+  BroadcastPresentationControls,
+  BroadcastSidebarControls,
+} from '../components/BroadcastPresentationControls';
 import { broadcastPresentation, progressContent, progressInterval } from '../lib/broadcastProgress';
 import { PlayerEventAlias } from './GuestEventPage';
-import { Progress } from '../components/ui/Progress';
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { eventUnavailable } from '../lib/eventErrors';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { trpc } from '../lib/trpc';
 import { useOnlineStatus } from '../lib/useOnlineStatus';
 import './EventLive.css';
-import { NemesisMark } from '../components/NemesisMark';
 import { CharacterIcons } from '../components/CharacterIcons';
 import { OverlaySetup } from '../components/OverlaySetup';
 import { OverlayTwitchLink, OverlayTwitchSetting } from '../components/OverlayTwitch';
@@ -18,7 +19,7 @@ import { twitchChannel } from '@smashclub/shared';
 import { matchesPool, usePoolFilter } from '../lib/poolFlow';
 import { GuestOverlayQr } from '../components/GuestOverlayQr';
 import { BroadcastResults } from '../components/BroadcastResults';
-import { BroadcastRecentSets } from '../components/BroadcastRecentSets';
+import { BroadcastRail } from '../components/BroadcastRail';
 import { broadcastPlayers } from '../lib/broadcastPlayers';
 import { recentResultCount } from '../lib/broadcastSidebar';
 import { useGuestClock } from '../lib/guestReporting';
@@ -27,10 +28,13 @@ import { defaultBroadcastStation, liveSections, overlayGeometry } from '../lib/e
 import {
   cameraAspects,
   readCaptureLayout,
+  readOverlaySidebar,
   defaultCaptureAspect,
   gameAspects,
   writeCaptureLayout,
+  writeOverlaySidebar,
   type CaptureLayout,
+  type OverlaySidebar,
 } from '../lib/obsCaptureLayout';
 import './ObsCaptureLayout.css';
 export function EventLivePage() {
@@ -61,9 +65,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
   const [cycleSeconds, setCycleSeconds] = useState(() => progressInterval(location.search));
   const [recentCount, setRecentCount] = useState(() => recentResultCount(location.search));
   const [layout, setLayout] = useState(() => readCaptureLayout(location.search));
-  const [showGuestQr, setShowGuestQr] = useState(
-    () => new URLSearchParams(location.search).get('guestQr') !== '0',
-  );
+  const [sidebar, setSidebar] = useState(() => readOverlaySidebar(location.search));
   const [twitchSource, setTwitchSource] = useState(() => {
     const params = new URLSearchParams(location.search);
     return {
@@ -71,37 +73,6 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
       useEventAnnouncement: params.get('twitchMode') === 'event',
     };
   });
-  const [compactRail, setCompactRail] = useState(false);
-  const observeRail = useCallback(
-    (rail: HTMLElement | null) => {
-      if (!rail || compactRail) return;
-
-      // Keep the composition stable once a crowded source needs the compact rail.
-      const fit = () => {
-        const last = rail.lastElementChild;
-        if (!last || !rail.clientHeight) return;
-        const { bottom } = rail.getBoundingClientRect();
-        const padding = parseFloat(getComputedStyle(rail).paddingBottom);
-        if (last.getBoundingClientRect().bottom > bottom - padding + 1) setCompactRail(true);
-      };
-      const sizes = new ResizeObserver(fit);
-      const observeChildren = () => {
-        sizes.disconnect();
-        sizes.observe(rail, { box: 'border-box' });
-        for (const child of rail.children) sizes.observe(child, { box: 'border-box' });
-        fit();
-      };
-      // The guest pass can appear or disappear after the event snapshot loads.
-      const children = new MutationObserver(observeChildren);
-      children.observe(rail, { childList: true });
-      observeChildren();
-      return () => {
-        children.disconnect();
-        sizes.disconnect();
-      };
-    },
-    [compactRail],
-  );
   const changePresentation = (mode: typeof presentation, seconds: number) => {
     const url = new URL(location.href);
     url.searchParams.set('presentation', mode);
@@ -136,12 +107,11 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     history.replaceState(history.state, '', url);
     setLayout(next);
   };
-  const changeGuestQr = (show: boolean) => {
+  const changeSidebar = (next: OverlaySidebar) => {
     const url = new URL(location.href);
-    if (show) url.searchParams.delete('guestQr');
-    else url.searchParams.set('guestQr', '0');
+    writeOverlaySidebar(url.searchParams, next);
     history.replaceState(history.state, '', url);
-    setShowGuestQr(show);
+    setSidebar(next);
   };
   const changeTwitch = (channel: string, useEventAnnouncement = false) => {
     const url = new URL(location.href);
@@ -160,13 +130,16 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     refetchIntervalInBackground: true,
     retry: false,
   });
-  const guestQr =
-    showGuestQr &&
+  const availableInvitation =
     !guestInvitation.isError &&
     guestInvitation.data &&
     (!guestInvitation.data.expiresAt || Date.parse(guestInvitation.data.expiresAt) > now)
       ? guestInvitation.data
       : null;
+  const reportingQr =
+    sidebar.guestQr && availableInvitation ? (
+      <GuestOverlayQr planId={planId} invitation={availableInvitation} />
+    ) : null;
   useEffect(() => {
     if (!overlay) return;
     document.documentElement.classList.add('event-overlay-document');
@@ -242,8 +215,6 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     : onStream?.stage === 'group'
       ? 'ROUND ROBIN'
       : onStream?.stage?.toUpperCase();
-  const [showName, ...editionParts] = data.plan.name.split(' · ');
-  const edition = editionParts.join(' · ');
   const effectivePresentation =
     presentation === 'event' ? (data.broadcastPresentationMode ?? 'auto') : presentation;
   const intermission =
@@ -254,54 +225,25 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
       <div
         className={`event-display event-overlay${intermission ? ' is-intermission' : ''}`}
         data-capture-layout={usesCaptureLayout && !intermission ? '' : undefined}
-        data-camera={showCameraOpening ? '' : undefined}
+        data-camera={showCameraOpening ? layout.cameraSize : undefined}
+        data-recent-results={
+          sidebar.recentResults === 'sidebar' ? undefined : sidebar.recentResults
+        }
         style={variables}
       >
-        <aside
-          ref={observeRail}
-          className={`broadcast-rail${guestQr ? ' has-guest-pass' : ''}${compactRail ? ' is-compact' : ''}`}
-        >
-          <div className="broadcast-club">
-            <NemesisMark />
-            <span>
-              SMASH
-              <br />
-              CLUB
-            </span>
-          </div>
-          <div className="broadcast-identity">
-            <h1 title={data.plan.name}>{showName}</h1>
-            {edition && <span className="broadcast-edition">{edition}</span>}
-          </div>
-          <BroadcastRecentSets matches={visibleMatches} count={recentCount} />
-          <div className="broadcast-progress">
-            <span>{selectedPool ? 'POOL PROGRESS' : 'EVENT PROGRESS'}</span>
-            <strong>
-              {String(sections.complete.length).padStart(2, '0')}
-              <i>/{String(sections.total).padStart(2, '0')}</i>
-            </strong>
-            <Progress
-              value={sections.complete.length}
-              max={Math.max(1, sections.total)}
-              label="Sets completed"
-            />
-            <small>SETS COMPLETE</small>
-          </div>
-          {guestQr && <GuestOverlayQr planId={planId} invitation={guestQr} />}
-          {showCameraOpening && (
-            <div className="broadcast-camera-slot">
-              <div
-                className="event-capture event-camera"
-                role="region"
-                aria-label="Transparent camera capture area"
-              >
-                <span className="camera-frame-label" aria-hidden="true">
-                  Camera
-                </span>
-              </div>
-            </div>
-          )}
-        </aside>
+        <BroadcastRail
+          eventName={data.plan.name}
+          sidebar={sidebar}
+          matches={visibleMatches}
+          recentCount={recentCount}
+          progress={{
+            label: selectedPool ? 'POOL PROGRESS' : 'EVENT PROGRESS',
+            complete: sections.complete.length,
+            total: sections.total,
+          }}
+          reportingQr={intermission ? null : reportingQr}
+          showCameraOpening={showCameraOpening}
+        />
         <header className={`broadcast-topline${twitch ? ' has-twitch-link' : ''}`}>
           <span>
             <i /> {closed ? closedLabel : onStream ? 'PLAYING NOW' : 'WAITING FOR A MATCH'}
@@ -343,19 +285,24 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
           captureLayout={layout}
           customGameGeometry={customGeometry}
           onCaptureLayout={changeCaptureLayout}
+          sidebarControls={
+            <BroadcastSidebarControls
+              sidebar={sidebar}
+              recentCount={recentCount}
+              qrUnavailable={!availableInvitation && !guestInvitation.isPending}
+              onChange={changeSidebar}
+              onRecentCount={changeRecentCount}
+            />
+          }
           presentationControls={
             <>
               <BroadcastPresentationControls
                 mode={presentation}
                 content={intermissionContent}
                 seconds={cycleSeconds}
-                recentCount={recentCount}
-                showGuestQr={showGuestQr}
                 onMode={(mode) => changePresentation(mode, cycleSeconds)}
                 onContent={changeProgressContent}
                 onSeconds={(seconds) => changePresentation(presentation, seconds)}
-                onRecentCount={changeRecentCount}
-                onGuestQr={changeGuestQr}
               />
               <OverlayTwitchSetting
                 channel={twitchSource.channel}
@@ -373,7 +320,9 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
             matches={data.matches}
             announcement={announcement?.message ?? ''}
             recentScope={
-              usesCaptureLayout ? { matches: visibleMatches, limit: recentCount } : undefined
+              usesCaptureLayout || sidebar.recentResults === 'ticker'
+                ? { matches: visibleMatches, limit: recentCount }
+                : undefined
             }
           />
         </footer>
@@ -391,6 +340,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
             controls={search.get('controls') !== '0'}
             twitchChannel={twitch}
             preferRecent={effectivePresentation === 'auto'}
+            reportingQr={reportingQr}
           />
         )}
         {interrupted && (

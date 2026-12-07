@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import {
   broadcastPageDensity,
   broadcastProgressPages,
@@ -41,6 +41,7 @@ export function BroadcastIntermission({
   controls,
   twitchChannel,
   preferRecent,
+  reportingQr,
 }: {
   data: ProgressData;
   content: ProgressContent;
@@ -49,6 +50,7 @@ export function BroadcastIntermission({
   controls: boolean;
   twitchChannel: string;
   preferRecent: boolean;
+  reportingQr: ReactNode;
 }) {
   const [current, setCurrent] = useState('');
   const [viewportWidth, setViewportWidth] = useState(() => innerWidth);
@@ -127,6 +129,7 @@ export function BroadcastIntermission({
               ? 'Event complete'
               : 'Intermission'}
         </span>
+        {reportingQr}
       </header>
       <div className="intermission-content" key={page.key}>
         {page.kind === 'pool' ? (

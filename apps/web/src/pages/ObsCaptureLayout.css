@@ -219,6 +219,57 @@
   }
 }
 
+@media (orientation: landscape) {
+  .event-overlay[data-camera='large'] > .broadcast-rail {
+    --large-camera-width: min(17.2vw, calc(25vh * var(--camera-ratio)));
+    --large-camera-height: calc(var(--large-camera-width) / var(--camera-ratio));
+    --large-camera-bottom: var(--s2);
+    padding: 0 0 calc(var(--large-camera-height) + var(--s5) + var(--large-camera-bottom));
+    isolation: isolate;
+  }
+  /* Reserve the slot independently of the contents above it so OBS can keep its alignment. */
+  .event-overlay[data-camera='large'] .broadcast-camera-slot {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    padding-bottom: var(--large-camera-bottom);
+  }
+  .event-overlay[data-camera='large'] .event-camera {
+    width: var(--large-camera-width);
+  }
+  .event-overlay[data-camera='large'] .broadcast-club {
+    padding-block-start: min(2vh, var(--s4));
+  }
+  .event-overlay[data-camera='large'] .broadcast-identity {
+    padding-block: var(--s1) var(--s2);
+  }
+  .event-overlay[data-camera='large'] .broadcast-progress {
+    padding-block: var(--s1) var(--s2);
+  }
+  .event-overlay[data-camera='large']:has(> .broadcast-rail.has-guest-pass) {
+    --camera-rail-results: none;
+    --camera-footer-ticker: flex;
+    --camera-footer-rows: 27% minmax(0, 1fr);
+  }
+}
+@media (orientation: landscape) and (max-height: 899px) {
+  .event-overlay[data-camera='large'] {
+    --camera-rail-results: none;
+    --camera-footer-ticker: flex;
+    --camera-footer-rows: 27% minmax(0, 1fr);
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .event-overlay[data-camera='large'] .broadcast-guest-heading {
+    justify-content: center;
+  }
+  .event-overlay[data-camera='large']
+    .broadcast-guest-pass
+    :is(p, .broadcast-guest-heading > span) {
+    display: none;
+  }
+}
+
 @media (orientation: portrait) {
   .event-overlay[data-capture-layout] {
     --scene-left: var(--scene-inset);
@@ -272,6 +323,7 @@
     padding: 0;
   }
   .event-overlay[data-capture-layout] .broadcast-club {
+    grid-area: 1 / 1;
     gap: var(--s1);
     font-size: clamp(7px, 1.75vw, 13px);
   }
@@ -279,12 +331,16 @@
     width: clamp(20px, 4vw, 42px);
     height: auto;
   }
+  .event-overlay[data-capture-layout] .broadcast-identity {
+    grid-area: 1 / 2;
+  }
   .event-overlay[data-capture-layout] .broadcast-identity h1 {
     margin-block: 0 var(--s1);
     font-size: clamp(14px, 3.5vw, 25px);
     overflow-wrap: anywhere;
   }
   .event-overlay[data-capture-layout] .broadcast-progress {
+    grid-area: 1 / 3;
     grid-template-columns: 1fr;
     gap: var(--s1);
   }
@@ -295,6 +351,7 @@
     display: none;
   }
   .event-overlay[data-capture-layout] .broadcast-guest-pass {
+    grid-area: 1 / 4;
     border: 0;
     gap: var(--s1);
   }
@@ -314,6 +371,10 @@
   }
   .event-overlay[data-capture-layout] .broadcast-recent-sets {
     display: none;
+  }
+  .event-overlay[data-camera] {
+    --camera-footer-ticker: flex;
+    --camera-footer-rows: 27% minmax(0, 1fr);
   }
   .event-overlay[data-camera] .broadcast-camera-slot {
     display: contents;
@@ -351,6 +412,19 @@
   .event-overlay[data-capture-layout] .broadcast-recent-item:nth-child(n + 3) {
     display: none;
   }
+}
+
+.event-overlay[data-recent-results='ticker'] .broadcast-recent {
+  display: flex;
+}
+.event-overlay[data-recent-results='ticker'] .broadcast-results {
+  grid-template-rows: 27% minmax(0, 1fr);
+}
+.event-overlay[data-recent-results='hidden'] .broadcast-recent {
+  display: none;
+}
+.event-overlay[data-recent-results='hidden'] .broadcast-results {
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .overlay-setup .obs-capture-settings {
