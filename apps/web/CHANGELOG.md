@@ -2,6 +2,14 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.27.0
+
+### Minor Changes
+
+- 7 December 2026 · **Feature** · Choose what goes in the OBS sidebar and show a larger player camera alongside a tournament’s score-reporting QR. [#678](https://github.com/ashleylamont/smashclub-seeding/pull/678) · [build c08508c](https://github.com/ashleylamont/smashclub-seeding/commit/c08508c975cb20a5e34d7289ab9f57294ed14268)
+
+  Open **Display setup → Use with OBS** in your overlay preview. Turn on **Camera opening**, choose **Large on landscape sources** under **Camera size**, and choose what appears under **Overlay sidebar**. Copy the updated OBS source URL. **Broadcast** shows whether the event QR is available and links to the guest reporting settings. When enabled for the event and source, the QR is visible between sets too.
+
 ## 0.26.0
 
 ### Minor Changes
