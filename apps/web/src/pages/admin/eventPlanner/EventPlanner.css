@@ -112,9 +112,13 @@
   margin-top: 10px;
 }
 
+.roster-table--open {
+  --roster-columns: 1.4fr 1.2fr 2fr 0.7fr auto;
+}
+
 .roster-row {
   display: grid;
-  grid-template-columns: 1.4fr 1.2fr 2fr 0.7fr 0.8fr auto;
+  grid-template-columns: var(--roster-columns, 1.4fr 1.2fr 2fr 0.7fr 0.8fr auto);
   gap: 10px;
   align-items: center;
   padding: 8px 6px;

@@ -130,9 +130,7 @@ for (const [structure, played] of [
         )
         .toEqual({ roundRobinMeetings: 2, playoffSize: 3 });
     }
-    await page
-      .getByRole('button', { name: 'Freeze roster & split divisions', exact: true })
-      .click();
+    await page.getByRole('button', { name: 'Freeze roster', exact: true }).click();
     const generated = page.waitForResponse(
       (response) =>
         response.url().includes('admin.eventPlanner.generatePools') &&
@@ -336,4 +334,124 @@ test('plans and runs a Swiss pipeline with public qualification and named bracke
   await expect(page.getByRole('heading', { name: 'Championship', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Placement', exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('shows and saves player division pins only for a split pipeline', async ({ page }, info) => {
+  await page.request.post('/api/auth/sign-in/email', {
+    data: { email: 'admin@smashclub.dev', password: 'devpassword123' },
+  });
+  const entrants = (
+    await query<{ id: string; canonicalName: string; status: string }[]>(
+      page.request,
+      'admin.players',
+    )
+  )
+    .filter((p) => p.status === 'active')
+    .slice(0, 8);
+  const { planId } = await mutate<{ planId: string }>(
+    page.request,
+    'admin.eventPlanner.createPlan',
+    {
+      name: 'Browser pipeline division pins',
+      eventDate: '2026-10-22T18:30:00Z',
+      structure: 'pipeline',
+      rows: entrants.map((p, i) => ({
+        lineNumber: i + 1,
+        rawInput: p.canonicalName,
+        cleanedName: p.canonicalName,
+        playerId: p.id,
+        companyId: null,
+        resolutionMethod: 'manual',
+      })),
+    },
+  );
+  const url = `/admin/event-planner?plan=${planId}`;
+  const readPlan = () =>
+    query<{
+      entries: {
+        cleanedName: string;
+        currentScore: number;
+        sourceLineNumber: number;
+        assignedDivision: string | null;
+      }[];
+    }>(page.request, 'admin.eventPlanner.plan', { planId });
+  const seeded = (await readPlan()).entries.sort(
+    (a, b) => b.currentScore - a.currentScore || a.sourceLineNumber - b.sourceLineNumber,
+  );
+  const lower = seeded[0]!.cleanedName;
+  const auto = seeded[1]!.cleanedName;
+  const upper = seeded.at(-1)!.cleanedName;
+  const roster = page.getByRole('table', { name: 'Roster', exact: true });
+  const pin = (name: string) => roster.getByRole('combobox', { name: `Division for ${name}` });
+  const row = (name: string) =>
+    roster.getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) });
+  const field = page.getByRole('combobox', { name: 'Field', exact: true });
+
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Draft settings', exact: true }).click();
+  await expect(field).toContainText('One open field');
+  await expect(roster.getByRole('combobox')).toHaveCount(0);
+
+  await chooseOption(field, '2');
+  await expect(field).toContainText('Upper and Lower');
+  await expect(pin(auto)).toContainText('Auto');
+  let releaseSave!: () => void;
+  const saving = new Promise<void>((resolve) => {
+    releaseSave = resolve;
+  });
+  await page.route(
+    '**/api/trpc/admin.eventPlanner.updateEntry*',
+    async (route) => {
+      await saving;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await chooseOption(pin(lower), 'lower');
+    await expect(page.getByRole('button', { name: 'Saving roster…', exact: true })).toBeDisabled();
+  } finally {
+    releaseSave();
+  }
+  await expect(pin(lower)).toContainText('Lower');
+  await chooseOption(pin(upper), 'upper');
+  await expect(pin(upper)).toContainText('Upper');
+
+  await chooseOption(field, '1');
+  await expect(field).toContainText('One open field');
+  await expect(roster.getByRole('combobox')).toHaveCount(0);
+  await chooseOption(field, '2');
+  await expect(pin(upper)).toContainText('Upper');
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    for (const theme of ['dark', 'light']) {
+      await page
+        .locator('html')
+        .evaluate((html, value) => html.setAttribute('data-theme', value), theme);
+      await roster.screenshot({
+        path: info.outputPath(`pipeline-roster-${width}-${theme}.png`),
+        animations: 'disabled',
+      });
+    }
+  }
+
+  await page.reload();
+  await expect(pin(lower)).toContainText('Lower');
+  await expect(pin(upper)).toContainText('Upper');
+  await page.getByRole('button', { name: 'Freeze roster & split divisions', exact: true }).click();
+  await expect
+    .poll(async () => {
+      const { entries } = await readPlan();
+      return [lower, upper, auto].map(
+        (name) => entries.find((entry) => entry.cleanedName === name)?.assignedDivision,
+      );
+    })
+    .toEqual(['lower', 'upper', 'upper']);
+
+  await page.getByRole('button', { name: 'Roster', exact: true }).click();
+  await expect(row(auto).getByRole('cell', { name: 'Upper', exact: true })).toBeVisible();
+  await expect(row(lower).getByRole('cell', { name: 'Lower', exact: true })).toBeVisible();
+  await expect(roster.getByRole('combobox')).toHaveCount(0);
 });
