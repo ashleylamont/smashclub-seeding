@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.28.0
+
+### Minor Changes
+
+- 8 December 2026 · **Feature** · Set up a custom multi-stage native tournament. Run open or Upper/Lower qualification as pools, round robin, Swiss, or a live rating ladder. Feed qualification standings into named single-elimination, double-elimination, and placement brackets. Preview the workload and match order, and follow adaptive standings and the named finals on Event Night. [#680](https://github.com/ashleylamont/smashclub-seeding/pull/680) · [build 01326f7](https://github.com/ashleylamont/smashclub-seeding/commit/01326f751fca5bfaada391bd1d7146cd9611250e)
+
 ## 0.27.0
 
 ### Minor Changes
