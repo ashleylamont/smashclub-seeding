@@ -122,11 +122,42 @@ export function validateInitialQualification(pool: Pool, matches: Match[]) {
   );
 }
 
+function ladderHistory(
+  { entrants, matches, results }: ReturnType<typeof qualificationInputs>,
+  draw: NonNullable<Pool['adaptive']>,
+  reports: TournamentState['reports'],
+  withdrawn: ReadonlySet<string>,
+  finalOrder: string[] | null | undefined,
+) {
+  const orderAfter = (round: number) =>
+    qualificationStandings(
+      entrants,
+      results.filter((result) => result.round <= round),
+      draw.byes.filter((bye) => bye.round <= round),
+      true,
+    ).map((row) => row.id);
+  const eligible = (ids: string[]) => ids.filter((id) => !withdrawn.has(id));
+  const history = [{ round: 0, order: eligible(orderAfter(0)) }];
+  const lastDrawnRound = matches.at(-1)?.round ?? 0;
+  for (let round = 1; round <= lastDrawnRound; round++) {
+    const sets = matches.filter((match) => match.round === round);
+    if (
+      !sets.length ||
+      sets.some((match) => !resolved(match) || hasCurrentPendingScoreReview(match, reports))
+    )
+      break;
+    const order = round === lastDrawnRound && finalOrder ? finalOrder : orderAfter(round);
+    history.push({ round, order: eligible(order) });
+  }
+  return history;
+}
+
 export function qualificationView(state: TournamentState) {
   return state.pools.flatMap((pool) => {
     const draw = pool.adaptive;
     if (!draw) return [];
-    const { entrants, entries, matches, results } = qualificationInputs(state, pool);
+    const input = qualificationInputs(state, pool);
+    const { entrants, entries, matches, results } = input;
     const withdrawn = new Set(
       entries.filter((e) => e.availability === 'withdrawn').map((e) => e.playerId),
     );
@@ -149,6 +180,9 @@ export function qualificationView(state: TournamentState) {
         played: current.filter(resolved).length,
         scheduled: current.length,
         bye: draw.byes.find((item) => item.round === draw.currentRound)?.entrantId,
+        ...(draw.kind === 'ladder' && {
+          ladderHistory: ladderHistory(input, draw, state.reports, withdrawn, pool.order),
+        }),
         standings: standings
           .filter((row) => !withdrawn.has(row.id))
           .map((row, index) => ({

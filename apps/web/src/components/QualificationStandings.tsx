@@ -1,33 +1,22 @@
+import type { TournamentPipeline } from '@smashclub/shared';
+import type { PublicEventSnapshot } from '../lib/usePlayerEventHub';
+import { LadderMovement } from './LadderMovement';
 import { Progress } from './ui/Progress';
 
-type Field = {
-  division: string;
-  poolIndex: number;
-  kind: 'swiss' | 'ladder';
-  round: number;
-  rounds: number;
-  complete: boolean;
-  played: number;
-  scheduled: number;
-  bye?: string;
-  standings: {
-    id: string;
-    place: number;
-    wins: number;
-    byes: number;
-    opposition: number;
-    gameDifference: number;
-  }[];
-};
+type Field = NonNullable<PublicEventSnapshot['qualification']>[number];
 
 export function QualificationStandings({
   fields,
   entrants,
   ownPools,
+  player,
+  firstFinal,
 }: {
   fields: Field[];
   entrants: { id: string; name: string }[];
   ownPools?: ReadonlySet<string>;
+  player?: string;
+  firstFinal?: TournamentPipeline['finals'][number];
 }) {
   const names = new Map(entrants.map((entry) => [entry.id, entry.name]));
   return (
@@ -64,6 +53,15 @@ export function QualificationStandings({
                 )}
                 {!field.complete && field.bye && (
                   <p>Round bye · {names.get(field.bye) ?? 'Player'}</p>
+                )}
+                {field.ladderHistory && (
+                  <LadderMovement
+                    history={field.ladderHistory}
+                    names={names}
+                    player={player}
+                    firstFinal={firstFinal}
+                    field={title}
+                  />
                 )}
                 <div className="event-pool-table">
                   <table>

@@ -254,6 +254,8 @@ function PlayerHubPools({
           fields={data.qualification}
           entrants={data.entrants}
           ownPools={player ? board.ownPools : undefined}
+          player={player || undefined}
+          firstFinal={data.plan.structureOptions?.pipeline?.finals[0]}
         />
       ) : (
         <EventPools
