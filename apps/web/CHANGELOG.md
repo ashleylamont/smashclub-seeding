@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.28.1
+
+### Patch Changes
+
+- 8 December 2026 · **Fix** · Choose Upper or Lower from the event planner roster when your format has two divisions. Auto placement is available in multi-stage events, and the frozen roster shows each player's assigned division. [#682](https://github.com/ashleylamont/smashclub-seeding/pull/682) · [build c0141f5](https://github.com/ashleylamont/smashclub-seeding/commit/c0141f5105a1a61a362ecdd9bfe81b70de403208)
+
 ## 0.28.0
 
 ### Minor Changes
