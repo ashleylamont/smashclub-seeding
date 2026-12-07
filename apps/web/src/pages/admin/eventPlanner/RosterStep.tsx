@@ -6,12 +6,13 @@ import { Select, SelectItem } from '../../../components/ui/Select';
 import { useId, useState } from 'react';
 import { Disclosure } from '../../../components/ui/Disclosure';
 import { NativeFormatEditor } from './TournamentFormatFields';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { trpc } from '../../../lib/trpc';
 import type { EventPlanEntry, EventPlanView, ReviewCandidate } from '../../../lib/apiTypes';
 import { PlayerFormModal, type PlayerFormValues } from '../../../components/PlayerFormModal';
 import { PlayerLookupModal } from '../../../components/PlayerLookupModal';
 import { CopyBlock, IssueList } from './shared';
+import { DIVISION_LABEL } from './labels';
 
 /**
  * Step 3 of the wizard: one editable row per pasted entrant.
@@ -31,7 +32,15 @@ const METHOD_LABEL: Record<string, string> = {
   unresolved: 'Unresolved',
 };
 
-export function RosterStep({ view, onChanged }: { view: EventPlanView; onChanged: () => void }) {
+const entryUpdateKey = (planId: string) => ['eventPlanner', planId, 'updateEntry'];
+
+export function RosterStep({
+  view,
+  onChanged,
+}: {
+  view: EventPlanView;
+  onChanged: () => Promise<void>;
+}) {
   const confirmAction = useConfirmation();
   const planId = view.plan.id;
   const freezeBlockersId = useId();
@@ -39,6 +48,11 @@ export function RosterStep({ view, onChanged }: { view: EventPlanView; onChanged
   const [highlighted, setHighlighted] = useState<Set<string>>(new Set());
   const [addingText, setAddingText] = useState('');
   const editable = view.plan.status === 'draft';
+  const split = isSplitStructure(
+    view.plan.structure ?? 'dual_division',
+    view.plan.structureOptions?.pipeline,
+  );
+  const savingEntry = useIsMutating({ mutationKey: entryUpdateKey(planId) }) > 0;
 
   const addRows = useMutation({
     mutationFn: () => trpc.admin.eventPlanner.addRows.mutate({ planId, text: addingText }),
@@ -59,7 +73,12 @@ export function RosterStep({ view, onChanged }: { view: EventPlanView; onChanged
   });
 
   const resolved = view.entries.filter((entry) => entry.playerId !== null).length;
-  const canFreeze = editable && view.issues.blocking.length === 0;
+  const hasBlockers = view.issues.blocking.length > 0;
+  const requiredDivisionIds = new Set(
+    view.issues.blocking
+      .filter((issue) => issue.code === 'unranked_needs_division')
+      .flatMap((issue) => issue.entryIds ?? []),
+  );
   const showAffectedEntries = (ids: string[]) => {
     setHighlighted(new Set(ids));
     document.getElementById(`${rosterId}-${ids[0]}`)?.focus();
@@ -79,11 +98,17 @@ export function RosterStep({ view, onChanged }: { view: EventPlanView; onChanged
             <Button
               variant="primary"
               type="button"
-              disabled={!canFreeze || freeze.isPending}
-              aria-describedby={canFreeze ? undefined : freezeBlockersId}
+              disabled={hasBlockers || savingEntry || freeze.isPending}
+              aria-describedby={hasBlockers ? freezeBlockersId : undefined}
               onClick={() => freeze.mutate()}
             >
-              {freeze.isPending ? 'Freezing…' : 'Freeze roster & split divisions'}
+              {freeze.isPending
+                ? 'Freezing…'
+                : savingEntry
+                  ? 'Saving roster…'
+                  : split
+                    ? 'Freeze roster & split divisions'
+                    : 'Freeze roster'}
             </Button>
           ) : (
             <Button
@@ -135,6 +160,7 @@ export function RosterStep({ view, onChanged }: { view: EventPlanView; onChanged
           <DraftSettings
             key={`${planId}:${view.plan.name}:${view.plan.upperTargetSize}:${view.entries.length}`}
             view={view}
+            split={split}
             onChanged={onChanged}
           />
         </Disclosure>
@@ -148,13 +174,17 @@ export function RosterStep({ view, onChanged }: { view: EventPlanView; onChanged
         </p>
       )}
 
-      <div className="roster-table" role="table" aria-label="Roster">
+      <div
+        className={split ? 'roster-table' : 'roster-table roster-table--open'}
+        role="table"
+        aria-label="Roster"
+      >
         <div className="roster-row roster-head" role="row">
           <span role="columnheader">Pasted</span>
           <span role="columnheader">Parsed</span>
           <span role="columnheader">Match</span>
           <span role="columnheader">Rank</span>
-          <span role="columnheader">Division</span>
+          {split && <span role="columnheader">Division</span>}
           <span role="columnheader">Actions</span>
         </div>
         {view.entries.map((entry) => (
@@ -164,6 +194,8 @@ export function RosterStep({ view, onChanged }: { view: EventPlanView; onChanged
             planId={planId}
             entry={entry}
             editable={editable}
+            showDivision={split}
+            needsDivision={requiredDivisionIds.has(entry.id)}
             highlighted={highlighted.has(entry.id)}
             onChanged={onChanged}
           />
@@ -203,6 +235,8 @@ function RosterRow({
   planId,
   entry,
   editable,
+  showDivision,
+  needsDivision,
   highlighted,
   onChanged,
 }: {
@@ -210,8 +244,10 @@ function RosterRow({
   planId: string;
   entry: EventPlanEntry;
   editable: boolean;
+  showDivision: boolean;
+  needsDivision: boolean;
   highlighted: boolean;
-  onChanged: () => void;
+  onChanged: () => Promise<void>;
 }) {
   const queryClient = useQueryClient();
   const [lookingUp, setLookingUp] = useState(false);
@@ -224,6 +260,7 @@ function RosterRow({
   });
 
   const update = useMutation({
+    mutationKey: entryUpdateKey(planId),
     mutationFn: (patch: {
       playerId?: string | null;
       divisionPreference?: 'auto' | 'upper' | 'lower';
@@ -231,7 +268,7 @@ function RosterRow({
     }) => trpc.admin.eventPlanner.updateEntry.mutate({ planId, entryId: entry.id, ...patch }),
     onSuccess: () => {
       setLookingUp(false);
-      onChanged();
+      return onChanged();
     },
   });
 
@@ -285,7 +322,6 @@ function RosterRow({
   });
 
   const candidates = entry.candidates as ReviewCandidate[];
-  const needsDivision = entry.currentRank === null && entry.divisionPreference === 'auto';
   const rank = entry.snapshotRank ?? entry.currentRank;
 
   return (
@@ -350,21 +386,27 @@ function RosterRow({
           </>
         )}
       </span>
-      <span role="cell">
-        <Select
-          className={`select${needsDivision ? ' select-required' : ''}`}
-          value={entry.divisionPreference}
-          disabled={!editable || update.isPending || entry.playerId === null}
-          aria-label={`Division for ${entry.cleanedName}`}
-          onValueChange={(selectedValue) =>
-            update.mutate({ divisionPreference: selectedValue as 'auto' | 'upper' | 'lower' })
-          }
-        >
-          <SelectItem value="auto">{needsDivision ? 'Required' : 'Auto'}</SelectItem>
-          <SelectItem value="upper">Upper</SelectItem>
-          <SelectItem value="lower">Lower</SelectItem>
-        </Select>
-      </span>
+      {showDivision && (
+        <span role="cell">
+          {editable ? (
+            <Select
+              className={needsDivision ? 'select-required' : undefined}
+              value={entry.divisionPreference}
+              disabled={update.isPending || entry.playerId === null}
+              aria-label={`Division for ${entry.cleanedName}`}
+              onValueChange={(selectedValue) =>
+                update.mutate({ divisionPreference: selectedValue as 'auto' | 'upper' | 'lower' })
+              }
+            >
+              <SelectItem value="auto">{needsDivision ? 'Required' : 'Auto'}</SelectItem>
+              <SelectItem value="upper">Upper</SelectItem>
+              <SelectItem value="lower">Lower</SelectItem>
+            </Select>
+          ) : (
+            entry.assignedDivision && DIVISION_LABEL[entry.assignedDivision]
+          )}
+        </span>
+      )}
       <span role="cell" className="row-actions">
         {editable && (
           <>
@@ -432,34 +474,34 @@ function RosterRow({
           error={createPlayer.error?.message ?? null}
           onSubmit={(values) => createPlayer.mutate(values)}
           onCancel={() => setCreating(false)}
-        >
-          <p className="muted">
-            They have no ranking, so they will need an explicit Upper or Lower and will seed at the
-            bottom of it.
-          </p>
-        </PlayerFormModal>
+        />
       )}
     </div>
   );
 }
 
-function DraftSettings({ view, onChanged }: { view: EventPlanView; onChanged: () => void }) {
+function DraftSettings({
+  view,
+  split,
+  onChanged,
+}: {
+  view: EventPlanView;
+  split: boolean;
+  onChanged: () => Promise<void>;
+}) {
   const [name, setName] = useState(view.plan.name);
   const [prefix, setPrefix] = useState(view.plan.slugPrefix ?? '');
   const [upper, setUpper] = useState(
     view.plan.upperTargetSize ?? Math.ceil(view.entries.length / 2),
   );
   const total = view.entries.length;
-  const dual =
-    !view.plan.structure ||
-    isSplitStructure(view.plan.structure, view.plan.structureOptions?.pipeline);
   const update = useMutation({
     mutationFn: () =>
       trpc.admin.eventPlanner.updatePlan.mutate({
         planId: view.plan.id,
         name,
         slugPrefix: prefix || null,
-        ...(dual ? { upperTargetSize: upper } : {}),
+        ...(split ? { upperTargetSize: upper } : {}),
       }),
     onSuccess: onChanged,
   });
@@ -479,7 +521,7 @@ function DraftSettings({ view, onChanged }: { view: EventPlanView; onChanged: ()
         Bracket slug prefix
         <Input value={prefix} onChange={(event) => setPrefix(event.target.value)} />
       </label>
-      {dual && (
+      {split && (
         <>
           <label className="form-field">
             Upper division size
@@ -492,16 +534,14 @@ function DraftSettings({ view, onChanged }: { view: EventPlanView; onChanged: ()
             />
           </label>
           <p className="muted">
-            {upper} Upper / {total - upper} Lower. Pools contain three to five players; the upper
-            half, rounded up, advance to championship and everyone else to consolation. Save a new
-            split after attendance changes.
+            {upper} Upper / {total - upper} Lower. Save a new split after attendance changes.
           </p>
         </>
       )}
       <Button
         variant="primary"
         type="submit"
-        disabled={update.isPending || !name.trim() || (dual && (upper < 3 || upper > total - 3))}
+        disabled={update.isPending || !name.trim() || (split && (upper < 3 || upper > total - 3))}
       >
         Save settings
       </Button>
