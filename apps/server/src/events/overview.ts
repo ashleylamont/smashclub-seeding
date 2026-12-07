@@ -59,6 +59,8 @@ export interface EventOverviewBracket {
   placeSource: PlaceSource;
   players: EventOverviewPlayer[];
   bracketGraphic?: ArchivedBracketGraphic;
+  title?: string;
+  rankStart?: number;
 }
 export interface EventOverview {
   name: string;
@@ -187,6 +189,8 @@ export async function loadEventOverview(
       division?: 'upper' | 'lower';
       stage?: 'main' | 'consolation';
       structure?: string;
+      bracketTitle?: string;
+      rankStart?: number;
     } | null;
     const role = conflict
       ? null
@@ -286,6 +290,10 @@ export async function loadEventOverview(
       tournamentId: t.id,
       slug: t.challongeSlug,
       name: t.name,
+      ...(nativeRole?.structure === 'pipeline' && {
+        title: nativeRole.bracketTitle,
+        rankStart: nativeRole.rankStart,
+      }),
       division: role?.division ?? null,
       stage: role?.stage ?? null,
       roleSource: role ? (roles.length ? 'plan' : 'name') : 'unclassified',
@@ -437,7 +445,17 @@ function combineDivision(
           p.inFinalStage && main.players.some((m) => m.inFinalStage && m.entryKey === p.entryKey),
       ),
     );
-  const ambiguous = mains.length !== 1 || consolations.length > 1 || duplicateEntries || overlap;
+  const pipeline = brackets.every(
+    (bracket) => Number.isInteger(bracket.rankStart) && bracket.rankStart! > 0,
+  );
+  const finalsEntries = brackets.flatMap((bracket) =>
+    bracket.players.filter((p) => p.inFinalStage).map((p) => p.entryKey),
+  );
+  const ambiguous =
+    mains.length !== 1 ||
+    (!pipeline && consolations.length > 1) ||
+    duplicateEntries ||
+    (pipeline ? new Set(finalsEntries).size !== finalsEntries.length : overlap);
   const canOffset =
     !ambiguous && main?.isComplete && main.placeSource !== 'unavailable' && main.finalFieldSize > 0;
   let notice: string | null = ambiguous
@@ -453,11 +471,15 @@ function combineDivision(
       const place =
         ambiguous || !p.inFinalStage
           ? null
-          : b.stage === 'main'
-            ? p.place
-            : canOffset && p.place !== null
-              ? main!.finalFieldSize + p.place
-              : null;
+          : pipeline
+            ? p.place === null
+              ? null
+              : b.rankStart! + p.place - 1
+            : b.stage === 'main'
+              ? p.place
+              : canOffset && p.place !== null
+                ? main!.finalFieldSize + p.place
+                : null;
       const old = out.get(p.entryKey);
       const ranked = {
         ...p,

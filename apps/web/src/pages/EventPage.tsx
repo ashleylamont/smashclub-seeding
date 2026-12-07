@@ -118,13 +118,14 @@ function EventOverview({
                   </Link>
                 </h3>
                 <span className="chip">
-                  {bracket.division && bracket.stage
-                    ? open
-                      ? roundRobin
-                        ? 'Open round robin'
-                        : `Open ${bracket.stage === 'main' ? 'championship' : 'consolation'}`
-                      : `${bracket.division} ${bracket.stage}`
-                    : 'Standalone bracket'}
+                  {bracket.title ??
+                    (bracket.division && bracket.stage
+                      ? open
+                        ? roundRobin
+                          ? 'Open round robin'
+                          : `Open ${bracket.stage === 'main' ? 'championship' : 'consolation'}`
+                        : `${bracket.division} ${bracket.stage}`
+                      : 'Standalone bracket')}
                 </span>
               </div>
               {bracket.isComplete && (
@@ -138,9 +139,10 @@ function EventOverview({
                       ...graphicEvent,
                       kind: 'bracket',
                       scopeLabel:
-                        bracket.division && bracket.stage
+                        bracket.title ??
+                        (bracket.division && bracket.stage
                           ? `${divisionLabel(bracket.division)} ${bracket.stage === 'consolation' ? 'consolation' : roundRobin ? 'round robin' : 'championship'}`
-                          : bracket.name,
+                          : bracket.name),
                       source: { tournamentIds: [bracket.tournamentId] },
                     }}
                     results={bracket.players

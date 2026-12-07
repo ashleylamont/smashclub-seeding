@@ -154,8 +154,8 @@ export function BroadcastIntermission({
           <>
             <div className="intermission-section-heading">
               <h2>
-                {page.bracket.division} ·{' '}
-                {page.bracket.stage === 'main' ? 'Championship' : 'Consolation'}
+                {page.bracket.title ??
+                  `${page.bracket.division} · ${page.bracket.stage === 'main' ? 'Championship' : 'Consolation'}`}
                 {page.lane.title ? ` · ${page.lane.title}` : ''}
               </h2>
             </div>

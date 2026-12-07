@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import { inArray } from 'drizzle-orm';
-import { players, user, sets, type Db } from '@smashclub/db';
+import { players, user, sets, tournaments, type Db } from '@smashclub/db';
 import type { TournamentStructure, StructureOptions } from '@smashclub/shared';
 import { createTestDb } from './helpers/testDb';
 import { nativeAdmin } from './helpers/nativeLiveFixture';
@@ -172,6 +172,22 @@ describe('custom tournament pipelines through shipped APIs', () => {
     expect(
       stored.filter(({ raw }) => (raw as { outcome?: string }).outcome === 'played'),
     ).toHaveLength(played.length);
+    const archiveRows = await db
+      .select()
+      .from(tournaments)
+      .where(inArray(tournaments.id, publication.tournamentIds));
+    const archive = (await caller(null).public.eventOverview({
+      slug: archiveRows[0]!.challongeSlug,
+    }))!;
+    expect(archive.brackets.map((b) => b.title).sort()).toEqual(
+      live.brackets.map((b) => b.title).sort(),
+    );
+    expect(archive.brackets.find((b) => b.title === 'Placement 2')?.bracketGraphic?.scope).toBe(
+      'Placement 2',
+    );
+    expect(archive.divisions[0]!.players.map((row) => row.place)).toEqual(
+      Array.from({ length: 13 }, (_, i) => i + 1),
+    );
     expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
   }, 120_000);
 

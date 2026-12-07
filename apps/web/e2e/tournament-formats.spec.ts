@@ -312,7 +312,9 @@ test('plans and runs a Swiss pipeline with public qualification and named bracke
       .evaluate((html, value) => html.setAttribute('data-theme', value), theme);
     const finals = page.getByRole('heading', { name: 'Finals', exact: true });
     await finals.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: info.outputPath(`pipeline-planner-${theme}.png`) });
+    await page
+      .getByRole('region', { name: 'Tournament format' })
+      .screenshot({ path: info.outputPath(`pipeline-planner-${theme}.png`) });
   }
   await mutate(page.request, 'admin.eventPlanner.freezeRoster', { planId });
   await mutate(page.request, 'admin.eventPlanner.generatePools', { planId });

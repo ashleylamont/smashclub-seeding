@@ -149,7 +149,11 @@ export async function publishNativeResult(
             structureOptions: result.structureOptions,
             division: bracket.division,
             stage: bracket.stage,
-            ...(bracket.title && { bracketTitle: bracket.title, bracketId: bracket.id }),
+            ...(bracket.title && {
+              bracketTitle: bracket.title,
+              bracketId: bracket.id,
+              rankStart: bracket.rankStart,
+            }),
             tournamentType: metadata.type,
           },
         })
@@ -161,9 +165,7 @@ export async function publishNativeResult(
         finals,
         (bracket.format ?? result.structure) === 'double_elimination',
       );
-      const ranks = new Map(
-        outcome.standings.map((s) => [s.playerId, s.place + (bracket.rankStart ?? 1) - 1]),
-      );
+      const ranks = new Map(outcome.standings.map((s) => [s.playerId, s.place]));
       if (result.structure === 'round_robin')
         result.poolOrders
           ?.find((p) => p.division === bracket.division)
