@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { defaultPipeline, pipelineSchema } from '@smashclub/shared';
+import { compileTournament, pairQualificationRound, qualificationStandings } from '../src';
+
+describe('tournament pipeline', () => {
+  it('uses the same places and round barriers when previewing adaptive stages', () => {
+    const graph = compileTournament({
+      structure: 'pipeline',
+      divisions: [{ id: 'open', entrantIds: Array.from({ length: 40 }, (_, i) => String(i)) }],
+      options: {
+        pipeline: {
+          ...defaultPipeline,
+          qualification: { kind: 'ladder', rounds: 3 },
+          finals: defaultPipeline.finals.map((s) => ({ ...s, kind: 'placement' })),
+        },
+      },
+    });
+    expect(graph.stages).toHaveLength(6);
+    expect(graph.matches.filter((m) => m.adaptive)).toHaveLength(60);
+    expect(
+      graph.matches
+        .filter((m) => m.adaptive && m.round === 2)
+        .every((m) => m.dependsOn.length === 20),
+    ).toBe(true);
+    expect(graph.matches).toHaveLength(105);
+    expect(graph.guaranteedSets.every((entry) => entry.count === 5)).toBe(true);
+  });
+
+  it('updates seed estimates from the actual game score and prefers fresh opponents', () => {
+    const entrants = [
+      { id: 'jules', seed: 1, rating: 1300, unrated: true },
+      { id: 'a', seed: 2, rating: 1300 },
+      { id: 'b', seed: 3, rating: 1420 },
+      { id: 'd', seed: 4, rating: 1200 },
+    ];
+    const results = [
+      { round: 1, first: 'jules', second: 'a', winner: 'jules', score: [2, 0] as [number, number] },
+    ];
+    expect(qualificationStandings(entrants, results, [], true)[0]!.rating).toBe(1420);
+    expect(pairQualificationRound(entrants, results, [], true, 2).pairs[0]).toEqual(['jules', 'b']);
+  });
+
+  it('rejects a remainder bracket before another bracket', () => {
+    expect(
+      pipelineSchema.safeParse({
+        ...defaultPipeline,
+        finals: [
+          { ...defaultPipeline.finals[0], entrants: 'remaining' },
+          defaultPipeline.finals[1],
+        ],
+      }).success,
+    ).toBe(false);
+  });
+});

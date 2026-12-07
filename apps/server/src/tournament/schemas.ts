@@ -52,6 +52,7 @@ export const LiveMatch = z.object({
   skipped: z.boolean().optional(),
   bracketLane: z.enum(['winners', 'losers', 'final', 'reset']).optional(),
   bracketRound: revision.optional(),
+  placement: z.literal(true).optional(),
   player1Id: id.nullable(),
   player2Id: id.nullable(),
   player1Qualifier: QualifierSource.optional(),
@@ -108,6 +109,14 @@ export const Pool = z.object({
   index: revision,
   entrantIds: z.array(id),
   order: z.array(id).nullable(),
+  adaptive: z
+    .object({
+      kind: z.enum(['swiss', 'ladder']),
+      rounds: revision.min(1),
+      currentRound: revision,
+      byes: z.array(z.object({ round: revision.min(1), entrantId: id })),
+    })
+    .optional(),
   qualifierRoster: z.array(id).optional(),
   revision,
   // Absent on old facts; these events retain explicit TO placement decisions.
@@ -169,6 +178,9 @@ export const Bracket = z.object({
   entrantIds: z.array(id),
   qualifierSlots: z.array(QualifierSlot).optional(),
   strengthSeeding: StrengthSeeding.optional(),
+  title: z.string().optional(),
+  format: z.enum(['single_elimination', 'double_elimination', 'placement']).optional(),
+  rankStart: revision.optional(),
 });
 export const LiveSettings = z.object({
   published: z.boolean(),

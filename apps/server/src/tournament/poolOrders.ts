@@ -59,6 +59,18 @@ export function poolOrderStatus(state: TournamentState, pool: Pool) {
       reason:
         'A reviewed result correction changed this pool. Its recorded order and finals qualifiers remain fixed.',
     };
+  if (pool.adaptive)
+    return pool.order
+      ? {
+          status: 'automatic' as const,
+          reason: 'Ranked by wins, opponents’ scores, game differential, then initial seed.',
+        }
+      : {
+          status: 'incomplete' as const,
+          reason: `Finish qualification round ${pool.adaptive.currentRound} of ${
+            pool.adaptive.rounds
+          }.`,
+        };
   if (pool.order)
     return pool.orderDecision?.source === 'automatic'
       ? {

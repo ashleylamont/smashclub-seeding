@@ -24,7 +24,9 @@ export function ProjectionBrackets({ projection }: { projection: FormatProjectio
             </ul>
             <p>
               {pool.setCount ?? (pool.entrants.length * (pool.entrants.length - 1)) / 2} sets ·
-              everyone plays everyone
+              {pool.qualifier
+                ? `${pool.qualifier.rounds} rounds · future opponents depend on results`
+                : 'everyone plays everyone'}
             </p>
             {pool.championship ? (
               <p>
@@ -33,7 +35,11 @@ export function ProjectionBrackets({ projection }: { projection: FormatProjectio
                 Remaining {pool.consolation} → consolation
               </p>
             ) : (
-              <p>Confirmed pool order → final standings</p>
+              <p>
+                {projection.structure === 'pipeline'
+                  ? 'Qualification standings feed the configured brackets'
+                  : 'Confirmed pool order → final standings'}
+              </p>
             )}
           </article>
         ))}
@@ -47,7 +53,11 @@ export function ProjectionBrackets({ projection }: { projection: FormatProjectio
         const byId = new Map(matches.map((match) => [match.id, match]));
         const rounds = Math.max(1, ...matches.map((m) => m.round));
         const firstRoundSize = matches.filter((m) => m.round === 1).length;
-        const height = Math.max(90, firstRoundSize * 90);
+        const height = Math.max(
+          90,
+          firstRoundSize * 90,
+          ...matches.map((m) => (m.slot + 1) * 2 ** (m.round - 1) * 90),
+        );
         const pos = (round: number, slot: number) => ({
           x: (round - 1) * 250 + 10,
           y: (slot * 2 ** (round - 1) + (2 ** (round - 1) - 1) / 2) * 90 + 8,

@@ -77,6 +77,10 @@ function ordinaryAttendancePreview(
       ? open[0]
       : state.pools.find((p) => p.entrantIds.includes(input.playerId));
   const issues: string[] = [];
+  if (input.action !== 'withdraw' && state.pools.some((p) => p.division === division && p.adaptive))
+    issues.push(
+      'This adaptive draw has started. Record absent entrants as withdrawn to preserve the chosen round.',
+    );
   if (state.baseline?.competitionFormat === 'doubles' && input.action === 'add')
     issues.push('Use the reviewed late-pair workflow to add a doubles pair.');
   if (!['locked', 'unlocked'].includes(state.lifecycle))

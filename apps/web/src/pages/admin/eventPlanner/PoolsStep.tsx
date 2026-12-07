@@ -1,4 +1,4 @@
-import { finalsRoles, isKnockout } from '@smashclub/shared';
+import { isSplitStructure, finalsRoles, isKnockout } from '@smashclub/shared';
 import { winnersCount } from '@smashclub/tournament-formats';
 import { Select, SelectItem } from '../../../components/ui/Select';
 import { Button } from '../../../components/ui/Button';
@@ -57,12 +57,15 @@ export function PoolsStep({ view, onChanged }: { view: EventPlanView; onChanged:
       <div className="page-header">
         <h3>Pools</h3>
         <span className="muted">
-          {plan.structure === 'round_robin'
-            ? 'Every entrant plays every other entrant. Confirm the finishing order after resolving ties, then finalize the event.'
-            : plan.structure === 'round_robin_finals'
-              ? `Every entrant plays every other entrant. Confirm the finishing order, then advance ${playoffSize ? `the top ${playoffSize} active entrants` : 'all active entrants'} to playoffs.`
-              : `Balanced pools of three to five ${plan.competitionFormat === 'doubles' ? 'teams' : 'players'}, striped across seed order. The top half of the active field in each pool, rounded up, advances to championship, and at least two advance when available.`}
+          {plan.structure === 'pipeline'
+            ? 'Qualification standings feed the brackets configured in Tournament format. Swiss and ladder rounds are paired after the preceding round finishes.'
+            : plan.structure === 'round_robin'
+              ? 'Every entrant plays every other entrant. Confirm the finishing order after resolving ties, then finalize the event.'
+              : plan.structure === 'round_robin_finals'
+                ? `Every entrant plays every other entrant. Confirm the finishing order, then advance ${playoffSize ? `the top ${playoffSize} active entrants` : 'all active entrants'} to playoffs.`
+                : `Balanced pools of three to five ${plan.competitionFormat === 'doubles' ? 'teams' : 'players'}, striped across seed order. The top half of the active field in each pool, rounded up, advances to championship, and at least two advance when available.`}
           {hasConsolation &&
+            plan.structure !== 'pipeline' &&
             (plan.structure !== 'round_robin_finals' || playoffSize) &&
             ' Remaining active entrants are eligible for consolation.'}
         </span>
@@ -100,7 +103,7 @@ function DivisionPools({
   onChanged: () => void;
 }) {
   const { id: planId, status, bracketMode, structure } = plan;
-  const open = Boolean(structure && structure !== 'dual_division');
+  const open = Boolean(structure && !isSplitStructure(structure, plan.structureOptions?.pipeline));
   if (division.pools.length === 0) {
     return (
       <div className="card section">

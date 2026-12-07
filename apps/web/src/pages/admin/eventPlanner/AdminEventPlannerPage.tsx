@@ -1,5 +1,5 @@
+import { isSplitStructure, isKnockout } from '@smashclub/shared';
 import { NativeFormatEditor } from './TournamentFormatFields';
-import { isKnockout } from '@smashclub/shared';
 import { NewPlanForm } from './NewPlanForm';
 import { TournamentProjection } from './TournamentProjection';
 import { DoublesRosterStep } from './DoublesRosterStep';
@@ -228,6 +228,7 @@ function PlanWizard({
             structure={view.plan.structure ?? 'dual_division'}
             structureOptions={view.plan.structureOptions}
             upperSize={view.plan.upperTargetSize}
+            poolSize={view.plan.poolSize}
             eventDate={view.plan.eventDate}
           />
         )}
@@ -361,7 +362,9 @@ function PlanSteps({
 function PlanSummary({ view }: { view: EventPlanView }) {
   const attached = view.brackets.filter((bracket) => bracket.challongeSlug !== null);
   const draft = view.plan.status === 'draft' && !view.plan.historicalAdoption;
-  const open = view.plan.structure && view.plan.structure !== 'dual_division';
+  const open =
+    view.plan.structure &&
+    !isSplitStructure(view.plan.structure, view.plan.structureOptions?.pipeline);
   return (
     <dl className="plan-summary">
       {draft ? (

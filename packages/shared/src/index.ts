@@ -10,3 +10,5 @@ export * from './broadcast';
 
 export * from './twitchChannel';
 export * from './feedback';
+
+export * from './pipeline';

@@ -166,3 +166,17 @@ Projection tests independently check capacity, recovery and participant overlap.
 API rehearsals cover all formats, odd fields, doubles, optional consolation,
 corrections, conflicts, replay, publication and rating exclusions. Browser tests
 exercise format configuration, previews, draw generation and finalization.
+
+## Custom multi-stage tournaments
+
+Select **Custom multi-stage** in the native planner. Choose an open field or separate Upper and Lower divisions, then choose round-robin pools, one round robin per field, Swiss, or live rating ladder. Each division uses the same configuration. Plan and lock the qualification stage from the normal planner and event desk.
+
+For Swiss and ladders, the desk publishes the next round after every result in the current round is official. Swiss prefers a fresh opponent with a similar record. The ladder prefers a fresh opponent with a similar provisional skill estimate. It starts with the frozen skill estimate for rated entrants and 1300 for unrated entrants. It updates from games won, with bigger adjustments for unrated entrants. Official WHR still uses the regular finalization and recompute flow.
+
+A bye gives one qualifying point and is awarded first to an entrant with the fewest past byes. Qualifying standings use wins plus bye points, opponents' total points, game difference, then frozen seed. For round-robin pools, finishers are ranked across pools by pool place and then frozen seed. Finish tied pool orders in the usual planner worksheet.
+
+Set the finals brackets in order of qualification. For instance, a Championship of eight and a Placement of eight with **Repeat the last bracket** takes places 1–8 into Championship and groups subsequent places into brackets of up to eight. Single elimination can include a placement set between pairs of opening-round losers. Only played opening-round pairs can feed these matches. Check the preview for uneven fields and automatic byes. Double elimination uses the normal winners, losers and conditional reset feeds.
+
+The desk previews and then creates the complete configured finals after qualification. The planner estimates adaptive rounds from their match counts and round dependencies. Pairing slots in future adaptive rounds are marked pending. The preview includes byes and possible reset finals and uses the configured pool size for custom pools.
+
+Act stores the chosen rounds as match facts. Score corrections before finals update standings and future pairings. Already drawn rounds retain their recorded opponents. Withdrawals retain the existing forfeit review workflow. Add players and doubles pairs before locking an adaptive draw.

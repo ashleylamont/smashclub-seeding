@@ -132,6 +132,10 @@ function nativeInstructions({
   if (structure === 'round_robin')
     return `${lock}Complete the round robin and confirm its finishing order. Resolve pending reports before finalizing results.`;
 
+  if (structure === 'pipeline')
+    return `${
+      lock
+    }Complete qualification, then preview and create the configured finals in the event desk. Resolve outstanding sets and reports before finalizing.`;
   const main = structure === 'round_robin_finals' ? 'playoffs' : 'championship';
   const finals = finalsRoles(structure, structureOptions).includes('consolation')
     ? `${main} and consolation`

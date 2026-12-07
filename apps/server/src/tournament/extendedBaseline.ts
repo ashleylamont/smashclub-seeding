@@ -1,4 +1,5 @@
-import { isKnockout } from '@smashclub/shared';
+import { advanceQualification } from './pipelineQualification';
+import { adaptiveQualifier, isKnockout, isSplitStructure } from '@smashclub/shared';
 import { instantiateElimination } from './structureAdapter';
 import { advance } from './brackets';
 import { compileTournament } from '@smashclub/tournament-formats';
@@ -49,6 +50,9 @@ export async function stageExtendedNativeBaseline(
         .where(eq(playerRatings.recomputeId, plan.rankingRecomputeId))
     : [];
   const members = new Set(view.entries.flatMap((e) => e.memberPlayerIds ?? []));
+  const pipeline = plan.structure === 'pipeline' ? plan.structureOptions.pipeline : undefined;
+  const adaptive = adaptiveQualifier(pipeline);
+  const split = isSplitStructure(plan.structure, pipeline);
   const graph = compileTournament({
     structure: plan.structure,
     options: plan.structureOptions,
@@ -68,6 +72,7 @@ export async function stageExtendedNativeBaseline(
     index: p.index,
     entrantIds: p.entrantIds,
     order: null,
+    ...(adaptive && { adaptive: { ...adaptive, currentRound: 0, byes: [] } }),
     revision: 0,
     active: true,
     stationIds: [],
@@ -78,7 +83,7 @@ export async function stageExtendedNativeBaseline(
   const poolByStage = new Map(poolStages.map((p, index) => [p.id, pools[index]!]));
   // Symbolic finals stay in the plan graph. Actual finals are chosen only when
   // confirmed pool orders reach the live decision boundary.
-  const matches: Match[] = graph.matches
+  const matches: Match[] = (adaptive ? [] : graph.matches)
     .filter((m) => poolByStage.has(m.stageId))
     .map((pairing) => {
       const pool = poolByStage.get(pairing.stageId)!;
@@ -97,7 +102,7 @@ export async function stageExtendedNativeBaseline(
         bracketId: null,
         round: pairing.round,
         slot: pairing.slot,
-        label: `${plan.structure === 'dual_division' ? pool.division : 'Open'} pool ${pool.index + 1}`,
+        label: `${split ? pool.division : 'Open'} pool ${pool.index + 1}`,
         parent1Id: null,
         parent2Id: null,
         player1Id: a.entrantId,
@@ -180,8 +185,10 @@ export async function stageExtendedNativeBaseline(
     prizes: [],
     settings: {
       ...initialState().settings,
-      ...(!isKnockout(plan.structure) ? { poolOrderPolicy: 'unique_set_wins_v1' as const } : {}),
-      ...(!isKnockout(plan.structure) && plan.structure !== 'round_robin'
+      ...(!isKnockout(plan.structure) && !adaptive
+        ? { poolOrderPolicy: 'unique_set_wins_v1' as const }
+        : {}),
+      ...(!isKnockout(plan.structure) && plan.structure !== 'round_robin' && !pipeline
         ? { finalsProgression: 'rolling_pool_places_v1' as const }
         : {}),
       published: settings?.published ?? false,
@@ -190,6 +197,18 @@ export async function stageExtendedNativeBaseline(
       capacity: stations.length,
     },
   });
+  if (adaptive) {
+    const state = {
+      ...initialState(),
+      baseline,
+      lifecycle: 'locked' as const,
+      entrants: baseline.entrants,
+      pools: baseline.pools,
+      matches: baseline.matches,
+      settings: baseline.settings,
+    };
+    advanceQualification(state);
+  }
   if (isKnockout(plan.structure))
     advance(
       {

@@ -1,3 +1,4 @@
+import { validateInitialQualification } from './pipelineQualification';
 import { completeCommandProgression } from './progression';
 import { rollingFinals } from './qualifiers';
 import { confirmPoolPlacements } from './poolOrders';
@@ -96,15 +97,17 @@ export function captureBaseline(baseline: TournamentBaseline): TournamentState {
         const key = pairKey(match.player1Id!, match.player2Id!);
         counts.set(key, (counts.get(key) ?? 0) + 1);
       }
-      requireFact(
-        matches.length === expected.length &&
-          expected.every(
-            (m) =>
-              counts.get(pairKey(m.player1Id, m.player2Id)) ===
-              (baseline.structureOptions?.roundRobinMeetings ?? 1),
-          ),
-        'Baseline must contain the actual complete round-robin draw.',
-      );
+      if (pool.adaptive) validateInitialQualification(pool, matches);
+      else
+        requireFact(
+          matches.length === expected.length &&
+            expected.every(
+              (m) =>
+                counts.get(pairKey(m.player1Id, m.player2Id)) ===
+                (baseline.structureOptions?.roundRobinMeetings ?? 1),
+            ),
+          'Baseline must contain the actual complete round-robin draw.',
+        );
       requireFact(
         matches.every(
           (m) =>
@@ -384,6 +387,10 @@ export function decide(
       break;
     }
     case 'placements':
+      requireFact(
+        !next.pools.find((p) => p.id === command.poolId)?.adaptive,
+        'Qualification standings are calculated from the recorded rounds.',
+      );
       confirmPoolPlacements(next, command, basis);
       break;
     case 'drawFinals':

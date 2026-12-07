@@ -10,7 +10,8 @@ function play(tree: StructureMatch[], decisions: number) {
   const resolve = (source: TournamentSlot): string | null => {
     if (source.kind === 'entrant') return source.entrantId;
     if (source.kind === 'bye') return null;
-    if (source.kind === 'pool_place') throw new Error('Unexpected unresolved qualifier.');
+    if (source.kind === 'pool_place' || source.kind === 'unassigned')
+      throw new Error('Unexpected unresolved qualifier.');
     const p = results.get(source.matchId);
     if (!p) throw new Error('Dependency was not generated before its consumer.');
     return source.kind === 'winner' ? p.winner : p.winner ? (p.winner === p.a ? p.b : p.a) : null;

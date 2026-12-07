@@ -1,3 +1,4 @@
+import { isSplitStructure, isKnockout } from '@smashclub/shared';
 import { UntakenCallRecovery, type UntakenCallDesk } from './UntakenCallRecovery';
 import { StrengthFinalsReview } from './StrengthFinalsReview';
 import { EventBracketLane } from '../../components/EventBracketLane';
@@ -6,7 +7,6 @@ import { matchPresentation } from '../../lib/matchPresentation';
 import { Notice } from '../../components/ui/Feedback';
 import type { Overview } from './dispatchTypes';
 import type { PoolQualifier } from '../../lib/eventDisplay';
-import { isKnockout } from '@smashclub/shared';
 import { useConfirmation } from '../../lib/confirmation';
 import { Button } from '../../components/ui/Button';
 import { Select, SelectItem } from '../../components/ui/Select';
@@ -70,7 +70,9 @@ export function NativeBracketControls({
   const combined = preview && 'seedPolicy' in preview ? preview : null;
   const entrantNames = new Map(entrants.map(({ id, name }) => [id, name]));
   const divisionLabel = (division: string) =>
-    structure && structure !== 'dual_division' ? 'Open' : division;
+    structure && !isSplitStructure(structure, data.plan.structureOptions?.pipeline)
+      ? 'Open'
+      : division;
   const stageLabel = (stage: string) => (stage === 'main' ? 'championship' : 'consolation');
   const name = (id: string | null, qualifier?: PoolQualifier) =>
     id?.startsWith('pending:')
@@ -171,10 +173,11 @@ export function NativeBracketControls({
                     ? bracket.qualifierSlots.length
                     : bracket.entrantIds.length;
                 return (
-                  <div key={`${bracket.division}:${bracket.stage}`}>
+                  <div key={'id' in bracket ? bracket.id : `${bracket.division}:${bracket.stage}`}>
                     <h4>
-                      {divisionLabel(bracket.division)} {stageLabel(bracket.stage)} · {entrantCount}{' '}
-                      {entrantCount === 1 ? 'entrant' : 'entrants'}
+                      {('title' in bracket && bracket.title) ||
+                        `${divisionLabel(bracket.division)} ${stageLabel(bracket.stage)}`}{' '}
+                      · {entrantCount} {entrantCount === 1 ? 'entrant' : 'entrants'}
                       {'alreadyDrawn' in bracket && bracket.alreadyDrawn ? ' · Created' : ''}
                     </h4>
                     {'previewMatches' in bracket && bracket.previewMatches.length ? (

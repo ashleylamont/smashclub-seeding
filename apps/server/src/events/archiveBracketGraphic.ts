@@ -5,10 +5,11 @@ import {
   type sets,
   type tournaments,
 } from '@smashclub/db';
-import { eventNameOf, gamesIndicateUnplayed } from '@smashclub/shared';
+import { eventNameOf, gamesIndicateUnplayed, isSplitStructure } from '@smashclub/shared';
 import {
   buildDoubleEliminationTree,
   buildEliminationTree,
+  buildPipelineBracket,
   type TournamentSlot,
 } from '@smashclub/tournament-formats';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -36,6 +37,7 @@ const resultRef = z.object({
   resultRevision: z.number().int().positive(),
   division: z.enum(['upper', 'lower']),
   stage: z.enum(['main', 'consolation']),
+  bracketId: z.uuid().optional(),
 });
 const setRef = z.object({
   provider: z.literal('native'),
@@ -51,7 +53,7 @@ async function readPublishedDraw(
 ) {
   const ref = resultRef.safeParse(tournament.raw);
   if (!ref.success) return undefined;
-  const { resultId, resultRevision, eventPlanId, division, stage } = ref.data;
+  const { resultId, resultRevision, eventPlanId, division, stage, bracketId } = ref.data;
   const [receipt] = await db
     .select({
       result: nativeResultPublications.result,
@@ -79,11 +81,19 @@ async function readPublishedDraw(
     (result.competitionFormat ?? 'singles') !== tournament.competitionFormat
   )
     return undefined;
-  const brackets = result.brackets.filter((b) => b.division === division && b.stage === stage);
+  const brackets = result.brackets.filter(
+    (b) => b.division === division && b.stage === stage && (!bracketId || b.id === bracketId),
+  );
   if (brackets.length !== 1) return undefined;
   const bracket = brackets[0]!;
   const matches = result.matches.filter((m) => m.bracketId === bracket.id);
-  if (!verifiedPublishedTopology(bracket, matches, result.structure === 'double_elimination'))
+  if (
+    !verifiedPublishedTopology(
+      bracket,
+      matches,
+      (bracket.format ?? result.structure) === 'double_elimination',
+    )
+  )
     return undefined;
 
   const active = matches.filter((m) => !m.skipped);
@@ -151,7 +161,10 @@ async function readPublishedDraw(
   return {
     eventName: result.name,
     revision: resultRevision,
-    open: Boolean(result.structure && result.structure !== 'dual_division'),
+    open: Boolean(
+      result.structure && !isSplitStructure(result.structure, result.structureOptions?.pipeline),
+    ),
+    title: bracket.title,
     division,
     stage,
     matches: nodes,
@@ -165,7 +178,13 @@ function verifiedPublishedTopology(bracket: DrawBracket, matches: Match[], doubl
   if (size < 1 || size > 512) return false;
   const slots = Array.from({ length: size }, (): TournamentSlot => ({ kind: 'bye' }));
   const build = double ? buildDoubleEliminationTree : buildEliminationTree;
-  const expected = build(bracket.id, slots);
+  const expected = bracket.format
+    ? buildPipelineBracket(
+        bracket.id,
+        bracket.entrantIds.map((entrantId) => ({ kind: 'entrant', entrantId })),
+        bracket.format,
+      )
+    : build(bracket.id, slots);
   const byPosition = new Map(matches.map((m) => [`${m.round}:${m.slot}`, m]));
   const byTemplate = new Map(expected.map((m) => [m.id, byPosition.get(`${m.round}:${m.slot}`)]));
   return (
@@ -178,7 +197,8 @@ function verifiedPublishedTopology(bracket: DrawBracket, matches: Match[], doubl
         match.division !== bracket.division ||
         match.stage !== bracket.stage ||
         match.bracketLane !== node.bracketLane ||
-        match.bracketRound !== node.bracketRound
+        match.bracketRound !== node.bracketRound ||
+        Boolean(match.placement) !== Boolean(node.placement)
       )
         return false;
       const feeds = node.sides.map((side) =>
@@ -324,7 +344,13 @@ export async function archivedBracketGraphic(
   const legacy = await legacyNativeArchiveDraw(db, tournament, sets);
   for (const node of legacy?.matches ?? []) labels.set(node.setId, node.label);
   const draw = legacy
-    ? { ...legacy, eventName: eventNameOf([tournament.name]), revision: undefined, open: false }
+    ? {
+        ...legacy,
+        eventName: eventNameOf([tournament.name]),
+        revision: undefined,
+        open: false,
+        title: undefined,
+      }
     : await readPublishedDraw(db, tournament, finals);
   if (!draw) return { labels };
   const matches = archiveMatches(
@@ -343,7 +369,7 @@ export async function archivedBracketGraphic(
       eventName: draw.eventName,
       eventDate: tournament.eventDate?.toISOString() ?? null,
       format: tournament.competitionFormat,
-      scope: `${division} ${draw.stage === 'main' ? 'championship' : 'consolation'}`,
+      scope: draw.title ?? `${division} ${draw.stage === 'main' ? 'championship' : 'consolation'}`,
       revision: draw.revision,
       matches,
     },

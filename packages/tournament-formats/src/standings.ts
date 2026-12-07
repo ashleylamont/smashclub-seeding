@@ -6,6 +6,7 @@ export interface EliminationResult {
   winnerId: string | null;
   status: string;
   skipped?: boolean;
+  placement?: boolean;
 }
 
 /** One definition of structural finishing places for live views and history. */
@@ -15,7 +16,7 @@ export function eliminationStandings(
   doubleElimination = false,
 ) {
   const ordered = [...matches].sort((a, b) => a.round - b.round || a.id.localeCompare(b.id));
-  const final = [...ordered].reverse().find((m) => !m.skipped);
+  const final = [...ordered].reverse().find((m) => !m.skipped && !m.placement);
   const complete =
     entrantIds.length === 0 ||
     Boolean(final && final.status === 'complete' && matches.every((m) => m.status === 'complete'));
@@ -44,11 +45,24 @@ export function eliminationStandings(
     } else {
       const maxRound = final?.round ?? 0;
       for (const match of ordered)
-        if (match.player1Id && match.player2Id && match.winnerId)
+        if (!match.placement && match.player1Id && match.player2Id && match.winnerId)
           places.set(
             match.winnerId === match.player1Id ? match.player2Id : match.player1Id,
             2 ** (maxRound - match.round) + 1,
           );
+    }
+    const placement = ordered.filter(
+      (match) => match.placement && match.winnerId && match.player1Id && match.player2Id,
+    );
+    if (placement.length) {
+      const openingPlace = 2 ** ((final?.round ?? 1) - 1) + 1;
+      for (const match of placement) {
+        places.set(match.winnerId!, openingPlace);
+        places.set(
+          match.winnerId === match.player1Id ? match.player2Id! : match.player1Id!,
+          openingPlace + placement.length,
+        );
+      }
     }
     if (winnerId) places.set(winnerId, 1);
   }

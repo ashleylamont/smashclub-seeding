@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isSplitStructure, pipelineSchema } from './pipeline';
 
 export type CompetitionFormat = 'singles' | 'doubles';
 export const tournamentStructureSchema = z.enum([
@@ -8,6 +9,7 @@ export const tournamentStructureSchema = z.enum([
   'double_elimination',
   'pools_finals',
   'dual_division',
+  'pipeline',
 ]);
 export type TournamentStructure = z.infer<typeof tournamentStructureSchema>;
 
@@ -16,10 +18,16 @@ export const structureOptionsSchema = z.object({
   roundRobinMeetings: z.number().int().positive().default(1),
   playoffSize: z.number().int().min(2).nullable().optional(),
   consolation: z.boolean().optional(),
+  pipeline: pipelineSchema.optional(),
 });
 export type StructureOptions = z.infer<typeof structureOptionsSchema>;
 
 export const tournamentStructures = [
+  {
+    value: 'pipeline',
+    label: 'Custom multi-stage',
+    description: 'Choose a qualification stage and one or more finals brackets.',
+  },
   {
     value: 'round_robin',
     label: 'Open round robin',
@@ -78,7 +86,8 @@ export function structureIssues(
   if (!Number.isInteger(entrants) || entrants < 2) return ['At least two entrants are required.'];
   if (structure === 'round_robin_finals' && options?.playoffSize && options.playoffSize > entrants)
     return ['The playoff cut cannot exceed the entrant count.'];
-  if (structure === 'dual_division' && entrants < 6)
+  if (structure === 'pipeline' && !options?.pipeline) return ['Configure the tournament stages.'];
+  if (isSplitStructure(structure, options?.pipeline) && entrants < 6)
     return ['Two divisions require at least six entrants.'];
   if (structure === 'pools_finals' && entrants < 3)
     return ['Pools and finals require at least three entrants.'];

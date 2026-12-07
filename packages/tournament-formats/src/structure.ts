@@ -1,9 +1,12 @@
+import { buildRoundRobin } from './roundRobin';
+import { compilePipeline } from './compilePipeline';
 import { buildEliminationTree } from './elimination';
 import { buildDoubleEliminationTree } from './doubleElimination';
 import {
   structureIssues,
   tournamentStructureSchema,
   isKnockout,
+  isSplitStructure,
   isSinglePool,
   finalsRoles,
   structureOptionsSchema,
@@ -25,7 +28,8 @@ export type TournamentSlot =
   | { kind: 'pool_place'; poolId: string; place: number }
   | { kind: 'winner'; matchId: string }
   | { kind: 'loser'; matchId: string }
-  | { kind: 'bye' };
+  | { kind: 'bye' }
+  | { kind: 'unassigned' };
 
 export interface StructureMatch {
   id: string;
@@ -36,6 +40,8 @@ export interface StructureMatch {
   meeting?: number;
   bracketLane?: 'winners' | 'losers' | 'final' | 'reset';
   bracketRound?: number;
+  placement?: boolean;
+  adaptive?: boolean;
   activation?: { matchId: string; winnerSide: 1 | 2 };
   sides: [TournamentSlot, TournamentSlot];
   dependsOn: string[];
@@ -47,6 +53,7 @@ export interface PoolStage {
   divisionId: string;
   index: number;
   entrantIds: string[];
+  qualifier?: { kind: 'swiss' | 'ladder'; rounds: number };
   championship: number;
   consolation: number;
   dependsOn: string[];
@@ -57,6 +64,7 @@ export interface FinalsStage {
   id: string;
   divisionId: string;
   role: 'main' | 'consolation';
+  title?: string;
   entrants: TournamentSlot[];
   dependsOn: string[];
 }
@@ -68,42 +76,6 @@ export interface TournamentGraph {
   /** A stable topological order; independent matches need not run sequentially. */
   matches: StructureMatch[];
   guaranteedSets: { source: TournamentSlot; count: number }[];
-}
-
-/** Circle rounds: every pair once per meeting, alternating sides on return meetings. */
-export function buildRoundRobin(entrantIds: readonly string[], meetings = 1) {
-  if (!Number.isSafeInteger(meetings) || meetings < 1)
-    throw new Error('Round-robin meetings must be a positive integer.');
-  if (new Set(entrantIds).size !== entrantIds.length)
-    throw new Error('A round robin cannot contain duplicate entrants.');
-  const matches: {
-    round: number;
-    slot: number;
-    meeting: number;
-    player1Id: string;
-    player2Id: string;
-  }[] = [];
-  if (entrantIds.length < 2) return matches;
-  for (let meeting = 1; meeting <= meetings; meeting++) {
-    const ring: (string | null)[] = [...entrantIds];
-    if (ring.length % 2) ring.push(null);
-    for (let round = 1; round < ring.length; round++) {
-      for (let slot = 0; slot < ring.length / 2; slot++) {
-        const a = ring[slot],
-          b = ring[ring.length - slot - 1];
-        if (a === null || b === null) continue;
-        matches.push({
-          round: (meeting - 1) * (ring.length - 1) + round,
-          slot,
-          meeting,
-          player1Id: meeting % 2 ? a! : b!,
-          player2Id: meeting % 2 ? b! : a!,
-        });
-      }
-      ring.splice(1, 0, ring.pop()!);
-    }
-  }
-  return matches;
 }
 
 /** The same qualification and rematch repair for actual finishers and symbolic pool places. */
@@ -154,13 +126,15 @@ export function compileTournament(input: {
   const entrantIds = input.divisions.flatMap((d) => [...d.entrantIds]);
   const issues = structureIssues(structure, entrantIds.length, options);
   if (issues.length) throw new Error(issues.join(' '));
-  if (input.divisions.length !== (structure === 'dual_division' ? 2 : 1))
+  if (input.divisions.length !== (isSplitStructure(structure, options.pipeline) ? 2 : 1))
     throw new Error('Division count does not match the tournament structure.');
   if (
     new Set(input.divisions.map((d) => d.id)).size !== input.divisions.length ||
     new Set(entrantIds).size !== entrantIds.length
   )
     throw new Error('Division and entrant IDs must be unique.');
+  if (structure === 'pipeline')
+    return compilePipeline(options.pipeline!, input.divisions, options, input.poolSize);
   const graph: TournamentGraph = {
     version: 1,
     options,
@@ -286,3 +260,5 @@ export function compileTournament(input: {
 }
 
 export { buildEliminationTree } from './elimination';
+
+export { buildRoundRobin } from './roundRobin';
