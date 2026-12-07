@@ -32,10 +32,13 @@ These synthetic accounts exist only in the local harness. Its database resets wh
 
 1. In **Broadcast**, open a browser source preview such as **Automatic intermission overlay** or **Gameplay-only overlay**. Open **Display setup**, then **Use with OBS**.
 2. Under **Capture layout**, choose a **Gameplay aspect ratio** of 16:9, 4:3, 3:2 or 1:1. Turn on **Camera opening** to leave space for a second video source. Choose a **Camera aspect ratio** of 16:9, 4:3, 1:1 or 9:16 independently.
-3. Select **Copy OBS source URL**. Paste the URL into a Browser Source set to your stream canvas, usually 1920×1080. Keep the canvas dimensions when changing either aspect ratio.
-4. Put the Browser Source above the gameplay and camera sources in OBS. Position and scale each video to its matching transparent opening. The camera sits near the bottom of the left rail on landscape canvases and below gameplay in portrait. Recent results appear above the camera when the rail has room. Shorter layouts use the footer ticker. OBS handles the video inputs.
+3. For more room on a landscape source, choose **Large on landscape sources** under **Camera size**. Under **Overlay sidebar**, choose whether to show the club and event name, completed-set count and score-reporting QR. Recent results can use the sidebar when they fit, the bottom ticker, or be hidden.
+4. Select **Copy OBS source URL**. Paste the URL into a Browser Source set to your stream canvas, usually 1920×1080. Keep the canvas dimensions when changing either aspect ratio.
+5. Put the Browser Source above the gameplay and camera sources in OBS. Position and scale each video to its matching transparent opening. The camera sits near the bottom of the left rail on landscape canvases and below gameplay in portrait. Recent results appear above the camera when the rail has room. Shorter layouts use the footer ticker. OBS handles the video inputs.
 
 Each URL keeps its own settings. The camera opening is off by default. Existing URLs using `captureWidth` or `captureHeight` retain their layout with the camera off. A camera layout uses 16:9 gameplay by default. Choosing a gameplay preset replaces the legacy dimensions in the copied URL.
+
+In **Broadcast → Intermission browser sources**, check the event’s QR status. In **Guest score reporting settings**, enable **Allow guest score reports**, keep invitations valid until revoked for a stable QR, and enable **Show the guest QR on the OBS overlay**. The published event’s code can appear alongside the camera during sets and stays available in intermission. Verify it by scanning the actual OBS output. For sets where players opt out of filming, switch to an OBS scene with the camera source off and use a browser-source URL with **Camera opening** off.
 
 Auto shows tournament progress between sets and rotates pages every 10 seconds. If a confirmed result is available, Auto opens on Recent results after gameplay. Available fighter portraits show current profile mains. Use `?presentation=gameplay` to keep gameplay visible between sets, or `?presentation=progress` to keep the progress scene.
 

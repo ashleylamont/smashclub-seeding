@@ -4,6 +4,40 @@ import { expect, test } from '@playwright/test';
 import { chooseOption } from '../test-support/controls';
 import { bracketCaptureOptions, mockEvent, PLAN_ID, ready } from './fixtures';
 
+test('Broadcast explains when the event QR is hidden and opens its settings', async ({ page }) => {
+  const { responses, unexpected } = await mockEvent(page, { role: 'admin' });
+  responses['eventOps.guests.settings'] = {
+    enabled: true,
+    showOnOverlay: false,
+    rotateInvitations: false,
+  };
+  const url = `/operate/${PLAN_ID}?view=broadcast`;
+  await page.goto(url);
+  const sources = page.getByRole('button', { name: 'Intermission browser sources' });
+  await sources.press('Enter');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'The event is hiding its score-reporting QR.' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Guest score reporting settings' }).press('Enter');
+  const settings = page.getByRole('tabpanel', { name: 'Settings', exact: true });
+  await expect(
+    settings.getByRole('checkbox', { name: 'Show the guest QR on the OBS overlay' }),
+  ).not.toBeChecked();
+  await expect(settings.locator('#guest-score-reporting')).toBeFocused();
+
+  responses['eventOps.guests.settings'] = {
+    enabled: true,
+    showOnOverlay: true,
+    rotateInvitations: false,
+  };
+  await page.goto(url);
+  await sources.press('Enter');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'The event QR is available.' }),
+  ).toBeVisible();
+  expect(unexpected).toEqual([]);
+});
+
 const captureStyle = readFileSync(bracketCaptureOptions.stylePath, 'utf8');
 
 const sourceLabels = [

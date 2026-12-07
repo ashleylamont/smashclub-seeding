@@ -3,13 +3,19 @@ import { Checkbox } from '../../components/ui/Checkbox';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { trpc } from '../../lib/trpc';
 import { GuestQr } from '../../components/GuestQr';
 import { guestInvitationUrl, guestTimeLeft, useGuestClock } from '../../lib/guestReporting';
 import { StationSignPreview } from './StationSignPreview';
+import {
+  guestReportingControlId,
+  guestReportingSettingsKey,
+  useGuestReportingSettings,
+} from './guestReportingSettings';
 
 type Station = { id: string; name: string };
+
 export function GuestReportingControls({
   planId,
   eventName,
@@ -25,11 +31,7 @@ export function GuestReportingControls({
 }) {
   const confirmAction = useConfirmation();
   const cache = useQueryClient();
-  const settings = useQuery({
-    queryKey: ['guestSettings', planId],
-    queryFn: () => trpc.eventOps.guests.settings.query({ planId }),
-    refetchInterval: 5000,
-  });
+  const settings = useGuestReportingSettings(planId);
   const [invitation, setInvitation] = useState<{ token: string; expiresAt: string | null } | null>(
     null,
   );
@@ -44,7 +46,7 @@ export function GuestReportingControls({
     setNotice('');
     try {
       await work();
-      await cache.invalidateQueries({ queryKey: ['guestSettings', planId] });
+      await cache.invalidateQueries({ queryKey: guestReportingSettingsKey(planId) });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not update guest reporting.');
     } finally {
@@ -76,7 +78,7 @@ export function GuestReportingControls({
       setPrintInvitation(null);
     });
   return (
-    <section className="card guest-controls">
+    <section id={guestReportingControlId} tabIndex={-1} className="card guest-controls">
       <h3>Guest score reporting</h3>
       <p className="muted">
         Players scan once and keep reporting access until you revoke it or close the event. QR

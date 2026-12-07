@@ -6,6 +6,8 @@ import { Textarea } from '../../components/ui/Input';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Select, SelectItem } from '../../components/ui/Select';
 import { BroadcastSideControls } from './BroadcastSideControls';
+import { guestReportingControlId, useGuestReportingSettings } from './guestReportingSettings';
+import { useOpsWorkspace } from '../../lib/opsWorkspace';
 import { BroadcastCrowdPicks } from './BroadcastCrowdPicks';
 import { MatchCard } from './OpsMatchCard';
 import { defaultBroadcastStation } from '../../lib/eventDisplay';
@@ -155,8 +157,37 @@ export function MainStagePanel({
           overlay uses the event presentation setting.
         </p>
         <BroadcastSources planId={data.plan.id} stationId={station?.id} />
+        <BroadcastQrStatus data={data} active={active} />
       </Disclosure>
     </section>
+  );
+}
+
+function BroadcastQrStatus({ data, active }: { data: Overview; active: boolean }) {
+  const settings = useGuestReportingSettings(data.plan.id, active);
+  const workspace = useOpsWorkspace();
+  const closed = ['complete', 'cancelled'].includes(data.plan.status);
+  let status = 'Checking score-reporting QR…';
+  if (closed) status = 'Score-reporting QR is unavailable for a closed event.';
+  else if (settings.isError) status = 'Could not check score-reporting QR settings.';
+  else if (settings.data) {
+    if (!settings.data.enabled) status = 'Guest score reporting is off.';
+    else if (!settings.data.showOnOverlay) status = 'The event is hiding its score-reporting QR.';
+    else if (!data.settings.published)
+      status = 'The QR will be available when the event is published.';
+    else status = 'The event QR is available. Each OBS source can hide it in Display setup.';
+  }
+  return (
+    <div className="ops-broadcast-sources">
+      <p role="status">{status}</p>
+      {!closed && (
+        <div>
+          <Button onClick={() => void workspace.openControl(guestReportingControlId, 'settings')}>
+            Guest score reporting settings
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -327,7 +327,23 @@ for (const [theme, width, height] of [
       await expect(page.getByRole('option', { name: '9:16', exact: true })).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(cameraAspect).toHaveAttribute('data-value', '9:16');
-      await cameraAspect.scrollIntoViewIfNeeded();
+      const cameraSize = dialog.getByRole('combobox', { name: 'Camera size' });
+      await cameraSize.press('Enter');
+      await expect(page.getByRole('option', { name: 'Standard' })).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(page.getByRole('option', { name: 'Large on landscape sources' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(cameraSize).toHaveAttribute('data-value', 'large');
+      await dialog.getByRole('switch', { name: 'Club and event name' }).press('Space');
+      await dialog.getByRole('switch', { name: 'Sets completed' }).press('Space');
+      const results = dialog.getByRole('combobox', { name: 'Recent results list' });
+      await results.press('Enter');
+      await expect(page.getByRole('option', { name: 'Sidebar when it fits' })).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(page.getByRole('option', { name: 'Hide list' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(results).toHaveAttribute('data-value', 'hidden');
+      await results.scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath('capture-layout-settings.png') });
       expect(
         (
@@ -346,6 +362,10 @@ for (const [theme, width, height] of [
         gameAspect: '4:3',
         camera: '1',
         cameraAspect: '9:16',
+        cameraSize: 'large',
+        eventIdentity: '0',
+        eventProgress: '0',
+        recentResults: 'hidden',
       });
       await page.keyboard.press('Escape');
       await expect(trigger).toBeFocused();
@@ -353,9 +373,15 @@ for (const [theme, width, height] of [
       await expect(camera(page)).toBeVisible();
       await expect(camera(other)).toHaveCount(0);
       expect(new URL(other.url()).searchParams.get('captureWidth')).toBe('71');
+      await expect(other.locator('.broadcast-identity')).toBeVisible();
       await other.close();
       await page.goto(copies[0]!);
       await expect(camera(page)).toBeVisible();
+      await expect(page.locator('.event-overlay')).toHaveAttribute('data-camera', 'large');
+      await expect(page.locator('.broadcast-identity')).toHaveCount(0);
+      await expect(page.getByRole('progressbar', { name: 'Sets completed' })).toHaveCount(0);
+      await expect(page.getByLabel('Recent resolved sets')).toHaveCount(0);
+      await expect(page.getByLabel('Recent match outcomes')).toBeHidden();
       await expect(trigger).toHaveCount(0);
       await expect(dialog).toHaveCount(0);
       expect(mediaRequests).toBe(0);
@@ -541,13 +567,62 @@ test('long forfeit results and guest QR leave a usable portrait camera in the la
   expect(unexpected).toEqual([]);
 });
 
+for (const [width, height] of [
+  [1920, 1080],
+  [1280, 720],
+  [640, 360],
+]) {
+  test(`the large camera stays aligned with or without the reporting QR at ${width}×${height}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    const { match, snapshot, responses, unexpected } = await activeFixture(page);
+    snapshot.plan.name = 'Tech In Place Invitational · December tournament night';
+    responses['eventOps.guests.overlayInvitation'] = {
+      token: 'fixture-guest-invitation',
+      expiresAt: null,
+    };
+    const source = {
+      controls: '0',
+      presentation: 'gameplay',
+      station: match.stationId!,
+      gameAspect: '16:9',
+      camera: '1',
+      cameraAspect: '9:16',
+      cameraSize: 'large',
+    };
+    await page.goto(path(source));
+    const qr = page.getByRole('img', { name: 'Scan to report a match score' });
+    await expect(qr).toBeVisible();
+    expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(64);
+    const gameBox = await inspectScene(page, testInfo, 'large-camera-and-qr', 16 / 9, 9 / 16);
+    const cameraBox = (await camera(page).boundingBox())!;
+    expect(cameraBox.height).toBeGreaterThanOrEqual(height * 0.24);
+    await expect(page.getByLabel('Recent match outcomes')).toBeVisible();
+    await expect(page.getByLabel('Recent resolved sets')).toBeHidden();
+
+    await page.goto(path({ ...source, guestQr: '0', recentResults: 'ticker' }));
+    await expect(qr).toHaveCount(0);
+    await expect(page.getByLabel('Recent match outcomes')).toBeVisible();
+    await expect(page.getByLabel('Recent resolved sets')).toHaveCount(0);
+    await ready(page);
+    expect(await camera(page).boundingBox()).toEqual(cameraBox);
+    expect(await game(page).boundingBox()).toEqual(gameBox);
+    expect(unexpected).toEqual([]);
+  });
+}
+
 test('the two openings survive an interruption and disappear together in automatic intermission', async ({
   page,
 }, testInfo) => {
   await page.clock.install({ time: new Date('2026-10-04T00:00:00Z') });
   await page.setViewportSize({ width: 1280, height: 720 });
-  const responses = { failure: false };
-  const { match, snapshot, unexpected } = await activeFixture(page, responses);
+  const network = { failure: false };
+  const { match, snapshot, responses, unexpected } = await activeFixture(page, network);
+  responses['eventOps.guests.overlayInvitation'] = {
+    token: 'fixture-guest-invitation',
+    expiresAt: null,
+  };
   const station = snapshot.stations.find((station) => station.id === match.stationId)!;
   const settings = {
     station: station.id,
@@ -564,7 +639,7 @@ test('the two openings survive an interruption and disappear together in automat
   const interruption = page.getByText('Connection interrupted · last received scores', {
     exact: true,
   });
-  responses.failure = true;
+  network.failure = true;
   await expect
     .poll(async () => {
       await page.clock.runFor(2000);
@@ -574,7 +649,7 @@ test('the two openings survive an interruption and disappear together in automat
   await inspectScene(page, testInfo, 'interrupted', 4 / 3, 1);
   await expect(page.locator('.broadcast-fighter b')).toHaveText(['1', '2']);
 
-  responses.failure = false;
+  network.failure = false;
   Object.assign(match, {
     status: 'complete',
     outcome: 'played',
@@ -591,9 +666,15 @@ test('the two openings survive an interruption and disappear together in automat
   await expect(interruption).toHaveCount(0);
   await expect(game(page)).toBeHidden();
   await expect(camera(page)).toBeHidden();
+  const qr = progress.getByRole('img', { name: 'Scan to report a match score' });
+  await expect(qr).toBeVisible();
   const pixels = await capture(page, testInfo, 'automatic-intermission');
   expect(await pixels([centre(gameBox), centre(cameraBox)])).toEqual([255, 255]);
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(settings);
+
+  await page.goto(path({ ...settings, guestQr: '0' }));
+  await expect(progress).toBeVisible();
+  await expect(qr).toHaveCount(0);
 
   await page.goto(path({ ...settings, presentation: 'gameplay' }));
   await expect(page.getByText('WAITING FOR A MATCH', { exact: true })).toBeVisible();

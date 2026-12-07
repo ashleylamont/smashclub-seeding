@@ -1,5 +1,7 @@
 import { Select, SelectItem } from './ui/Select';
 import { Switch } from './ui/Switch';
+import { useId } from 'react';
+import type { OverlaySidebar } from '../lib/obsCaptureLayout';
 import {
   progressIntervals,
   type BroadcastPresentation,
@@ -10,24 +12,16 @@ export function BroadcastPresentationControls({
   mode,
   content,
   seconds,
-  recentCount,
-  showGuestQr,
   onMode,
   onContent,
   onSeconds,
-  onRecentCount,
-  onGuestQr,
 }: {
   mode: BroadcastPresentation;
   content: ProgressContent;
   seconds: number;
-  recentCount: number;
-  showGuestQr: boolean;
   onMode: (mode: BroadcastPresentation) => void;
   onContent: (content: ProgressContent) => void;
   onSeconds: (seconds: number) => void;
-  onRecentCount: (count: number) => void;
-  onGuestQr: (show: boolean) => void;
 }) {
   return (
     <>
@@ -62,18 +56,76 @@ export function BroadcastPresentationControls({
         </Select>
       </label>
       <p className="muted">Reduced motion keeps pages manual.</p>
-      <label>
-        Recent gameplay results
-        <Select value={recentCount} onValueChange={(value) => onRecentCount(Number(value))}>
-          <SelectItem value={1}>1 set</SelectItem>
-          <SelectItem value={2}>2 sets</SelectItem>
-        </Select>
+    </>
+  );
+}
+
+export function BroadcastSidebarControls({
+  sidebar,
+  recentCount,
+  qrUnavailable,
+  onChange,
+  onRecentCount,
+}: {
+  sidebar: OverlaySidebar;
+  recentCount: number;
+  qrUnavailable: boolean;
+  onChange: (sidebar: OverlaySidebar) => void;
+  onRecentCount: (count: number) => void;
+}) {
+  const heading = useId();
+  return (
+    <section className="obs-capture-settings" aria-labelledby={heading}>
+      <h3 id={heading}>Overlay sidebar</h3>
+      <label className="ui-actions overlay-source-switch">
+        <Switch
+          checked={sidebar.eventIdentity}
+          onCheckedChange={(eventIdentity) => onChange({ ...sidebar, eventIdentity })}
+        />
+        Club and event name
       </label>
       <label className="ui-actions overlay-source-switch">
-        <Switch checked={showGuestQr} onCheckedChange={onGuestQr} />
+        <Switch
+          checked={sidebar.eventProgress}
+          onCheckedChange={(eventProgress) => onChange({ ...sidebar, eventProgress })}
+        />
+        Sets completed
+      </label>
+      <label>
+        Recent results list
+        <Select
+          value={sidebar.recentResults}
+          onValueChange={(recentResults) =>
+            onChange({
+              ...sidebar,
+              recentResults: recentResults as OverlaySidebar['recentResults'],
+            })
+          }
+        >
+          <SelectItem value="sidebar">Sidebar when it fits</SelectItem>
+          <SelectItem value="ticker">Bottom ticker</SelectItem>
+          <SelectItem value="hidden">Hide list</SelectItem>
+        </Select>
+      </label>
+      {sidebar.recentResults !== 'hidden' && (
+        <label>
+          Recent gameplay results
+          <Select value={recentCount} onValueChange={(value) => onRecentCount(Number(value))}>
+            <SelectItem value={1}>1 set</SelectItem>
+            <SelectItem value={2}>2 sets</SelectItem>
+          </Select>
+        </label>
+      )}
+      <label className="ui-actions overlay-source-switch">
+        <Switch
+          checked={sidebar.guestQr}
+          onCheckedChange={(guestQr) => onChange({ ...sidebar, guestQr })}
+        />
         Show score-reporting QR on this source
       </label>
-      <p className="muted">Guest access follows the event settings.</p>
-    </>
+      {sidebar.guestQr && qrUnavailable && (
+        <p className="muted">QR unavailable. Check Guest score reporting in the event settings.</p>
+      )}
+    </section>
   );
 }

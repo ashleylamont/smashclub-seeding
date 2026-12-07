@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { readCaptureLayout, writeCaptureLayout } from '../src/lib/obsCaptureLayout';
+import {
+  readCaptureLayout,
+  readOverlaySidebar,
+  writeCaptureLayout,
+  writeOverlaySidebar,
+} from '../src/lib/obsCaptureLayout';
 
 describe('OBS capture layout URL', () => {
   it('defaults to legacy gameplay and leaves the camera off', () => {
@@ -7,6 +12,7 @@ describe('OBS capture layout URL', () => {
       gameAspect: null,
       camera: false,
       cameraAspect: '16:9',
+      cameraSize: 'standard',
     });
     expect(readCaptureLayout('?captureWidth=71&captureHeight=70')).toEqual(readCaptureLayout(''));
   });
@@ -16,6 +22,7 @@ describe('OBS capture layout URL', () => {
       gameAspect: '4:3',
       camera: true,
       cameraAspect: '9:16',
+      cameraSize: 'standard',
     });
     expect(readCaptureLayout('?gameAspect=9:16&camera=yes&cameraAspect=3:2')).toEqual(
       readCaptureLayout(''),
@@ -24,12 +31,39 @@ describe('OBS capture layout URL', () => {
       gameAspect: '1:1',
       camera: true,
       cameraAspect: '16:9',
+      cameraSize: 'standard',
     });
+  });
+
+  it('normalises sidebar settings and keeps the existing guest QR switch', () => {
+    const initial = readOverlaySidebar('?recentResults=invalid&guestQr=0');
+    expect(initial).toEqual({
+      eventIdentity: true,
+      eventProgress: true,
+      recentResults: 'sidebar',
+      guestQr: false,
+    });
+    const params = new URLSearchParams('station=stage&guestQr=0');
+    const next = {
+      ...initial,
+      eventIdentity: false,
+      eventProgress: false,
+      recentResults: 'ticker',
+    } as const;
+    writeOverlaySidebar(params, next);
+    expect(readOverlaySidebar(params.toString())).toEqual(next);
+    writeOverlaySidebar(params, readOverlaySidebar(''));
+    expect(params.toString()).toBe('station=stage');
   });
 
   it('retains legacy dimensions until a game preset replaces them', () => {
     const params = new URLSearchParams('captureWidth=71&captureHeight=70&station=stage');
-    writeCaptureLayout(params, { gameAspect: null, camera: true, cameraAspect: '1:1' });
+    writeCaptureLayout(params, {
+      gameAspect: null,
+      camera: true,
+      cameraAspect: '1:1',
+      cameraSize: 'standard',
+    });
     expect(Object.fromEntries(params)).toEqual({
       captureWidth: '71',
       captureHeight: '70',
@@ -37,16 +71,23 @@ describe('OBS capture layout URL', () => {
       camera: '1',
       cameraAspect: '1:1',
     });
-    writeCaptureLayout(params, { gameAspect: '16:9', camera: false, cameraAspect: '1:1' });
+    writeCaptureLayout(params, {
+      gameAspect: '16:9',
+      camera: false,
+      cameraAspect: '1:1',
+      cameraSize: 'large',
+    });
     expect(Object.fromEntries(params)).toEqual({
       station: 'stage',
       gameAspect: '16:9',
       cameraAspect: '1:1',
+      cameraSize: 'large',
     });
     expect(readCaptureLayout(params.toString())).toEqual({
       gameAspect: '16:9',
       camera: false,
       cameraAspect: '1:1',
+      cameraSize: 'large',
     });
   });
 });

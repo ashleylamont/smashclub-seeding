@@ -426,7 +426,7 @@ for (const theme of ['dark', 'light'] as const)
       await expect(cards).toHaveCount(initialCount);
       await setup.press('Enter');
       await expect(count).toHaveAttribute('data-value', String(initialCount));
-      await dialog.getByRole('combobox', { name: 'Change progress page every' }).focus();
+      await dialog.getByRole('combobox', { name: 'Recent results list' }).focus();
       await page.keyboard.press('Tab');
       await expect(count).toBeFocused();
       await page.keyboard.press('Enter');

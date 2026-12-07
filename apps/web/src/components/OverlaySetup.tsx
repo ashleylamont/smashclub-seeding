@@ -11,9 +11,11 @@ import { progressContent } from '../lib/broadcastProgress';
 import {
   cameraAspects,
   readCaptureLayout,
+  readOverlaySidebar,
   defaultCaptureAspect,
   gameAspects,
   writeCaptureLayout,
+  writeOverlaySidebar,
   type CaptureLayout,
 } from '../lib/obsCaptureLayout';
 
@@ -23,6 +25,7 @@ export function OverlaySetup({
   focus,
   onFocus,
   presentationControls,
+  sidebarControls,
   captureLayout,
   customGameGeometry,
   onCaptureLayout,
@@ -31,6 +34,7 @@ export function OverlaySetup({
   focus: string;
   onFocus: (id: string) => void;
   presentationControls?: ReactNode;
+  sidebarControls: ReactNode;
   captureLayout: CaptureLayout;
   customGameGeometry: boolean;
   onCaptureLayout: (layout: CaptureLayout) => void;
@@ -197,6 +201,7 @@ export function OverlaySetup({
               customGameGeometry={customGameGeometry}
               onChange={onCaptureLayout}
             />
+            {sidebarControls}
             <ObsSourceCopy />
             <ol>
               <li>
@@ -341,6 +346,20 @@ function CaptureLayoutControls({
           </Select>
         </label>
       )}
+      {layout.camera && (
+        <label>
+          Camera size
+          <Select
+            value={layout.cameraSize}
+            onValueChange={(cameraSize) =>
+              onChange({ ...layout, cameraSize: cameraSize === 'large' ? 'large' : 'standard' })
+            }
+          >
+            <SelectItem value="standard">Standard</SelectItem>
+            <SelectItem value="large">Large on landscape sources</SelectItem>
+          </Select>
+        </label>
+      )}
     </section>
   );
 }
@@ -367,7 +386,7 @@ function ObsSourceCopy() {
     const value = current.get(key);
     if (value !== null) source.searchParams.set(key, value);
   }
-  if (current.get('guestQr') === '0') source.searchParams.set('guestQr', '0');
+  writeOverlaySidebar(source.searchParams, readOverlaySidebar(current.toString()));
   const content = progressContent(current.toString());
   if (content !== 'all') source.searchParams.set('progressContent', content);
   if (current.get('twitchMode') === 'event') source.searchParams.set('twitchMode', 'event');
