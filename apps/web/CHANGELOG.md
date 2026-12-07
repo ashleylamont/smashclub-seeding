@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.28.2
+
+### Patch Changes
+
+- 8 December 2026 · **Improvement** · Open **Ladder movement** in Event Night to follow an entrant's place after each completed round and see the cutoff for the first finals bracket. [#684](https://github.com/ashleylamont/smashclub-seeding/pull/684) · [build 5fea7bc](https://github.com/ashleylamont/smashclub-seeding/commit/5fea7bcf5637b0cb8a99ce5c0c057ced4c90661a)
+
 ## 0.28.1
 
 ### Patch Changes
