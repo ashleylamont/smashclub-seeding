@@ -1,3 +1,5 @@
+import { qualificationView } from './pipelineQualification';
+import { isSplitStructure, publicPlayerName, type SetCharacterPick } from '@smashclub/shared';
 import { legacyQualifierSlots } from './legacyFinalQualifiers';
 import { projectMatchLabels } from './matchNames';
 import { poolOrderRevisionToken, poolOrderStatus, poolPlacementSource } from './poolOrders';
@@ -32,7 +34,6 @@ import {
 } from './entrants';
 import { asc, inArray } from 'drizzle-orm';
 import { players, playerCharacters, tournaments, type Db, type eventMatches } from '@smashclub/db';
-import { publicPlayerName, type SetCharacterPick } from '@smashclub/shared';
 import { eventEntrantViews } from './entrantViews';
 import { buildStationQueues } from '../event-operations/queue';
 import { matchAvailability, stationAvailability } from '../event-operations/availability';
@@ -71,7 +72,12 @@ export type EventSnapshot = Omit<
   broadcastSides?: TournamentState['broadcastSides'];
   supersededPlayedSets?: ReturnType<typeof supersededPlayedSetViews>;
   matches: (SqlSnapshot['matches'][number] & MatchViewFields & OperatorPoolMatchView)[];
-  nativeBrackets: (SqlSnapshot['nativeBrackets'][number] & { qualifierSlots?: QualifierSlot[] })[];
+  nativeBrackets: (SqlSnapshot['nativeBrackets'][number] & {
+    qualifierSlots?: QualifierSlot[];
+    title?: string;
+    rankStart?: number;
+  })[];
+  qualification?: ReturnType<typeof qualificationView>;
   pendingFinals?: ReturnType<typeof pendingStrengthFinals>;
   placements: (Omit<SqlSnapshot['placements'][number], 'source'> & {
     source: 'manual' | 'challonge' | 'automatic' | 'retained';
@@ -159,7 +165,7 @@ export function bracketViews(state: TournamentState) {
     const outcome = eliminationStandings(
       b.entrantIds,
       rounds,
-      state.baseline!.structure === 'double_elimination',
+      (b.format ?? state.baseline!.structure) === 'double_elimination',
     );
     const importedSlots = legacyQualifierSlots(state, rounds);
     const qualifierSlots = b.qualifierSlots ?? (importedSlots.length ? importedSlots : undefined);
@@ -181,7 +187,9 @@ export function bracketViews(state: TournamentState) {
       createdAt: new Date(state.baseline!.capturedAt),
       complete,
       winnerId,
-      standings: standings.sort((a, b) => a.place - b.place),
+      standings: standings
+        .map((row) => ({ ...row, place: row.place + (b.rankStart ?? 1) - 1 }))
+        .sort((a, b) => a.place - b.place),
     };
   });
 }
@@ -270,6 +278,7 @@ export async function eventView(
         ? eventMemberViews(state.entrants, names)
         : undefined,
     nativeBrackets: bracketViews(state),
+    ...(state.pools.some((p) => p.adaptive) && { qualification: qualificationView(state) }),
     pendingFinals: pendingStrengthFinals(state),
     plan: {
       id: planId,
@@ -462,7 +471,8 @@ export async function planView(
     };
   });
   const divisions = (
-    state.baseline!.structure && state.baseline!.structure !== 'dual_division'
+    state.baseline!.structure &&
+    !isSplitStructure(state.baseline!.structure, state.baseline!.structureOptions?.pipeline)
       ? (['upper'] as const)
       : (['upper', 'lower'] as const)
   ).map((division) => {
@@ -473,7 +483,11 @@ export async function planView(
       const matches = state.matches.filter((m) => m.poolId === p.id);
       return {
         poolIndex: p.index,
-        label: poolLabel(p.index),
+        label: p.adaptive
+          ? p.adaptive.kind === 'ladder'
+            ? 'Live ladder'
+            : 'Swiss'
+          : poolLabel(p.index),
         placementRevision: String(p.revision),
         qualifierRoster: p.qualifierRoster,
         rulingOptions: p.qualifierRoster
@@ -507,7 +521,7 @@ export async function planView(
     });
     const canPreview =
       !fixedLegacyFinals &&
-      state.baseline!.structure !== 'round_robin' &&
+      !['round_robin', 'pipeline'].includes(state.baseline!.structure ?? '') &&
       divisionPools.every((p) => p.order);
     const finishers = canPreview
       ? pools.flatMap((p) =>

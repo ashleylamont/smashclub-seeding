@@ -1,9 +1,15 @@
+import {
+  buildPipelineBracket,
+  pipelineFinals,
+  rankPipelinePools,
+  buildFormatFinals,
+  buildEliminationTree,
+} from '@smashclub/tournament-formats';
 import { drawRollingFinals } from './rollingFinals';
 import { drawStrengthFinals } from './strengthFinals';
 import { rollingFinals } from './qualifiers';
 import { finalsRoles, isKnockout } from '@smashclub/shared';
 import { instantiateElimination } from './structureAdapter';
-import { buildFormatFinals, buildEliminationTree } from '@smashclub/tournament-formats';
 import { hash, requireFact, resolved, stableId } from './facts';
 import type { CommandEnvelope, Match, TournamentState } from './schemas';
 
@@ -239,6 +245,62 @@ export function drawFinals(state: TournamentState, envelope: CommandEnvelope) {
     state.matches.every(resolved) && state.pools.every((p) => p.order),
     'Resolve pools and confirm their placements first.',
   );
+  if (state.baseline!.structure === 'pipeline') {
+    const pipeline = state.baseline!.structureOptions!.pipeline!;
+    for (const division of ['upper', 'lower'] as const) {
+      const pools = state.pools.filter((p) => p.division === division);
+      if (!pools.length) continue;
+      const eligible = state.entrants
+        .filter((e) => e.division === division && e.availability !== 'withdrawn')
+        .map((entry) => ({ id: entry.playerId, seed: entry.seed }));
+      const ordered = rankPipelinePools(
+        pools.map((p) => p.order!.filter((id) => eligible.some((e) => e.id === id))),
+        eligible,
+      );
+      let rankStart = 1;
+      const finals = pipelineFinals(pipeline, ordered);
+      if (!finals.length) finals.push({ ...pipeline.finals[0]!, entrants: [] });
+      for (const [index, bracket] of finals.entries()) {
+        const id = stableId(
+          `${state.baseline!.planId}:pipeline:${division}:${envelope.id}:${index}`,
+        );
+        const stage = index === 0 ? 'main' : 'consolation';
+        const entrantIds = bracket.entrants.map((entry) => entry.id);
+        const title =
+          pipeline.divisions === 2
+            ? `${division === 'upper' ? 'Upper' : 'Lower'} · ${bracket.name}`
+            : bracket.name;
+        state.brackets.push({
+          id,
+          division,
+          stage,
+          entrantIds,
+          title,
+          rankStart,
+          format: bracket.kind,
+        });
+        rankStart += entrantIds.length;
+        const tree = buildPipelineBracket(
+          id,
+          entrantIds.map((entrantId) => ({ kind: 'entrant', entrantId })),
+          bracket.kind,
+        );
+        state.matches.push(
+          ...instantiateElimination(tree, id, division, stage).map((match) => ({
+            ...match,
+            sourceKey: match.id,
+            label: `${title} · ${
+              match.placement
+                ? `Placement set ${match.slot + 1}`
+                : match.label.replace(/^(upper|lower) (main|consolation) · /, '')
+            }`,
+          })),
+        );
+      }
+    }
+    advance(state, envelope.at, envelope.id);
+    return;
+  }
   if (state.baseline!.structure === 'round_robin') {
     state.brackets.push({
       id: stableId(`${envelope.id}:round-robin`),

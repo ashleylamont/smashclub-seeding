@@ -35,11 +35,15 @@ export function NativeDrawTools({ data }: { data: Overview }) {
                 ? canSoftLockDraw(data.plan)
                   ? 'Soft-lock the draw above to view the bracket and print its match order.'
                   : 'The knockout bracket is unavailable.'
-                : 'Finals are not created yet. Preview finals above to review the proposed pairings; paper templates are available below.'}
+                : data.plan.structure === 'pipeline'
+                  ? 'Preview and create the configured finals after qualification. Printable draws appear here once created.'
+                  : 'Finals are not created yet. Preview finals above to review the proposed pairings; paper templates are available below.'}
           </p>
         </>
       )}
-      {(generated || !isKnockout(data.plan.structure)) && <BracketBackupSheets data={data} />}
+      {(generated || (!isKnockout(data.plan.structure) && data.plan.structure !== 'pipeline')) && (
+        <BracketBackupSheets data={data} />
+      )}
     </section>
   );
 }

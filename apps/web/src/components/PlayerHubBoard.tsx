@@ -1,3 +1,4 @@
+import { QualificationStandings } from './QualificationStandings';
 import '../styles/event-board.css';
 import { EventPools, EventBrackets } from './EventNightBoard';
 import { PendingFinals } from './PendingFinals';
@@ -76,31 +77,13 @@ export function PlayerHubBoard({
 
   const sections = {
     pools: (
-      <section
-        id="event-pools"
-        aria-label="Pools"
-        className="app-event-board player-event-board-section"
-      >
-        <EventPools
-          matches={board.pools}
-          schedules={data.poolSchedules ?? []}
-          stations={data.stations}
-          recordedOnly={board.closed}
-          structure={data.plan.structure}
-          showPlayerPreviews={showPlayerPreviews}
-          profileMemberNames={previews.profileMemberNames}
-        />
-        {!board.pools.length && (
-          <>
-            <h2>Pools</h2>
-            <p>
-              {player
-                ? 'No pool is published for this player in this view.'
-                : 'No pools are published for this draw.'}
-            </p>
-          </>
-        )}
-      </section>
+      <PlayerHubPools
+        data={data}
+        board={board}
+        player={player}
+        showPlayerPreviews={showPlayerPreviews}
+        profileMemberNames={previews.profileMemberNames}
+      />
     ),
     brackets: (
       <PlayerHubBracketSection
@@ -250,6 +233,53 @@ export function PlayerHubBoard({
   );
 }
 
+function PlayerHubPools({
+  data,
+  board,
+  player,
+  showPlayerPreviews,
+  profileMemberNames,
+}: Pick<Parameters<typeof PlayerHubBracketSection>[0], 'data' | 'board' | 'player'> & {
+  showPlayerPreviews: boolean;
+  profileMemberNames?: Readonly<Record<string, string>>;
+}) {
+  return (
+    <section
+      id="event-pools"
+      aria-label="Pools"
+      className="app-event-board player-event-board-section"
+    >
+      {data.qualification?.length ? (
+        <QualificationStandings
+          fields={data.qualification}
+          entrants={data.entrants}
+          ownPools={player ? board.ownPools : undefined}
+        />
+      ) : (
+        <EventPools
+          matches={board.pools}
+          schedules={data.poolSchedules ?? []}
+          stations={data.stations}
+          recordedOnly={board.closed}
+          structure={data.plan.structure}
+          showPlayerPreviews={showPlayerPreviews}
+          profileMemberNames={profileMemberNames}
+        />
+      )}
+      {!data.qualification?.length && !board.pools.length && (
+        <>
+          <h2>Pools</h2>
+          <p>
+            {player
+              ? 'No pool is published for this player in this view.'
+              : 'No pools are published for this draw.'}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function PlayerHubBracketSection({
   data,
   board,
@@ -352,8 +382,9 @@ function PlayerHubBracketSection({
             const place = bracket.standings.find((item) => board.identities.has(item.playerId));
             return place ? (
               <p key={bracket.id}>
-                Confirmed {bracket.stage === 'main' ? 'championship' : 'consolation'} place ·{' '}
-                {place.place}
+                Confirmed{' '}
+                {bracket.title ?? (bracket.stage === 'main' ? 'championship' : 'consolation')} place
+                · {place.place}
               </p>
             ) : null;
           })}

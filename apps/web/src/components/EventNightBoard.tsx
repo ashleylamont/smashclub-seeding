@@ -29,6 +29,8 @@ export type NativeBracketView = {
   id: string;
   division: string;
   stage: string;
+  title?: string;
+  rankStart?: number;
   entrantIds: string[];
   complete: boolean;
   winnerId: string | null;
@@ -242,13 +244,13 @@ export function EventBrackets({
           usesOpenPools(graphicContext?.structure) || isKnockout(graphicContext?.structure);
         const division = open ? 'Open' : bracket.division;
         const stage = bracket.stage === 'main' ? 'Championship' : 'Consolation';
-        const scope = `${division === 'upper' ? 'Upper' : division === 'lower' ? 'Lower' : division} ${stage.toLowerCase()}`;
+        const scope =
+          bracket.title ??
+          `${division === 'upper' ? 'Upper' : division === 'lower' ? 'Lower' : division} ${stage.toLowerCase()}`;
         return (
           <article className="event-bracket" key={bracket.id}>
             <header>
-              <h3>
-                {division} · {stage}
-              </h3>
+              <h3>{bracket.title ?? `${division} · ${stage}`}</h3>
               {graphicContext && hasExportableBracket(games) && (
                 <BracketGraphic context={{ ...graphicContext, scope }} matches={games} />
               )}
@@ -293,7 +295,7 @@ export function EventBrackets({
                 matches={lane.matches}
                 lane={lane.key}
                 title={lane.title}
-                label={`${division} ${bracket.stage} ${lane.title || 'bracket rounds'}`}
+                label={`${scope} ${lane.title || 'bracket rounds'}`}
                 labels={labels}
                 recordedOnly={recordedOnly}
                 canPreviewMatchPlayer={canPreviewMatchPlayer}

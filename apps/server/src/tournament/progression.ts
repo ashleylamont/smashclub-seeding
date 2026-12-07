@@ -1,3 +1,4 @@
+import { advanceQualification } from './pipelineQualification';
 import { decidePoolOrders } from './poolOrders';
 import { reconcileRollingFinals, rollingFinals } from './qualifiers';
 import { advance } from './brackets';
@@ -46,5 +47,6 @@ export function completeCommandProgression(
       for (const matches of resolveLegacyFinalQualifiers(next, poolIds, basis))
         advance({ ...next, matches }, envelope.at, envelope.id);
   }
+  advanceQualification(next);
   stampReadySince(previous, next, envelope.at);
 }

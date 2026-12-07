@@ -186,6 +186,10 @@ export function additionalDecision(
       break;
     case 'poolOrders':
       requireFact(
+        !command.pools.some(({ poolId }) => state.pools.find((p) => p.id === poolId)?.adaptive),
+        'Qualification standings are calculated from the recorded rounds.',
+      );
+      requireFact(
         new Set(command.pools.map((p) => p.poolId)).size === command.pools.length,
         'Duplicate pool order.',
       );

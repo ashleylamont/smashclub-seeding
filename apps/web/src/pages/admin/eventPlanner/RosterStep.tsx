@@ -1,3 +1,4 @@
+import { isSplitStructure } from '@smashclub/shared';
 import { useConfirmation } from '../../../lib/confirmation';
 import { Button } from '../../../components/ui/Button';
 import { Textarea, Input } from '../../../components/ui/Input';
@@ -449,7 +450,9 @@ function DraftSettings({ view, onChanged }: { view: EventPlanView; onChanged: ()
     view.plan.upperTargetSize ?? Math.ceil(view.entries.length / 2),
   );
   const total = view.entries.length;
-  const dual = !view.plan.structure || view.plan.structure === 'dual_division';
+  const dual =
+    !view.plan.structure ||
+    isSplitStructure(view.plan.structure, view.plan.structureOptions?.pipeline);
   const update = useMutation({
     mutationFn: () =>
       trpc.admin.eventPlanner.updatePlan.mutate({

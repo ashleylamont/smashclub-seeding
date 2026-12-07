@@ -1,7 +1,5 @@
-import { TournamentFormatFields } from './TournamentFormatFields';
-import { useId, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  isSplitStructure,
   finalsRoles,
   isKnockout,
   isSinglePool,
@@ -9,6 +7,9 @@ import {
   type CompetitionFormat,
   type TournamentStructure,
 } from '@smashclub/shared';
+import { TournamentFormatFields } from './TournamentFormatFields';
+import { useId, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
 import { Input, Textarea } from '../../../components/ui/Input';
 import { Select, SelectItem } from '../../../components/ui/Select';
@@ -252,7 +253,7 @@ export function NewPlanForm({ onCreated }: { onCreated: (planId: string) => void
                 </span>
               )}
             </p>
-            {structure === 'dual_division' && (
+            {isSplitStructure(structure, structureOptions.pipeline) && (
               <label className="form-field">
                 <span className="form-label">Upper division size</span>
                 {sizes.length === 0 ? (

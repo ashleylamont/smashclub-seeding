@@ -249,3 +249,89 @@ for (const [structure, played] of [
       true,
     );
   });
+
+test('plans and runs a Swiss pipeline with public qualification and named brackets', async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  await page.request.post('/api/auth/sign-in/email', {
+    data: { email: 'admin@smashclub.dev', password: 'devpassword123' },
+  });
+  const entrants = (
+    await query<{ id: string; canonicalName: string; status: string }[]>(
+      page.request,
+      'admin.players',
+    )
+  )
+    .filter((p) => p.status === 'active')
+    .slice(0, 9);
+  const { planId } = await mutate<{ planId: string }>(
+    page.request,
+    'admin.eventPlanner.createPlan',
+    {
+      name: 'Browser Swiss pipeline',
+      eventDate: '2026-10-22T18:30:00Z',
+      structure: 'round_robin',
+      rows: entrants.map((p, i) => ({
+        lineNumber: i + 1,
+        rawInput: p.canonicalName,
+        cleanedName: p.canonicalName,
+        playerId: p.id,
+        companyId: null,
+        resolutionMethod: 'manual',
+      })),
+    },
+  );
+  await page.goto('/ui');
+  await expect(page.getByText('Foundations', { exact: true }).first()).toBeVisible();
+  await page.goto(`/admin/event-planner?plan=${planId}`);
+  await page.getByRole('button', { name: 'Draft settings', exact: true }).click();
+  await chooseOption(
+    page.getByRole('combobox', { name: 'Tournament structure', exact: true }),
+    'pipeline',
+  );
+  await expect(page.getByRole('combobox', { name: 'Pairing format' })).toBeEnabled();
+  await chooseOption(page.getByRole('combobox', { name: 'Pairing format' }), 'swiss');
+  await expect(page.getByRole('spinbutton', { name: 'Qualifying rounds' })).toHaveValue('3');
+  await page.getByRole('spinbutton', { name: 'Bracket 1 entrants' }).fill('4');
+  await expect
+    .poll(
+      async () =>
+        (
+          await query<{
+            plan: { structureOptions: { pipeline: { finals: { entrants: number }[] } } };
+          }>(page.request, 'admin.eventPlanner.plan', { planId })
+        ).plan.structureOptions.pipeline.finals[0]!.entrants,
+    )
+    .toBe(4);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  for (const theme of ['dark', 'light']) {
+    await page
+      .locator('html')
+      .evaluate((html, value) => html.setAttribute('data-theme', value), theme);
+    const finals = page.getByRole('heading', { name: 'Finals', exact: true });
+    await finals.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`pipeline-planner-${theme}.png`) });
+  }
+  await mutate(page.request, 'admin.eventPlanner.freezeRoster', { planId });
+  await mutate(page.request, 'admin.eventPlanner.generatePools', { planId });
+  await mutate(page.request, 'eventOps.softLockPools', { planId, confirm: true });
+  await mutate(page.request, 'eventOps.settings', { planId, published: true, playerReports: true });
+  await page.goto(`/play/${planId}#event-pools`);
+  await page.getByRole('heading', { name: 'Qualification standings' }).waitFor();
+  await expect(page.getByText('Round 1 of 3')).toBeVisible();
+  await expect(page.getByText(/Round bye ·/)).toBeVisible();
+  await scoreReady(page.request, planId, false);
+  const preview = await query<{ revisionToken: string }>(page.request, 'eventOps.native.preview', {
+    planId,
+  });
+  await mutate(page.request, 'eventOps.native.generate', {
+    planId,
+    revisionToken: preview.revisionToken,
+  });
+  await page.goto(`/admin/event-operations?plan=${planId}&view=draw`);
+  await expect(page.getByRole('heading', { name: 'Championship', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Placement', exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});

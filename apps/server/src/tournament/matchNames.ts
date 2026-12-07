@@ -3,13 +3,21 @@ import type { Match, TournamentState } from './schemas';
 
 type DrawMatch = Pick<
   Match,
-  'id' | 'bracketId' | 'stage' | 'round' | 'slot' | 'bracketRound' | 'bracketLane' | 'label'
+  | 'id'
+  | 'bracketId'
+  | 'stage'
+  | 'round'
+  | 'slot'
+  | 'bracketRound'
+  | 'bracketLane'
+  | 'label'
+  | 'placement'
 >;
 type Draw = {
   matches: readonly DrawMatch[];
   brackets: readonly Pick<
     TournamentState['brackets'][number],
-    'id' | 'entrantIds' | 'division' | 'stage'
+    'id' | 'entrantIds' | 'division' | 'stage' | 'title'
   >[];
 };
 type ProjectedMatchLabel = { label: string; labelFromStructure?: true };
@@ -34,7 +42,7 @@ export function projectMatchLabels(draw: Draw): Map<string, ProjectedMatchLabel>
     const entrants = bracket.entrantIds.length;
     const rounds = Math.ceil(Math.log2(Math.max(2, entrants)));
     const winners = matches.filter(
-      (match) => !match.bracketLane || match.bracketLane === 'winners',
+      (match) => !match.placement && (!match.bracketLane || match.bracketLane === 'winners'),
     );
     // An incomplete imported graph is insufficient evidence for structural names.
     if (winners.length !== 2 ** rounds - 1) continue;
@@ -52,16 +60,21 @@ export function projectMatchLabels(draw: Draw): Map<string, ProjectedMatchLabel>
       })
     )
       continue;
-    const context = [
-      divisions.size > 1 ? (bracket.division === 'upper' ? 'Upper' : 'Lower') : '',
-      stages.size > 1 ? (bracket.stage === 'main' ? 'Championship' : 'Consolation') : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const context =
+      bracket.title ??
+      [
+        divisions.size > 1 ? (bracket.division === 'upper' ? 'Upper' : 'Lower') : '',
+        stages.size > 1 ? (bracket.stage === 'main' ? 'Championship' : 'Consolation') : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
     for (const match of matches) {
-      const name = knockoutMatchName(match, entrants);
+      const name = match.placement ? undefined : knockoutMatchName(match, entrants);
       labels.set(match.id, {
-        label: `${context ? `${context} · ` : ''}${name ?? match.label}`,
+        label:
+          name === undefined && bracket.title
+            ? match.label
+            : `${context ? `${context} · ` : ''}${name ?? match.label}`,
         ...(name === undefined ? {} : { labelFromStructure: true }),
       });
     }

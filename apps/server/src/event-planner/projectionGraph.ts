@@ -2,6 +2,7 @@ import {
   type StructureOptions,
   type TournamentStructure,
   structureIssues,
+  isSplitStructure,
 } from '@smashclub/shared';
 import {
   compileTournament,
@@ -31,6 +32,7 @@ export interface ProjectionMatch {
   dependsOn: string[];
   bye: boolean;
   conditional?: boolean;
+  adaptive?: boolean;
 }
 export interface ProjectionPool {
   id: string;
@@ -39,6 +41,7 @@ export interface ProjectionPool {
   championship: number;
   consolation: number;
   setCount?: number;
+  qualifier?: { kind: 'swiss' | 'ladder'; rounds: number };
 }
 export interface ProjectionBracket {
   id: string;
@@ -54,25 +57,29 @@ export function projectionGraph(
   count: number,
   upperSize: number | null,
   options?: Partial<StructureOptions>,
+  poolSize?: number,
 ) {
   const issues = structureIssues(structure, count, options);
   const upper = upperSize ?? Math.ceil(count / 2);
-  if (structure === 'dual_division' && (!Number.isInteger(upper) || upper < 3 || count - upper < 3))
+  if (
+    isSplitStructure(structure, options?.pipeline) &&
+    (!Number.isInteger(upper) || upper < 3 || count - upper < 3)
+  )
     issues.push('Each division needs at least three entrants; adjust the Upper size.');
   const pools: ProjectionPool[] = [],
     brackets: ProjectionBracket[] = [],
     matches: ProjectionMatch[] = [];
   if (issues.length) return { issues, pools, brackets, matches, guaranteed: [] as number[] };
-  const divisions =
-    structure === 'dual_division'
-      ? [
-          { id: 'U', label: 'Upper', count: upper },
-          { id: 'L', label: 'Lower', count: count - upper },
-        ]
-      : [{ id: 'O', label: 'Open', count }];
+  const divisions = isSplitStructure(structure, options?.pipeline)
+    ? [
+        { id: 'U', label: 'Upper', count: upper },
+        { id: 'L', label: 'Lower', count: count - upper },
+      ]
+    : [{ id: 'O', label: 'Open', count }];
   const graph = compileTournament({
     structure,
     options,
+    poolSize,
     divisions: divisions.map((d) => ({
       id: d.id,
       entrantIds: Array.from({ length: d.count }, (_, i) => `${d.id} seed ${i + 1}`),
@@ -86,12 +93,16 @@ export function projectionGraph(
         stage.kind === 'round_robin'
           ? {
               id: `${division.id}-P${poolLabel(stage.index)}`,
-              label: `${division.label} pool ${poolLabel(stage.index)}`,
+              label: stage.qualifier
+                ? division.label + (stage.qualifier.kind === 'ladder' ? ' live ladder' : ' Swiss')
+                : `${division.label} pool ${poolLabel(stage.index)}`,
               stage: 'group' as const,
             }
           : {
-              id: `${division.id}${stage.role === 'main' ? 'M' : 'C'}`,
-              label: `${division.label} ${stage.role === 'main' ? 'championship' : 'consolation'}`,
+              id: stage.title ? stage.id : `${division.id}${stage.role === 'main' ? 'M' : 'C'}`,
+              label: stage.title
+                ? `${division.label} · ${stage.title}`
+                : `${division.label} ${stage.role === 'main' ? 'championship' : 'consolation'}`,
               stage: stage.role,
               entrants: stage.entrants.length,
             },
@@ -115,6 +126,8 @@ export function projectionGraph(
         return `Winner ${matchIds.get(source.matchId)!}`;
       case 'loser':
         return `Loser ${matchIds.get(source.matchId)!}`;
+      case 'unassigned':
+        return 'Pairing pending';
       case 'bye':
         return 'Bye';
     }
@@ -124,7 +137,11 @@ export function projectionGraph(
   for (const match of graph.matches) {
     const view = stageViews.get(match.stageId)!;
     const displayName =
-      view.stage === 'group' ? undefined : knockoutMatchName(match, view.entrants);
+      view.stage === 'group'
+        ? undefined
+        : match.placement
+          ? 'Placement set'
+          : knockoutMatchName(match, view.entrants);
     const poolPlaceNames = match.sides.map((source) =>
       source.kind === 'pool_place'
         ? `${stageViews.get(source.poolId)!.label} · place ${source.place}`
@@ -171,7 +188,8 @@ export function projectionGraph(
       // Winner/loser paths are mutually exclusive. Reserving their union of
       // possible entrants falsely serializes independent elimination matches.
       // Each actual participant's next set is already ordered by a feeder.
-      resources: view.stage === 'group' ? possible : [],
+      resources: view.stage === 'group' && !match.adaptive ? possible : [],
+      ...(match.adaptive && { adaptive: true }),
       dependsOn: match.dependsOn.map((id) => matchIds.get(id)!),
       bye: sideResources.some((r) => r.length === 0),
       ...(match.activation ? { conditional: true } : {}),
@@ -184,6 +202,7 @@ export function projectionGraph(
         id: view.id,
         label: view.label,
         entrants: stage.entrantIds,
+        ...(stage.qualifier && { qualifier: stage.qualifier }),
         championship: stage.championship,
         consolation: stage.consolation,
         setCount: matches.filter((m) => m.section === view.id && !m.bye).length,

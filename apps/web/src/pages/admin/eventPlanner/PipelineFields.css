@@ -1,0 +1,8 @@
+.pipeline-bracket-fields {
+  min-inline-size: 0;
+  margin-inline: 0;
+}
+
+.pipeline-bracket-fields .form-field {
+  margin-block-end: var(--s2);
+}

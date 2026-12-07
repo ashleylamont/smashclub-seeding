@@ -15,7 +15,13 @@ export type BracketBackupData = {
     structure?: TournamentStructure;
     structureOptions?: StructureOptions;
   };
-  nativeBrackets: { id: string; division: string; stage: string; entrantIds: string[] }[];
+  nativeBrackets: {
+    id: string;
+    division: string;
+    stage: string;
+    entrantIds: string[];
+    title?: string;
+  }[];
   brackets: { division: string; stage: string; slug: string | null }[];
   matches: LiveMatch[];
   entrants: { id: string; name: string }[];
@@ -106,90 +112,100 @@ export function bracketBackupSheets(data: BracketBackupData) {
     data.plan.structure === 'round_robin'
       ? []
       : finalsRoles(data.plan.structure, data.plan.structureOptions);
-  return divisions.flatMap((division) =>
-    roles.map((stage) => {
-      const bracket = data.nativeBrackets.find(
-        (item) => item.division === division && item.stage === stage,
-      );
-      const linked = data.brackets.find(
-        (item) => item.division === division && item.stage === stage,
-      );
-      const matches = data.matches
-        .filter((match) =>
-          bracket
-            ? match.nativeBracketId === bracket.id
-            : data.plan.bracketMode !== 'native' &&
-              match.division === division &&
-              match.stage === stage,
-        )
-        .sort(
-          (a, b) =>
-            (a.nativeRound ?? 0) - (b.nativeRound ?? 0) ||
-            (a.nativeSlot ?? 0) - (b.nativeSlot ?? 0) ||
-            a.label.localeCompare(b.label, undefined, { numeric: true }),
+  const scopes =
+    data.plan.structure === 'pipeline'
+      ? data.nativeBrackets.flatMap((bracket) => {
+          const { division, stage } = bracket;
+          return stage === 'main' || stage === 'consolation' ? [{ division, stage, bracket }] : [];
+        })
+      : divisions.flatMap((division) =>
+          roles.map((stage) => ({
+            division,
+            stage,
+            bracket: data.nativeBrackets.find(
+              (item) => item.division === division && item.stage === stage,
+            ),
+          })),
         );
-      const labels = new Map(
-        matches.map((match) => [match.id, linkedFinalCaption(match)?.identifier ?? match.label]),
+  return scopes.map(({ division, stage, bracket }) => {
+    const linked = data.brackets.find((item) => item.division === division && item.stage === stage);
+    const matches = data.matches
+      .filter((match) =>
+        bracket
+          ? match.nativeBracketId === bracket.id
+          : data.plan.bracketMode !== 'native' &&
+            match.division === division &&
+            match.stage === stage,
+      )
+      .sort(
+        (a, b) =>
+          (a.nativeRound ?? 0) - (b.nativeRound ?? 0) ||
+          (a.nativeSlot ?? 0) - (b.nativeSlot ?? 0) ||
+          a.label.localeCompare(b.label, undefined, { numeric: true }),
       );
-      return {
-        key: `${division}:${stage}`,
-        title: `${data.plan.structure && data.plan.structure !== 'dual_division' ? 'Open' : division === 'upper' ? 'Upper' : 'Lower'} ${stage === 'main' ? 'Championship' : 'Consolation'}`,
-        source:
-          data.plan.bracketMode === 'native'
-            ? bracket
-              ? 'Generated Nemesis draw'
-              : isKnockout(data.plan.structure)
-                ? 'Lock the draw to print its chosen match order'
-                : 'Draw not generated yet — estimated paper template from current pool sizes'
-            : linked?.slug
-              ? `Challonge: ${linked.slug}`
-              : 'Challonge draw not attached — blank contingency worksheet',
-        blank: !bracket && matches.length === 0,
-        roster: bracket
-          ? bracket.entrantIds.map((id) =>
-              id.startsWith('pending:')
-                ? `Pool ${String.fromCharCode(65 + Number(id.split(':')[2]))} place ${id.split(':')[3]} TBD`
-                : (names.get(id) ?? 'Player'),
-            )
-          : groupNames(division),
-        matches:
-          matches.length || bracket
-            ? matches.map((match): BackupMatch => {
-                const named = {
-                  ...match,
-                  player1Name: match.player1Name || names.get(match.player1Id ?? '') || null,
-                  player2Name: match.player2Name || names.get(match.player2Id ?? '') || null,
-                };
-                const player1 = liveBracketSide(named, 0, labels);
-                const player2 = liveBracketSide(named, 1, labels);
-                const unplayedReset = match.status !== 'complete' && match.bracketLane === 'reset';
-                return {
-                  key: match.id,
-                  label: labels.get(match.id)!,
-                  round:
-                    match.nativeRound && !match.labelFromStructure
-                      ? `Round ${match.nativeRound}`
+    const labels = new Map(
+      matches.map((match) => [match.id, linkedFinalCaption(match)?.identifier ?? match.label]),
+    );
+    return {
+      key: bracket?.id ?? `${division}:${stage}`,
+      title:
+        bracket?.title ??
+        `${data.plan.structure && data.plan.structure !== 'dual_division' ? 'Open' : division === 'upper' ? 'Upper' : 'Lower'} ${stage === 'main' ? 'Championship' : 'Consolation'}`,
+      source:
+        data.plan.bracketMode === 'native'
+          ? bracket
+            ? 'Generated Nemesis draw'
+            : isKnockout(data.plan.structure)
+              ? 'Lock the draw to print its chosen match order'
+              : 'Draw not generated yet — estimated paper template from current pool sizes'
+          : linked?.slug
+            ? `Challonge: ${linked.slug}`
+            : 'Challonge draw not attached — blank contingency worksheet',
+      blank: !bracket && matches.length === 0,
+      roster: bracket
+        ? bracket.entrantIds.map((id) =>
+            id.startsWith('pending:')
+              ? `Pool ${String.fromCharCode(65 + Number(id.split(':')[2]))} place ${id.split(':')[3]} TBD`
+              : (names.get(id) ?? 'Player'),
+          )
+        : groupNames(division),
+      matches:
+        matches.length || bracket
+          ? matches.map((match): BackupMatch => {
+              const named = {
+                ...match,
+                player1Name: match.player1Name || names.get(match.player1Id ?? '') || null,
+                player2Name: match.player2Name || names.get(match.player2Id ?? '') || null,
+              };
+              const player1 = liveBracketSide(named, 0, labels);
+              const player2 = liveBracketSide(named, 1, labels);
+              const unplayedReset = match.status !== 'complete' && match.bracketLane === 'reset';
+              return {
+                key: match.id,
+                label: labels.get(match.id)!,
+                round:
+                  match.nativeRound && !match.labelFromStructure
+                    ? `Round ${match.nativeRound}`
+                    : '',
+                player1,
+                player2,
+                recorded:
+                  match.status === 'complete'
+                    ? match.outcome === 'played'
+                      ? `${match.score1 ?? '–'}–${match.score2 ?? '–'}`
+                      : liveBracketStatus(match)
+                    : unplayedReset
+                      ? 'If needed'
                       : '',
-                  player1,
-                  player2,
-                  recorded:
-                    match.status === 'complete'
-                      ? match.outcome === 'played'
-                        ? `${match.score1 ?? '–'}–${match.score2 ?? '–'}`
-                        : liveBracketStatus(match)
-                      : unplayedReset
-                        ? 'If needed'
-                        : '',
-                  winner: liveBracketWinner(match, match.player1Id)
-                    ? player1
-                    : liveBracketWinner(match, match.player2Id)
-                      ? player2
-                      : undefined,
-                  unplayedReset,
-                };
-              })
-            : blankMatches(data, division, stage),
-      };
-    }),
-  );
+                winner: liveBracketWinner(match, match.player1Id)
+                  ? player1
+                  : liveBracketWinner(match, match.player2Id)
+                    ? player2
+                    : undefined,
+                unplayedReset,
+              };
+            })
+          : blankMatches(data, division, stage as 'main' | 'consolation'),
+    };
+  });
 }

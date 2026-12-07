@@ -3,6 +3,7 @@ import { eventPlanEntries, eventPlans, playerRatings, players, type Db } from '@
 import {
   publicPlayerName,
   isKnockout,
+  isSplitStructure,
   isSinglePool,
   finalsRoles,
   structureIssues,
@@ -161,7 +162,7 @@ export async function getExtendedNativePlan(
       seen.add(member);
     }
   }
-  if (plan.structure === 'dual_division') {
+  if (isSplitStructure(plan.structure, plan.structureOptions.pipeline)) {
     const upper = plan.upperTargetSize ?? Math.ceil(entries.length / 2);
     if (upper < 3 || entries.length - upper < 3)
       blocking.push({
@@ -179,27 +180,32 @@ export async function getExtendedNativePlan(
         });
   }
   const divisions = (
-    plan.structure === 'dual_division' ? (['upper', 'lower'] as const) : (['upper'] as const)
+    isSplitStructure(plan.structure, plan.structureOptions.pipeline)
+      ? (['upper', 'lower'] as const)
+      : (['upper'] as const)
   ).map((division) => {
     const members = entries
       .filter((e) => e.assignedDivision === division)
       .sort((a, b) => a.divisionSeed! - b.divisionSeed!);
     const pools =
       members.length && !isKnockout(plan.structure)
-        ? (isSinglePool(plan.structure) ? [members] : stripeIntoPools(members, plan.poolSize)).map(
-            (group, poolIndex) => ({
-              poolIndex,
-              label: poolLabel(poolIndex),
-              members: group.map((e) => ({
-                entryId: e.id,
-                playerId: e.playerId!,
-                name: e.publicName ?? e.cleanedName,
-                seed: e.divisionSeed!,
-                snapshotRank: e.snapshotRank,
-                place: null,
-              })),
-            }),
-          )
+        ? (isSinglePool(plan.structure) ||
+          (plan.structure === 'pipeline' &&
+            plan.structureOptions.pipeline?.qualification.kind !== 'pools')
+            ? [members]
+            : stripeIntoPools(members, plan.poolSize)
+          ).map((group, poolIndex) => ({
+            poolIndex,
+            label: poolLabel(poolIndex),
+            members: group.map((e) => ({
+              entryId: e.id,
+              playerId: e.playerId!,
+              name: e.publicName ?? e.cleanedName,
+              seed: e.divisionSeed!,
+              snapshotRank: e.snapshotRank,
+              place: null,
+            })),
+          }))
         : [];
     return {
       division,
@@ -251,7 +257,8 @@ export async function getExtendedNativePlan(
     issues: { blocking, warnings: [] },
     brackets: BRACKET_SLOTS.filter(
       (s) =>
-        (plan.structure === 'dual_division' || s.division === 'upper') &&
+        (isSplitStructure(plan.structure, plan.structureOptions.pipeline) ||
+          s.division === 'upper') &&
         finalsRoles(plan.structure, plan.structureOptions).includes(s.stage),
     ).map((s) => ({
       ...s,
@@ -284,18 +291,17 @@ export async function freezeExtendedNativePlan(db: Db, planId: string) {
     const ordered = [...view.entries].sort(
       (a, b) => b.currentScore! - a.currentScore! || a.sourceLineNumber - b.sourceLineNumber,
     );
-    const upperSize =
-      plan.structure === 'dual_division'
-        ? (plan.upperTargetSize ?? Math.ceil(ordered.length / 2))
-        : ordered.length;
+    const upperSize = isSplitStructure(plan.structure, plan.structureOptions.pipeline)
+      ? (plan.upperTargetSize ?? Math.ceil(ordered.length / 2))
+      : ordered.length;
     const auto = ordered.filter((e) => e.divisionPreference === 'auto');
     // Assign pins once, then fill remaining upper places from the strongest auto entrants.
     const upperIds = new Set(
-      plan.structure === 'dual_division'
+      isSplitStructure(plan.structure, plan.structureOptions.pipeline)
         ? ordered.filter((e) => e.divisionPreference === 'upper').map((e) => e.id)
         : ordered.map((e) => e.id),
     );
-    if (plan.structure === 'dual_division')
+    if (isSplitStructure(plan.structure, plan.structureOptions.pipeline))
       for (const e of auto) if (upperIds.size < upperSize) upperIds.add(e.id);
     let upperSeed = 0,
       lowerSeed = 0;

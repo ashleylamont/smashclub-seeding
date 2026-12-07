@@ -9,6 +9,7 @@ import { ProjectionReady } from './projectionReady';
 
 export const projectionInput = z.object({
   structureOptions: structureOptionsSchema.optional(),
+  poolSize: z.number().int().min(3).max(5).optional(),
   entrantCount: z.number().int().min(2),
   stationCount: z.number().int().min(1).max(32),
   matchMinutes: z.number().int().min(1).max(60),
@@ -117,6 +118,7 @@ function projectFormat(structure: TournamentStructure, options: ProjectionInput)
     options.entrantCount,
     options.upperSize,
     options.structureOptions,
+    options.poolSize,
   );
   const planned = schedule(graph.matches, options);
   const fast = schedule(graph.matches, {
@@ -146,5 +148,10 @@ function projectFormat(structure: TournamentStructure, options: ProjectionInput)
 /** Read-only count simulation. It never saves a draw, chooses winners or reserves stations. */
 export function projectTournament(raw: ProjectionInput) {
   const input = projectionInput.parse(raw);
-  return { input, formats: tournamentStructures.map(({ value }) => projectFormat(value, input)) };
+  return {
+    input,
+    formats: tournamentStructures
+      .filter(({ value }) => value !== 'pipeline' || input.structureOptions?.pipeline)
+      .map(({ value }) => projectFormat(value, input)),
+  };
 }

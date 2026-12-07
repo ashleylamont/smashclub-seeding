@@ -120,7 +120,10 @@ export function applyScore(
   const pool = match.poolId && state.pools.find((p) => p.id === match.poolId);
   if (
     pool &&
-    (changed || (!state.settings.poolOrderPolicy && !hasFixedLegacyPoolQualifiers(state, pool)))
+    (changed ||
+      (!pool.adaptive &&
+        !state.settings.poolOrderPolicy &&
+        !hasFixedLegacyPoolQualifiers(state, pool)))
   ) {
     pool.order = null;
     pool.revision++;

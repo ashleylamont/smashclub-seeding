@@ -44,6 +44,7 @@ export function instantiateElimination(
         ? { activation: { ...m.activation, matchId: ids.get(m.activation.matchId)! } }
         : {}),
       ...(m.bracketLane ? { bracketLane: m.bracketLane, bracketRound: m.bracketRound } : {}),
+      ...(m.placement ? { placement: true as const } : {}),
       player1Id,
       player2Id,
       ...(first ? { player1Qualifier: sourceDescriptor(first) } : {}),

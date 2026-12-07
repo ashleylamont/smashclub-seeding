@@ -1,4 +1,7 @@
+import { PipelineFields } from './PipelineFields';
 import {
+  adaptiveQualifier,
+  defaultPipeline,
   finalsRoles,
   tournamentStructures,
   isKnockout,
@@ -44,7 +47,13 @@ export function TournamentFormatFields({
           value={structure}
           disabled={disabled}
           onValueChange={(value) =>
-            onChange({ structure: value as TournamentStructure, structureOptions })
+            onChange({
+              structure: value as TournamentStructure,
+              structureOptions:
+                value === 'pipeline'
+                  ? { ...structureOptions, pipeline: structureOptions.pipeline ?? defaultPipeline }
+                  : structureOptions,
+            })
           }
         >
           {tournamentStructures.map((s) => (
@@ -57,75 +66,85 @@ export function TournamentFormatFields({
           {description}
         </span>
       </label>
-      {!isKnockout(structure) && (
-        <>
-          <label className="form-field">
-            <span className="form-label">Round-robin meetings per pairing</span>
-            <Input
-              aria-label="Round-robin meetings per pairing"
-              aria-describedby={`${id}-meetings-help`}
-              type="number"
-              min={1}
-              step={1}
-              value={structureOptions.roundRobinMeetings}
-              disabled={disabled}
-              onChange={(event) => {
-                const meetings = Number(event.target.value);
-                if (Number.isSafeInteger(meetings) && meetings > 0)
-                  onChange({
-                    structure,
-                    structureOptions: { ...structureOptions, roundRobinMeetings: meetings },
-                  });
-              }}
-            />
-            <span className="form-hint" id={`${id}-meetings-help`}>
-              1 for single round robin, 2 for double round robin. Applies to every pool; return
-              meetings alternate sides.
-            </span>
-          </label>
-          {structure === 'round_robin_finals' && (
+      {structure === 'pipeline' && (
+        <PipelineFields
+          pipeline={structureOptions.pipeline ?? defaultPipeline}
+          onChange={(pipeline) =>
+            onChange({ structure, structureOptions: { ...structureOptions, pipeline } })
+          }
+          disabled={disabled}
+        />
+      )}
+      {!isKnockout(structure) &&
+        !(structure === 'pipeline' && adaptiveQualifier(structureOptions.pipeline)) && (
+          <>
             <label className="form-field">
-              <span className="form-label">Playoff entrants (blank = everyone)</span>
+              <span className="form-label">Round-robin meetings per pairing</span>
               <Input
-                aria-label="Playoff entrants"
+                aria-label="Round-robin meetings per pairing"
+                aria-describedby={`${id}-meetings-help`}
                 type="number"
-                min={2}
+                min={1}
                 step={1}
-                value={structureOptions.playoffSize ?? ''}
+                value={structureOptions.roundRobinMeetings}
                 disabled={disabled}
-                onChange={(e) => {
-                  const size = Number(e.target.value);
-                  if (e.target.value === '' || (Number.isSafeInteger(size) && size >= 2))
+                onChange={(event) => {
+                  const meetings = Number(event.target.value);
+                  if (Number.isSafeInteger(meetings) && meetings > 0)
                     onChange({
                       structure,
-                      structureOptions: {
-                        ...structureOptions,
-                        playoffSize: e.target.value === '' ? null : size,
-                      },
+                      structureOptions: { ...structureOptions, roundRobinMeetings: meetings },
                     });
                 }}
               />
-            </label>
-          )}
-          {structure !== 'round_robin' && (
-            <label className="form-field">
-              <span>
-                <Checkbox
-                  disabled={disabled}
-                  checked={hasConsolation}
-                  onCheckedChange={(checked) =>
-                    onChange({
-                      structure,
-                      structureOptions: { ...structureOptions, consolation: checked },
-                    })
-                  }
-                />{' '}
-                Include a consolation bracket
+              <span className="form-hint" id={`${id}-meetings-help`}>
+                1 for single round robin, 2 for double round robin. Applies to every pool; return
+                meetings alternate sides.
               </span>
             </label>
-          )}
-        </>
-      )}
+            {structure === 'round_robin_finals' && (
+              <label className="form-field">
+                <span className="form-label">Playoff entrants (blank = everyone)</span>
+                <Input
+                  aria-label="Playoff entrants"
+                  type="number"
+                  min={2}
+                  step={1}
+                  value={structureOptions.playoffSize ?? ''}
+                  disabled={disabled}
+                  onChange={(e) => {
+                    const size = Number(e.target.value);
+                    if (e.target.value === '' || (Number.isSafeInteger(size) && size >= 2))
+                      onChange({
+                        structure,
+                        structureOptions: {
+                          ...structureOptions,
+                          playoffSize: e.target.value === '' ? null : size,
+                        },
+                      });
+                  }}
+                />
+              </label>
+            )}
+            {structure !== 'round_robin' && structure !== 'pipeline' && (
+              <label className="form-field">
+                <span>
+                  <Checkbox
+                    disabled={disabled}
+                    checked={hasConsolation}
+                    onCheckedChange={(checked) =>
+                      onChange({
+                        structure,
+                        structureOptions: { ...structureOptions, consolation: checked },
+                      })
+                    }
+                  />{' '}
+                  Include a consolation bracket
+                </span>
+              </label>
+            )}
+          </>
+        )}
     </>
   );
 }

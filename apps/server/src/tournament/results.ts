@@ -40,7 +40,9 @@ export function finalizationBlocker(state: TournamentState) {
   const roundRobinResult = createsRoundRobinResult(state);
   const missingDraw =
     !roundRobinResult &&
-    state.brackets.length !== expectedBracketCount(structure, structureOptions);
+    (structure === 'pipeline'
+      ? !state.brackets.length
+      : state.brackets.length !== expectedBracketCount(structure, structureOptions));
   const needsSeparateFinals = missingDraw && !isKnockout(structure) && structure !== 'round_robin';
   // Legacy formats need orders to create a draw. They can seal an existing draw without them.
   const missingOrder =

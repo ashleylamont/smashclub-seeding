@@ -42,6 +42,25 @@ function publicationSetIdentity(
   };
 }
 
+function publicationBracketMetadata(
+  result: TournamentResult,
+  bracket: TournamentResult['brackets'][number],
+  index: number,
+) {
+  const suffix = bracket.title ? `_${index}` : '';
+  const slug = `nemesis_${result.planId.replaceAll('-', '')}_${bracket.division}_${bracket.stage}${suffix}_r${result.revision}`;
+  const name = bracket.title
+    ? `${result.name} · ${bracket.title}`
+    : `${result.name} ${result.structure && result.structure !== 'dual_division' ? 'Open' : bracket.division === 'upper' ? 'Upper' : 'Lower'} ${bracket.stage === 'main' ? (result.structure === 'round_robin' ? 'Round Robin' : 'Main') : 'Consolation'}`;
+  const type =
+    result.structure === 'round_robin'
+      ? 'round robin'
+      : (bracket.format ?? result.structure) === 'double_elimination'
+        ? 'double elimination'
+        : 'single elimination';
+  return { slug, name, type };
+}
+
 /** Only sealed facts are exported. Profile/draw/rating reads cannot change this result. */
 export async function publishNativeResult(
   db: Db,
@@ -96,7 +115,7 @@ export async function publishNativeResult(
           'Doubles member identities require review before publication.',
         );
     }
-    for (const bracket of result.brackets) {
+    for (const [bracketIndex, bracket] of result.brackets.entries()) {
       const setsForBracket = evidence.filter(
         ({ match }) =>
           !match.skipped &&
@@ -107,14 +126,14 @@ export async function publishNativeResult(
       );
       const matches = setsForBracket.map(({ match }) => match);
       if (!matches.length && !bracket.entrantIds.length) continue;
-      const slug = `nemesis_${result.planId.replaceAll('-', '')}_${bracket.division}_${bracket.stage}_r${result.revision}`;
+      const metadata = publicationBracketMetadata(result, bracket, bracketIndex);
       const [tournament] = await tx
         .insert(tournaments)
         .values({
           provider: 'native',
           competitionFormat: result.competitionFormat ?? 'singles',
-          challongeSlug: slug,
-          name: `${result.name} ${result.structure && result.structure !== 'dual_division' ? 'Open' : bracket.division === 'upper' ? 'Upper' : 'Lower'} ${bracket.stage === 'main' ? (result.structure === 'round_robin' ? 'Round Robin' : 'Main') : 'Consolation'}`,
+          challongeSlug: metadata.slug,
+          name: metadata.name,
           eventDate: new Date(result.eventDate),
           eventDateManual: true,
           challongeState: 'complete',
@@ -130,12 +149,8 @@ export async function publishNativeResult(
             structureOptions: result.structureOptions,
             division: bracket.division,
             stage: bracket.stage,
-            tournamentType:
-              result.structure === 'round_robin'
-                ? 'round robin'
-                : result.structure === 'double_elimination'
-                  ? 'double elimination'
-                  : 'single elimination',
+            ...(bracket.title && { bracketTitle: bracket.title, bracketId: bracket.id }),
+            tournamentType: metadata.type,
           },
         })
         .returning();
@@ -144,9 +159,11 @@ export async function publishNativeResult(
       const outcome = eliminationStandings(
         bracket.entrantIds,
         finals,
-        result.structure === 'double_elimination',
+        (bracket.format ?? result.structure) === 'double_elimination',
       );
-      const ranks = new Map(outcome.standings.map((s) => [s.playerId, s.place]));
+      const ranks = new Map(
+        outcome.standings.map((s) => [s.playerId, s.place + (bracket.rankStart ?? 1) - 1]),
+      );
       if (result.structure === 'round_robin')
         result.poolOrders
           ?.find((p) => p.division === bracket.division)

@@ -26,6 +26,13 @@ const FIELDS = [
   { key: 'transitionMinutes', label: 'Pools to finals break (minutes)', min: 0, max: 60 },
 ] as const;
 
+function previewStart(eventDate: string) {
+  const date = new Date(eventDate);
+  return Number.isNaN(date.getTime())
+    ? '18:30'
+    : `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
 /** Hypothetical counts and timings stay local; the saved plan is never edited. */
 export function TournamentProjection({
   entrantCount,
@@ -33,6 +40,7 @@ export function TournamentProjection({
   structure,
   structureOptions = { roundRobinMeetings: 1 },
   upperSize,
+  poolSize,
   eventDate,
 }: {
   entrantCount: number;
@@ -40,6 +48,7 @@ export function TournamentProjection({
   structure: TournamentStructure;
   structureOptions?: StructureOptions;
   upperSize: number | null;
+  poolSize?: number;
   eventDate: string;
 }) {
   const [meetingsOverride, setMeetingsOverride] = useState<string | null>(null);
@@ -57,16 +66,13 @@ export function TournamentProjection({
   });
   const [formatOverride, setFormatOverride] = useState<TournamentStructure | null>(null);
   const format = formatOverride ?? structure;
-  const date = new Date(eventDate);
-  const defaultStart = Number.isNaN(date.getTime())
-    ? '18:30'
-    : `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   const [startOverride, setStartOverride] = useState<string | null>(null);
-  const start = startOverride ?? defaultStart;
+  const start = startOverride ?? previewStart(eventDate);
   const [tab, setTab] = useState('timeline');
   const input = {
     structureOptions: { ...structureOptions, roundRobinMeetings: Number(meetings) },
     entrantCount: Number(count),
+    poolSize,
     upperSize: upper === '' ? null : Number(upper),
     stationCount: Number(timing.stationCount),
     matchMinutes: Number(timing.matchMinutes),
@@ -247,11 +253,13 @@ export function TournamentProjection({
                 value={format}
                 onValueChange={(value) => setFormatOverride(value as TournamentStructure)}
               >
-                {tournamentStructures.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>
-                    {s.label}
-                  </SelectItem>
-                ))}
+                {tournamentStructures
+                  .filter((s) => s.value !== 'pipeline' || structureOptions.pipeline)
+                  .map((s) => (
+                    <SelectItem key={s.value} value={s.value}>
+                      {s.label}
+                    </SelectItem>
+                  ))}
               </Select>
             </label>
           </>

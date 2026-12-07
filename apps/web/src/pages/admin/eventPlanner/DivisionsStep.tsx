@@ -1,4 +1,4 @@
-import { isKnockout } from '@smashclub/shared';
+import { isSplitStructure, isKnockout } from '@smashclub/shared';
 import { Button } from '../../../components/ui/Button';
 import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -97,7 +97,10 @@ export function DivisionsStep({ view, onChanged }: { view: EventPlanView; onChan
             planId={planId}
             division={division.division}
             label={
-              view.plan.structure && view.plan.structure !== 'dual_division' ? 'Open' : undefined
+              view.plan.structure &&
+              !isSplitStructure(view.plan.structure, view.plan.structureOptions?.pipeline)
+                ? 'Open'
+                : undefined
             }
             entries={view.entries
               .filter((entry) => entry.assignedDivision === division.division)

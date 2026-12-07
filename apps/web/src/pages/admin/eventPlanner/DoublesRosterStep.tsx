@@ -1,7 +1,7 @@
+import { isSplitStructure, type TournamentStructure } from '@smashclub/shared';
 import { Checkbox } from '../../../components/ui/Checkbox';
 import { useId, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { type TournamentStructure } from '@smashclub/shared';
 import { trpc } from '../../../lib/trpc';
 import type { EventPlanView } from '../../../lib/apiTypes';
 import { Button } from '../../../components/ui/Button';
@@ -147,7 +147,7 @@ export function DoublesRosterStep({
       </p>
       {editable && (
         <>
-          {view.plan.structure === 'dual_division' && (
+          {isSplitStructure(view.plan.structure, view.plan.structureOptions?.pipeline) && (
             <p className="muted">
               Teams split evenly between Upper and Lower; review and reorder the frozen seeds before
               generating pools.
@@ -251,22 +251,23 @@ export function DoublesRosterStep({
                   ) : (
                     <PairRatingEvidence entry={e} frozen={!editable} />
                   )}
-                  {editable && view.plan.structure === 'dual_division' && (
-                    <Select
-                      aria-label={`Division preference for ${e.playerName}`}
-                      value={e.divisionPreference}
-                      onValueChange={(value) =>
-                        pin.mutate({
-                          entryId: e.id,
-                          divisionPreference: value as 'auto' | 'upper' | 'lower',
-                        })
-                      }
-                    >
-                      <SelectItem value="auto">Automatic division</SelectItem>
-                      <SelectItem value="upper">Pin to Upper</SelectItem>
-                      <SelectItem value="lower">Pin to Lower</SelectItem>
-                    </Select>
-                  )}
+                  {editable &&
+                    isSplitStructure(view.plan.structure, view.plan.structureOptions?.pipeline) && (
+                      <Select
+                        aria-label={`Division preference for ${e.playerName}`}
+                        value={e.divisionPreference}
+                        onValueChange={(value) =>
+                          pin.mutate({
+                            entryId: e.id,
+                            divisionPreference: value as 'auto' | 'upper' | 'lower',
+                          })
+                        }
+                      >
+                        <SelectItem value="auto">Automatic division</SelectItem>
+                        <SelectItem value="upper">Pin to Upper</SelectItem>
+                        <SelectItem value="lower">Pin to Lower</SelectItem>
+                      </Select>
+                    )}
                   {pin.error && pin.variables?.entryId === e.id && (
                     <p role="alert" className="error-text">
                       {pin.error.message}

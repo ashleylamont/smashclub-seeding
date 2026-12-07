@@ -56,6 +56,8 @@ export function reviewLateDoublesPair(state: TournamentState, input: LateDoubles
   const { division, memberPlayerIds, identity, reason } = input;
   const { competitionFormat, structure, structureOptions } = state.baseline ?? {};
   const issues: string[] = [];
+  if (state.pools.some((p) => p.division === division && p.adaptive))
+    issues.push('Late pairs must be entered before locking an adaptive draw.');
   if (competitionFormat !== 'doubles' || isKnockout(structure))
     issues.push('Late pairs can join native doubles pool events only.');
   if (state.lifecycle !== 'locked' && state.lifecycle !== 'unlocked')

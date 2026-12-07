@@ -1,0 +1,179 @@
+import './PipelineFields.css';
+import { adaptiveQualifier, defaultPipeline, type TournamentPipeline } from '@smashclub/shared';
+import { Button } from '../../../components/ui/Button';
+import { Checkbox } from '../../../components/ui/Checkbox';
+import { Input } from '../../../components/ui/Input';
+import { Select, SelectItem } from '../../../components/ui/Select';
+
+type Props = {
+  pipeline: TournamentPipeline;
+  onChange: (value: TournamentPipeline) => void;
+  disabled?: boolean;
+};
+export function PipelineFields({ pipeline, onChange, disabled }: Props) {
+  const adaptive = adaptiveQualifier(pipeline);
+  const stages = pipeline.finals;
+  const last = stages.at(-1)!;
+  const changeStage = (index: number, input: Partial<TournamentPipeline['finals'][number]>) =>
+    onChange({
+      ...pipeline,
+      finals: stages.map((stage, i) => (i === index ? { ...stage, ...input } : stage)),
+      repeatLast: input.entrants === 'remaining' ? false : pipeline.repeatLast,
+    });
+  return (
+    <div className="section">
+      <h4>Qualification</h4>
+      <div className="form-field">
+        <span className="form-label">Field</span>
+        <Select
+          value={String(pipeline.divisions)}
+          aria-label="Field"
+          disabled={disabled}
+          onValueChange={(value) => onChange({ ...pipeline, divisions: value === '2' ? 2 : 1 })}
+        >
+          <SelectItem value="1">One open field</SelectItem>
+          <SelectItem value="2">Upper and Lower</SelectItem>
+        </Select>
+      </div>
+      <div className="form-field">
+        <span className="form-label">Pairing format</span>
+        <Select
+          value={pipeline.qualification.kind}
+          aria-label="Pairing format"
+          disabled={disabled}
+          onValueChange={(value) => {
+            const kind = value as TournamentPipeline['qualification']['kind'];
+            onChange({
+              ...pipeline,
+              qualification:
+                kind === 'ladder' || kind === 'swiss'
+                  ? { kind, rounds: adaptive?.rounds ?? 3 }
+                  : { kind },
+            });
+          }}
+        >
+          <SelectItem value="pools">Round-robin pools</SelectItem>
+          <SelectItem value="round_robin">One round robin per field</SelectItem>
+          <SelectItem value="swiss">Swiss</SelectItem>
+          <SelectItem value="ladder">Live rating ladder</SelectItem>
+        </Select>
+      </div>
+      {adaptive && (
+        <label className="form-field">
+          <span className="form-label">Qualifying rounds</span>
+          <Input
+            type="number"
+            min={1}
+            max={12}
+            value={adaptive.rounds}
+            disabled={disabled}
+            onChange={(e) => {
+              const rounds = Number(e.target.value);
+              if (Number.isInteger(rounds) && rounds >= 1 && rounds <= 12)
+                onChange({ ...pipeline, qualification: { kind: adaptive.kind, rounds } });
+            }}
+          />
+          <span className="form-hint">
+            {adaptive.kind === 'swiss'
+              ? 'Pair by record and prefer fresh opponents.'
+              : 'Pair by event skill estimate and prefer fresh opponents.'}{' '}
+            Finish each round before drawing the next.
+          </span>
+        </label>
+      )}
+      <h4>Finals {pipeline.divisions === 2 && 'in each division'}</h4>
+      <p className="muted">Brackets take consecutive places from the qualification standings.</p>
+      {stages.map((stage, index) => (
+        <fieldset className="section pipeline-bracket-fields" key={index} disabled={disabled}>
+          <legend>Bracket {index + 1}</legend>
+          <label className="form-field">
+            <span className="form-label">Name</span>
+            <Input
+              defaultValue={stage.name}
+              key={stage.name}
+              maxLength={60}
+              onBlur={(e) => {
+                const name = e.currentTarget.value.trim();
+                if (name && name !== stage.name) changeStage(index, { name });
+                else e.currentTarget.value = stage.name;
+              }}
+            />
+          </label>
+          <div className="form-field">
+            <span className="form-label">Bracket type</span>
+            <Select
+              value={stage.kind}
+              aria-label={`Bracket ${index + 1} type`}
+              disabled={disabled}
+              onValueChange={(kind) => changeStage(index, { kind: kind as typeof stage.kind })}
+            >
+              <SelectItem value="single_elimination">Single elimination</SelectItem>
+              <SelectItem value="double_elimination">Double elimination</SelectItem>
+              <SelectItem value="placement">Single elimination + placement</SelectItem>
+            </Select>
+          </div>
+          <label className="form-field">
+            <span className="form-label">Entrants</span>
+            <Input
+              type="number"
+              aria-label={`Bracket ${index + 1} entrants`}
+              min={2}
+              max={128}
+              value={stage.entrants === 'remaining' ? '' : stage.entrants}
+              placeholder={index === stages.length - 1 ? 'All remaining' : undefined}
+              onChange={(e) => {
+                const count = Number(e.target.value);
+                if (!e.target.value && index === stages.length - 1)
+                  changeStage(index, { entrants: 'remaining' });
+                else if (Number.isInteger(count) && count >= 2 && count <= 128)
+                  changeStage(index, { entrants: count });
+              }}
+            />
+          </label>
+          {stages.length > 1 && (
+            <Button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...pipeline,
+                  finals: stages.filter((_, i) => i !== index),
+                })
+              }
+            >
+              Remove bracket {index + 1}
+            </Button>
+          )}
+        </fieldset>
+      ))}
+      <Button
+        type="button"
+        disabled={disabled || stages.length >= 16}
+        onClick={() =>
+          onChange({
+            ...pipeline,
+            finals: [
+              ...stages.map((stage) =>
+                stage.entrants === 'remaining' ? { ...stage, entrants: 8 as const } : stage,
+              ),
+              { ...defaultPipeline.finals[1]! },
+            ],
+          })
+        }
+      >
+        Add bracket
+      </Button>
+      {last.entrants !== 'remaining' && (
+        <label className="form-field">
+          <span>
+            <Checkbox
+              disabled={disabled}
+              checked={pipeline.repeatLast}
+              onCheckedChange={(repeatLast) => onChange({ ...pipeline, repeatLast })}
+            />{' '}
+            Repeat the last bracket until every entrant is assigned
+          </span>
+        </label>
+      )}
+    </div>
+  );
+}
