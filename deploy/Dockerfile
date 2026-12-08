@@ -33,14 +33,18 @@ RUN pnpm --filter @smashclub/server deploy --prod --legacy /out/server
 FROM workspace AS sandbox-build
 ARG GIT_SHA=""
 ENV VITE_BUILD_SHA=$GIT_SHA
-RUN pnpm --filter @smashclub/web build     && pnpm --filter @smashclub/server deploy --legacy /out/sandbox
+RUN pnpm --filter @smashclub/web build \
+    && pnpm --filter @smashclub/server deploy --legacy /out/sandbox
 
 FROM base AS sandbox
 WORKDIR /app
 COPY --from=sandbox-build /out/sandbox ./
 COPY --from=sandbox-build /repo/apps/web/dist ./web
 COPY --from=sandbox-build /repo/packages/db/migrations ./migrations
-ENV PORT=3310     WEB_DIST_DIR=/app/web     MIGRATIONS_DIR=/app/migrations
+ENV PORT=3310 \
+    LOG_LEVEL=warn \
+    WEB_DIST_DIR=/app/web \
+    MIGRATIONS_DIR=/app/migrations
 EXPOSE 3310
 HEALTHCHECK --interval=10s --timeout=3s --start-period=30s \
     CMD ["node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/healthz').then(r => { if (!r.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; });"]
