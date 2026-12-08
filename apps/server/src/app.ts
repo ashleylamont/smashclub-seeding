@@ -31,8 +31,9 @@ const SSE_HEARTBEAT_MS = 25_000;
 const uncachedProcedures = new Set([
   'admin.feedbackInbox',
   'eventOps.crowdPicks.view',
+  'eventOps.crowdPicks.match',
   'crowdStandings.leaderboard',
-  'crowdStandings.preference',
+  'crowdStandings.history',
   'public.player',
 ]);
 

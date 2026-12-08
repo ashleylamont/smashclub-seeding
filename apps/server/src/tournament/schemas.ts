@@ -185,6 +185,7 @@ export const Bracket = z.object({
 export const LiveSettings = z.object({
   published: z.boolean(),
   playerReports: z.boolean(),
+  automaticCrowdPicks: z.boolean().optional(),
   scoreReportingMode: z.enum(['to_review', 'approve_unless_disputed']),
   capacity: revision,
   // Absent on old journal facts: their station-bank semantics remain unchanged.
@@ -297,7 +298,7 @@ const CrowdFeature = z.object({
   matchId: id,
   player1Id: id,
   player2Id: id,
-  stationId: id,
+  stationId: id.nullable(),
   closedAt: z.number().nullable(),
   forecast: CrowdForecast.optional(),
   voidedFor: z.enum(['withdrawn', 'pairing_changed', 'event_ended']).optional(),
@@ -305,8 +306,9 @@ const CrowdFeature = z.object({
 const CrowdPick = z.object({
   matchId: id,
   entrantId: id,
-  playerId: id,
+  playerId: id.nullable(),
   actorId: z.string(),
+  publicChoice: z.literal(true).optional(),
   wager: CrowdWager.optional(),
 });
 export const LiveState = z.object({
@@ -452,10 +454,15 @@ export const Command = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('withdrawCrowdPick'), matchId: id }),
   z.object({
+    kind: z.literal('configureCrowdPicks'),
+    enabled: z.boolean(),
+  }),
+  z.object({
     kind: z.literal('submitCrowdPick'),
     matchId: id,
     entrantId: id,
-    playerId: id,
+    playerId: id.nullable(),
+    publicChoice: z.literal(true).optional(),
     wager: CrowdWager.optional(),
   }),
   ...additionalCommands,

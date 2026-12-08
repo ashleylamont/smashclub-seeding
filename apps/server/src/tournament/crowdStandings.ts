@@ -1,6 +1,6 @@
 import { playerClaims, players, type Db } from '@smashclub/db';
 import { publicPlayerName } from '@smashclub/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { historicalPlayerIds } from '../identity/playerIds';
 import type { NativeRuntime } from './runtime';
 
@@ -38,32 +38,24 @@ function compareRecency(a: PickResult, b: PickResult) {
 }
 
 export async function readCrowdStandings(db: Db, runtime: NativeRuntime, profileId?: string) {
-  const visibleClaims = await db
+  const claims = await db
     .select({
       actorId: playerClaims.userId,
+      legacyVisible: playerClaims.crowdPicksVisible,
       playerId: players.id,
       canonicalName: players.canonicalName,
       displayName: players.displayName,
     })
     .from(playerClaims)
     .innerJoin(players, eq(playerClaims.playerId, players.id))
-    .where(
-      and(
-        eq(playerClaims.status, 'approved'),
-        sql`${playerClaims.crowdPicksVisible} is not false`,
-        eq(players.status, 'active'),
-      ),
-    );
+    .where(and(eq(playerClaims.status, 'approved'), eq(players.status, 'active')));
   const entries: Standing[] = [];
   const totals = new Map<string, PickTotal>();
-  if (
-    !visibleClaims.length ||
-    (profileId && !visibleClaims.some((claim) => claim.playerId === profileId))
-  )
+  if (!claims.length || (profileId && !claims.some((claim) => claim.playerId === profileId)))
     return { entries, totals };
 
-  const claimsByAccount = new Map(visibleClaims.map((claim) => [claim.actorId, claim]));
-  const names = new Map(visibleClaims.map((row) => [row.playerId, publicPlayerName(row)]));
+  const claimsByAccount = new Map(claims.map((claim) => [claim.actorId, claim]));
+  const names = new Map(claims.map((row) => [row.playerId, publicPlayerName(row)]));
   const recentByPlayer = new Map<string, PickResult[]>();
   const [settlements, resolve] = await Promise.all([
     runtime.crowdPickSettlements(),
@@ -76,6 +68,7 @@ export async function readCrowdStandings(db: Db, runtime: NativeRuntime, profile
     for (const pick of picks) {
       const claim = claimsByAccount.get(pick.actorId);
       if (!claim || resolve(pick.playerId) !== claim.playerId) continue;
+      if (!pick.publicChoice && claim.legacyVisible === false) continue;
       const { playerId } = claim;
       const matchPlayer = `${pick.matchId}:${playerId}`;
       if (counted.has(matchPlayer)) continue;

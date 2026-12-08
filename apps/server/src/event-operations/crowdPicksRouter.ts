@@ -5,12 +5,14 @@ import { z } from 'zod';
 import { crowdPicksEnabled } from '../env';
 import { historicalPlayerIds, lockPlayerRows, playerIdResolver } from '../identity/playerIds';
 import { crowdPicksView } from '../tournament/crowdPicks';
+import { nativeEvent } from '../tournament/api';
+import { publicMatchPicks } from '../tournament/publicCrowdPicks';
 import { crowdForecast } from '../tournament/crowdForecast';
 import { CrowdWager } from '../tournament/schemas';
 import { requireOperator } from './access';
 import { hash, TournamentConflict } from '../tournament/facts';
 import { publicEntrantNames } from '../tournament/entrants';
-import { authedProcedure, router, type TrpcContext } from '../trpc/trpc';
+import { authedProcedure, publicProcedure, router, type TrpcContext } from '../trpc/trpc';
 
 const plan = z.object({ planId: z.uuid() });
 const request = plan.extend({ matchId: z.uuid(), requestId: z.string().min(1).max(128) });
@@ -49,6 +51,12 @@ async function transport<T>(execute: () => Promise<T>) {
 }
 
 export const crowdPicksRouter = router({
+  match: publicProcedure.input(plan.extend({ matchId: z.uuid() })).query(async ({ ctx, input }) => {
+    crowdPicksRuntime(ctx);
+    const event = await nativeEvent(ctx, input.planId);
+    if (!event) return null;
+    return publicMatchPicks(ctx.db, await event.publishedState(), input.matchId);
+  }),
   view: authedProcedure.input(plan).query(async ({ ctx, input }) => {
     const runtime = crowdPicksRuntime(ctx);
     const state = await runtime.state(input.planId);
@@ -66,6 +74,17 @@ export const crowdPicksRouter = router({
       publicEntrantNames(profiles, state.entrants),
     );
   }),
+  configure: authedProcedure
+    .input(plan.extend({ requestId: request.shape.requestId, enabled: z.boolean() }))
+    .mutation(({ ctx, input }) => {
+      const runtime = crowdPicksRuntime(ctx);
+      return transport(async () => {
+        await runtime.command(ctx.user, input.planId, input.requestId, {
+          kind: 'configureCrowdPicks',
+          enabled: input.enabled,
+        });
+      });
+    }),
   feature: authedProcedure
     .input(
       request.extend({
@@ -101,7 +120,13 @@ export const crowdPicksRouter = router({
     });
   }),
   pick: authedProcedure
-    .input(request.extend({ entrantId: z.uuid(), wager: CrowdWager.optional() }))
+    .input(
+      request.extend({
+        entrantId: z.uuid(),
+        wager: CrowdWager.optional(),
+        publicChoice: z.literal(true),
+      }),
+    )
     .mutation(({ ctx, input }) => {
       const runtime = crowdPicksRuntime(ctx);
       // Merges lock players before adjusting claims. Use the same lock order,
@@ -109,11 +134,28 @@ export const crowdPicksRouter = router({
       return transport(() =>
         ctx.db.transaction(async (tx) => {
           const claim = await approvedClaim(tx, ctx.user.id);
-          if (!claim)
-            throw new TRPCError({
-              code: 'FORBIDDEN',
-              message: 'Link a verified player profile to pick.',
-            });
+          if (!claim) {
+            if (input.wager)
+              throw new TRPCError({
+                code: 'FORBIDDEN',
+                message: 'Link a verified player profile to stake points.',
+              });
+            await runtime.command(
+              ctx.user,
+              input.planId,
+              input.requestId,
+              {
+                kind: 'submitCrowdPick',
+                matchId: input.matchId,
+                entrantId: input.entrantId,
+                playerId: null,
+                publicChoice: input.publicChoice,
+              },
+              hash(input),
+              tx,
+            );
+            return;
+          }
           const resolveAtRead = await historicalPlayerIds(tx);
           const playerId = resolveAtRead(claim.playerId);
           await lockPlayerRows(tx, [playerId]);
@@ -136,6 +178,7 @@ export const crowdPicksRouter = router({
               matchId: input.matchId,
               entrantId: input.entrantId,
               playerId,
+              publicChoice: input.publicChoice,
               wager: input.wager,
             },
             hash(input),

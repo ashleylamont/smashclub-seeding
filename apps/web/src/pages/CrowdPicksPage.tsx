@@ -1,94 +1,17 @@
-import { useEffect, useId, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { InfoTip } from '../components/InfoTip';
 import { Button } from '../components/ui/Button';
 import { Disclosure } from '../components/ui/Disclosure';
 import { EmptyState, LoadingState, Notice } from '../components/ui/Feedback';
 import { PageHeader } from '../components/ui/PageHeader';
-import { Switch } from '../components/ui/Switch';
-import { authClient, useMyClaims } from '../lib/auth';
 import { trpc } from '../lib/trpc';
+import { hasOpenCrowdPicks, usePublicEventNights } from '../lib/publicEvents';
 import './CrowdPicksPage.css';
 
 const standingsKey = ['crowd-standings'];
 
-function VisibilitySetting({ userId, sessionId }: { userId: string; sessionId: string }) {
-  const inputId = useId();
-  const descriptionId = useId();
-  const setting = useRef<HTMLDivElement>(null);
-  const queryClient = useQueryClient();
-  const claims = useMyClaims(userId);
-  const queryKey = ['crowd-standings-preference', sessionId];
-  const preference = useQuery({
-    queryKey,
-    queryFn: () => trpc.crowdStandings.preference.query(),
-    retry: false,
-  });
-  const update = useMutation({
-    mutationFn: (visible: boolean) => trpc.crowdStandings.setPreference.mutate({ visible }),
-    onSuccess: async ({ visible }) => {
-      queryClient.setQueryData(queryKey, { ...preference.data, visible });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: standingsKey }),
-        queryClient.invalidateQueries({ queryKey: ['player'] }),
-      ]);
-    },
-  });
-  const available = preference.data?.enabled && preference.data.eligible;
-  useEffect(() => {
-    if (available && window.location.hash === '#crowd-picks-visibility')
-      setting.current?.scrollIntoView();
-  }, [available]);
-
-  if (preference.isPending) return <LoadingState>Loading your visibility setting…</LoadingState>;
-  if (preference.isError)
-    return (
-      <Notice tone="warning">
-        Your visibility setting could not be loaded.{' '}
-        <Button variant="plain" onClick={() => void preference.refetch()}>
-          Try again
-        </Button>
-      </Notice>
-    );
-  if (!preference.data.enabled) return null;
-  if (!preference.data.eligible)
-    return (
-      <p className="muted">
-        {claims.data?.some(({ status }) => status === 'pending') ? (
-          <>
-            Your profile link is waiting for approval. <Link to="/me">View profile claim</Link>
-          </>
-        ) : (
-          <>
-            <Link to="/me">Link your player profile</Link> to make picks.
-          </>
-        )}
-      </p>
-    );
-  return (
-    <div ref={setting} id="crowd-picks-visibility" className="card crowd-standings-preference">
-      <div className="crowd-standings-toggle">
-        <label htmlFor={inputId}>Show my Crowd Picks stats publicly</label>
-        <Switch
-          id={inputId}
-          aria-describedby={descriptionId}
-          checked={preference.data.visible}
-          disabled={update.isPending}
-          onCheckedChange={(visible) => update.mutate(visible)}
-        />
-      </div>
-      <p id={descriptionId} className="muted">
-        Your accuracy appears on your profile and the leaderboard by default. Switch this off to
-        keep it private.
-      </p>
-      {update.isError && <Notice tone="danger">Couldn’t save your setting. Try again.</Notice>}
-    </div>
-  );
-}
-
 export function CrowdPicksPage() {
-  const { data: session } = authClient.useSession();
   const board = useQuery({
     queryKey: standingsKey,
     queryFn: () => trpc.crowdStandings.leaderboard.query(),
@@ -97,6 +20,8 @@ export function CrowdPicksPage() {
     refetchOnWindowFocus: true,
   });
   const standings = board.isSuccess ? board.data : undefined;
+  const events = usePublicEventNights(standings?.enabled === true);
+  const open = events.data?.filter(hasOpenCrowdPicks) ?? [];
   return (
     <div className="crowd-standings-page">
       <PageHeader
@@ -115,21 +40,35 @@ export function CrowdPicksPage() {
       {standings && !standings.enabled && <EmptyState title="Crowd Picks is unavailable" />}
       {standings?.enabled && (
         <>
-          <div className="ui-actions">
-            <Button asChild variant="primary">
-              <Link to="/play">Find an event</Link>
-            </Button>
-            {!session && (
-              <Button asChild>
-                <Link to="/login" search={{ crowdPicks: 'home' }}>
-                  Sign in to pick
-                </Link>
-              </Button>
+          <section className="card crowd-picks-open" aria-labelledby="crowd-picks-open-heading">
+            <h2 id="crowd-picks-open-heading">Open picks</h2>
+            {open.length ? (
+              <div className="ui-actions">
+                {open.map((event) => (
+                  <Button asChild key={event.id} variant="primary">
+                    <Link to="/play/$planId" params={{ planId: event.id }} hash="crowd-picks">
+                      {event.name}
+                    </Link>
+                  </Button>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">
+                {events.isError
+                  ? 'Open picks could not be checked.'
+                  : events.isPending
+                    ? 'Checking for open picks…'
+                    : 'No picks open right now.'}
+              </p>
             )}
-          </div>
+            <Link to="/play">Find an event</Link>
+          </section>
           <Disclosure title="How to play">
             <ul className="crowd-standings-rules">
-              <li>Sign in with a linked player profile and open a featured set in Event Night.</li>
+              <li>
+                Sign in and open Crowd Picks in Event Night. Players and spectators can make free
+                picks. Everyone can see who picked each side and browse public pick histories.
+              </li>
               <li>
                 Tap a player for a free pick, or stake 1 play point. A correct underdog pick usually
                 pays more. The return shown when you pick stays locked.
@@ -139,20 +78,15 @@ export function CrowdPicksPage() {
                 just for fun. A voided set returns your stake.
               </li>
               <li>
-                Recent accuracy is public by default. You can change that here after signing in.
+                Picks use your linked player name or a public spectator alias. Link a player profile
+                to stake points and join the leaderboard.
               </li>
             </ul>
             <p className="muted">
-              Organisers can open picks for a ready singles set in the Broadcast desk.
+              Organisers can open featured sets from Broadcast or turn on automatic picks for a
+              singles event.
             </p>
           </Disclosure>
-          {session && (
-            <VisibilitySetting
-              key={session.session.id}
-              userId={session.user.id}
-              sessionId={session.session.id}
-            />
-          )}
           <section className="crowd-standings-board" aria-labelledby="crowd-standings-heading">
             <h2 id="crowd-standings-heading">Leaderboard</h2>
             <p className="muted">

@@ -21,6 +21,8 @@ import type { PlayerData, PlayerEventView, PlayerMatchLogEntry } from '../lib/ap
 import { CharacterIcons } from '../components/CharacterIcons';
 import { PlayerRatingNight } from '../components/PlayerRatingNight';
 import { PlayerMatchLog } from '../components/PlayerMatchLog';
+import { CrowdPickHistory } from '../components/PublicCrowdPicks';
+import { usePublicPickHistory } from '../lib/publicCrowdPicks';
 import { InfoTip } from '../components/InfoTip';
 import { formatDate, formatUtcDayKey, tierClass } from '../lib/format';
 import './PlayerPage.css';
@@ -67,6 +69,7 @@ function hasRevisedEstimate({
 
 function PlayerProfile({ data }: { data: PlayerData }) {
   const { player, rating, nights, recomputeId } = data;
+  const publicPicks = usePublicPickHistory({ playerId: player.id }, data.crowdPicks !== undefined);
   // The server types these rows loosely (Record<string, unknown>); see PlayerEventView.
   const events = data.events as unknown as PlayerEventView[];
   const chartData = useMemo(() => {
@@ -335,17 +338,24 @@ function PlayerProfile({ data }: { data: PlayerData }) {
         )}
       </dl>
 
-      {data.crowdPicks && (
+      {(data.crowdPicks || publicPicks.data) && (
         <section className="profile-crowd-picks" aria-labelledby="profile-crowd-picks-heading">
           <div>
             <h2 id="profile-crowd-picks-heading">Crowd Picks</h2>
-            <p>
-              <strong className="num">
-                {data.crowdPicks.correct} of {data.crowdPicks.decided}
-              </strong>{' '}
-              recent picks correct
-              {data.crowdPicks.rank !== null && ` · Rank ${data.crowdPicks.rank}`}
-            </p>
+            {data.crowdPicks && (
+              <p>
+                <strong className="num">
+                  {data.crowdPicks.correct} of {data.crowdPicks.decided}
+                </strong>{' '}
+                recent picks correct
+                {data.crowdPicks.rank !== null && ` · Rank ${data.crowdPicks.rank}`}
+              </p>
+            )}
+            {publicPicks.data && (
+              <Disclosure title={`Public pick history (${publicPicks.data.picks.length})`}>
+                <CrowdPickHistory picks={publicPicks.data.picks} />
+              </Disclosure>
+            )}
           </div>
           <Button asChild>
             <Link to="/crowd-picks">Crowd Picks leaderboard</Link>

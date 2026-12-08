@@ -65,6 +65,18 @@ const crowdPicksRoute = createRoute({
   component: lazyRouteComponent(() => import('./pages/CrowdPicksPage'), 'CrowdPicksPage'),
 });
 
+const crowdMatchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/crowd-picks/matches/$planId/$matchId',
+  component: lazyRouteComponent(() => import('./pages/CrowdPickDetailsPage'), 'CrowdMatchPage'),
+});
+
+const crowdSpectatorRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/crowd-picks/spectators/$spectatorId',
+  component: lazyRouteComponent(() => import('./pages/CrowdPickDetailsPage'), 'CrowdSpectatorPage'),
+});
+
 const playerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/players/$playerId',
@@ -312,6 +324,8 @@ const routeTree = rootRoute.addChildren([
   playerRoute,
   headToHeadRoute,
   crowdPicksRoute,
+  crowdMatchRoute,
+  crowdSpectatorRoute,
   tournamentsRoute,
   tournamentRoute,
   eventRoute,

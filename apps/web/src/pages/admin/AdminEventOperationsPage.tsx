@@ -46,6 +46,7 @@ import { poolTitle } from '../../lib/poolFlow';
 import { OpsAttentionDesk } from './OpsAttentionDesk';
 import { describeEmptyMatchDesk, describeOpsEventStatus } from './opsEventStatus';
 import { MainStagePanel } from './MainStagePanel';
+import { AutomaticCrowdPicks } from './AutomaticCrowdPicks';
 
 const terminalOverviewErrors = ['FORBIDDEN', 'UNAUTHORIZED', 'NOT_FOUND', 'BAD_REQUEST'];
 
@@ -350,6 +351,15 @@ export function EventOperationsPanel({
                 setFilter('all');
                 void workspace.openControl('match-desk');
               }}
+            />
+          )}
+          {'crowdPicksAutomatic' in data && data.crowdPicksAutomatic && (
+            <AutomaticCrowdPicks
+              key={data.plan.id}
+              planId={data.plan.id}
+              enabled={data.crowdPicksAutomatic.enabled}
+              disabled={liveDisabled || interrupted}
+              act={act}
             />
           )}
           {!data.sharedDispatch && (

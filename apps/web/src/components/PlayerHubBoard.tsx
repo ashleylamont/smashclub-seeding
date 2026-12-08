@@ -3,6 +3,7 @@ import '../styles/event-board.css';
 import { EventPools, EventBrackets } from './EventNightBoard';
 import { PendingFinals } from './PendingFinals';
 import { MatchCard } from './EventMatchCard';
+import { CrowdMatchPicksLink } from './PublicCrowdPicks';
 import { ResultGraphic } from './ResultGraphic';
 import { confirmedPoolGraphics } from '../lib/resultGraphic';
 import {
@@ -111,6 +112,11 @@ export function PlayerHubBoard({
               <MatchCard
                 key={match.id}
                 match={match}
+                crowdPicksLink={
+                  data.crowdPickMatchIds?.includes(match.id) && (
+                    <CrowdMatchPicksLink planId={data.plan.id} matchId={match.id} />
+                  )
+                }
                 structure={data.plan.structure}
                 nextMatch={board.closed ? undefined : nextMeaningfulMatch(data.matches, match)}
                 station={matchStation(data, match, board.closed).name ?? undefined}

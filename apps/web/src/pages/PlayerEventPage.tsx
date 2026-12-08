@@ -84,7 +84,7 @@ function PlayerEventHubPage({ hub }: { hub: PlayerEventHub }) {
       <div className="player-event-intro">
         <PageHeader title={publicEvent.data?.plan.name ?? 'Your event'} description={description} />
         {data && !empty && <EventProgress data={data} selectedPool={selectedPool} />}
-        <PlayerEventNavigation board={board} nextLabel={nextLabel} />
+        <PlayerEventNavigation board={board} nextLabel={nextLabel} data={data} closed={closed} />
         <EventTwitchPromotion
           data={data}
           closed={closed}
@@ -284,10 +284,15 @@ function playerNextSectionLabel(closed: boolean, data?: PublicEventSnapshot) {
 function PlayerEventNavigation({
   board,
   nextLabel,
+  data,
+  closed,
 }: {
   board: PlayerEventHub['board'];
   nextLabel?: string;
+  data?: PublicEventSnapshot;
+  closed: boolean;
 }) {
+  const picksOpen = !closed && data?.featuredCrowdPick?.status === 'open';
   return (
     <nav className="player-event-nav" aria-label="Event sections">
       <Button asChild>
@@ -296,6 +301,11 @@ function PlayerEventNavigation({
       {nextLabel && (
         <Button asChild>
           <a href="#what-next">{nextLabel}</a>
+        </Button>
+      )}
+      {data?.crowdPicksRehearsal && (
+        <Button asChild variant={picksOpen ? 'primary' : 'default'}>
+          <a href="#crowd-picks">{picksOpen ? 'Make a Crowd Pick' : 'Crowd Picks'}</a>
         </Button>
       )}
       {(board?.sections ?? ['pools', 'brackets', 'results']).map((section) => (

@@ -47,3 +47,35 @@
 .crowd-picks-odds {
   padding-inline-start: var(--s4);
 }
+.crowd-picks-history {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding-inline-start: var(--s4);
+  overflow-wrap: anywhere;
+}
+.crowd-picks-history span {
+  display: block;
+}
+
+.crowd-supporters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+  overflow-wrap: anywhere;
+}
+.crowd-supporters ul {
+  margin-block: var(--s2);
+  padding-inline-start: var(--s4);
+}
+.crowd-supporters p {
+  margin-block: var(--s1);
+}
+.crowd-supporters a,
+.crowd-picks-history a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+#profile-crowd-picks-heading {
+  scroll-margin-block-start: calc(var(--nav-h, 0px) + var(--s3));
+}

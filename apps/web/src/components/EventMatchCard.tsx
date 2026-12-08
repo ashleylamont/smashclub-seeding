@@ -12,6 +12,7 @@ export function MatchCard({
   structure,
   canPreviewMatchPlayer,
   profileMemberNames,
+  crowdPicksLink,
 }: {
   match: LiveMatch;
   station?: string;
@@ -19,6 +20,7 @@ export function MatchCard({
   structure?: string;
   canPreviewMatchPlayer?: MatchPlayerPreview;
   profileMemberNames?: Readonly<Record<string, string>>;
+  crowdPicksLink?: React.ReactNode;
 }) {
   const presentation = matchPresentation(match);
   const linked = linkedFinalCaption(match);
@@ -78,6 +80,7 @@ export function MatchCard({
         </p>
       )}
       {presentation.status && <span className="event-match-status">{presentation.status}</span>}
+      {crowdPicksLink}
     </article>
   );
 }

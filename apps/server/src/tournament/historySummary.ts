@@ -273,6 +273,12 @@ function describeDispatchCommand(
         summary: `${pairing} · ${station(command.stationId)}${command.callLocation ? ` · ${command.callLocation}` : ''}`,
       };
     }
+    case 'configureCrowdPicks':
+      return {
+        category: 'broadcast' as const,
+        title: command.enabled ? 'Automatic Crowd Picks enabled' : 'Automatic Crowd Picks disabled',
+        summary: 'Crowd Picks settings',
+      };
     case 'featureCrowdPick':
       return {
         category: 'broadcast' as const,

@@ -3,6 +3,10 @@ import { trpc } from './trpc';
 
 export type PublicEventNight = Awaited<ReturnType<typeof trpc.eventOps.publicEvents.query>>[number];
 
+export function hasOpenCrowdPicks(event: PublicEventNight) {
+  return 'crowdPicksOpen' in event && event.crowdPicksOpen === true;
+}
+
 /**
  * Publication alone is not a start signal. Require open play and a scheduled
  * start within the last 24 hours, so prelocked future draws and forgotten open
@@ -23,9 +27,10 @@ export function liveEventNights(
 }
 
 /** Share discovery and refresh policy between the homepage and event directory. */
-export function usePublicEventNights() {
+export function usePublicEventNights(enabled = true) {
   return useQuery({
     queryKey: ['publicEventNights'],
+    enabled,
     queryFn: () => trpc.eventOps.publicEvents.query(),
     refetchInterval: 15_000,
     retry: false,

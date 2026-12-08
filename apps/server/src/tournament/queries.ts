@@ -32,7 +32,7 @@ import { nativeEvent, reportViews, type NativeEventApi } from './api';
 import { missingMainsByMatch } from './matchMains';
 import { finalizationBlocker } from './results';
 import { crowdPicksEnabled } from '../env';
-import { crowdPicksDesk } from './crowdPicks';
+import { crowdPicksDesk, openCrowdPick, supportsCrowdPicks } from './crowdPicks';
 
 export async function nativeOverview(api: NativeEventApi) {
   const { ctx, planId } = api;
@@ -96,6 +96,10 @@ export async function nativeOverview(api: NativeEventApi) {
     ),
     poolDrawPauseBlocker: poolDrawPauseBlocker(state),
     crowdPicksDesk: crowdPicksEnabled(ctx.env) ? crowdPicksDesk(state) : null,
+    crowdPicksAutomatic:
+      crowdPicksEnabled(ctx.env) && supportsCrowdPicks(state) && state.lifecycle === 'locked'
+        ? { enabled: Boolean(state.settings.automaticCrowdPicks) }
+        : null,
     finalization:
       state.lifecycle === 'locked'
         ? (finalizationBlocker(state) ?? { kind: 'ready' as const })
@@ -198,6 +202,7 @@ export async function nativePublicEvents(
       bracketMode: 'native' as const,
       competitionFormat: state.baseline!.competitionFormat ?? 'singles',
       drawPaused: state.lifecycle === 'unlocked',
+      ...(crowdPicksEnabled(ctx.env) && openCrowdPick(state) && { crowdPicksOpen: true }),
       ...publicTwitchPromotion(twitch, nativeBroadcastOpen(state)),
     });
   }

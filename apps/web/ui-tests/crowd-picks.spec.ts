@@ -218,12 +218,27 @@ test('keeps picks free by default and pays more for the less likely winner on a 
   ]);
 });
 
-test('shows signed-out spectators where to join from a featured event', async ({ page }) => {
+test('shows signed-out spectators the crowd choices before they join', async ({ page }) => {
   const fixture = await mockEvent(page);
+  const matchId = fixture.snapshot.matches[0]!.id;
+  fixture.responses['eventOps.crowdPicks.match'] = {
+    eventName: fixture.snapshot.plan.name,
+    status: 'open',
+    sides: [
+      {
+        name: names[0],
+        legacyCount: 3,
+        pickers: [{ kind: 'spectator', name: 'Spectator AA1234', id: 'aa123456789abcdef0000000' }],
+      },
+      { name: names[1], legacyCount: 0, pickers: [] },
+    ],
+  };
   fixture.responses['eventOps.snapshot'] = {
     ...fixture.snapshot,
     crowdPicksRehearsal: true,
+    crowdPickMatchIds: [matchId],
     featuredCrowdPick: {
+      matchId,
       status: 'open',
       source: 'forecast',
       sides: [
@@ -234,6 +249,8 @@ test('shows signed-out spectators where to join from a featured event', async ({
   };
   await page.goto(`/play/${PLAN_ID}`);
   const card = page.getByRole('region', { name: 'Crowd Picks' });
+  await page.getByRole('link', { name: 'Make a Crowd Pick' }).click();
+  await expect(page).toHaveURL(/#crowd-picks$/);
   await expect(card.getByRole('link', { name: 'Sign in to pick' })).toHaveAttribute(
     'href',
     `/login?crowdPicks=${PLAN_ID}`,
@@ -242,6 +259,12 @@ test('shows signed-out spectators where to join from a featured event', async ({
   await card.getByRole('button', { name: 'Odds and crowd picks' }).click();
   await expect(card).toContainText('4 picks');
   await expect(card).toContainText(names[0]!);
+  await card.getByRole('button', { name: 'Who picked whom' }).click();
+  await expect(card.getByRole('link', { name: 'Spectator AA1234' })).toBeVisible();
+  await expect(card.getByRole('link', { name: 'View match picks' })).toHaveAttribute(
+    'href',
+    `/crowd-picks/matches/${PLAN_ID}/${matchId}`,
+  );
   expect(fixture.unexpected).toEqual([]);
 });
 
@@ -259,6 +282,103 @@ test('the Crowd Picks link keeps the event’s linked-player context', async ({ 
 
   await page.goto(`/play/${PLAN_ID}#crowd-picks`);
   await expect(page.getByText('Your linked profile:')).toContainText(player.player1Name!);
-  await expect(page.locator('#crowd-picks')).toBeAttached();
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Event sections' })
+      .getByRole('link', { name: 'Crowd Picks' }),
+  ).toHaveAttribute('href', '#crowd-picks');
+  await expect(page.getByRole('region', { name: 'Crowd Picks' })).toContainText(
+    'No picks open right now',
+  );
+  expect(fixture.unexpected).toEqual([]);
+});
+
+test('a spectator can pick for free and follow the result after the next window opens', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fixture = await mockEvent(page, { role: 'player' });
+  fixture.responses['eventOps.snapshot'] = { ...fixture.snapshot, crowdPicksRehearsal: true };
+  const match = {
+    matchId: crypto.randomUUID(),
+    player1: { id: crypto.randomUUID(), name: 'Moss' },
+    player2: { id: crypto.randomUUID(), name: 'Cloud' },
+    canPick: true,
+    ownPick: null as string | null,
+    winnerId: null as string | null,
+    closedAt: null as number | null,
+    status: 'open',
+    market: evenMarket,
+  };
+  const featured = [match];
+  const tally = { correct: 0, decided: 0 };
+  fixture.queryResponses.set('eventOps.crowdPicks.view', () => ({ featured, tally, wallet: null }));
+  const attempts: unknown[] = [];
+  fixture.mutationResponses.set('eventOps.crowdPicks.pick', (input) => {
+    attempts.push(input);
+    match.ownPick = match.player1.id;
+    match.canPick = false;
+    return null;
+  });
+  await page.goto(`/play/${PLAN_ID}#crowd-picks`);
+  const card = page.getByRole('region', { name: 'Crowd Picks' });
+  await expect(card.getByRole('switch')).toHaveCount(0);
+  await card.getByRole('button', { name: 'Moss' }).click();
+  await expect(card).toContainText('Pick saved for Moss');
+  expect(attempts).toEqual([
+    {
+      planId: PLAN_ID,
+      matchId: match.matchId,
+      entrantId: match.player1.id,
+      requestId: expect.any(String),
+      publicChoice: true,
+    },
+  ]);
+  featured.push({
+    ...match,
+    matchId: crypto.randomUUID(),
+    canPick: true,
+    ownPick: null,
+    player1: { id: crypto.randomUUID(), name: 'Rain' },
+    player2: { id: crypto.randomUUID(), name: 'Sun' },
+  });
+  match.closedAt = Date.now();
+  match.status = 'settled';
+  match.winnerId = match.player1.id;
+  tally.decided = tally.correct = 1;
+  await expect(card.getByRole('button', { name: 'Rain' })).toBeEnabled();
+  await card.getByRole('button', { name: 'Your recent picks' }).click();
+  await expect(card.getByText('You picked Moss · Moss won')).toBeVisible();
+  await card.screenshot({ path: info.outputPath('spectator-picks.png') });
+  expect(fixture.unexpected).toEqual([]);
+});
+
+test('the Run desk can turn on automatic Crowd Picks', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fixture = await mockEvent(page, { role: 'admin' });
+  const automatic = { enabled: false };
+  fixture.responses['eventOps.overview'] = {
+    ...fixture.overview,
+    crowdPicksAutomatic: automatic,
+  };
+  const attempts: unknown[] = [];
+  fixture.mutationResponses.set('eventOps.crowdPicks.configure', (input) => {
+    attempts.push(input);
+    automatic.enabled = true;
+    return null;
+  });
+  await page.goto(`/operate/${PLAN_ID}?view=run`);
+  const toggle = page.getByRole('switch', { name: 'Open Crowd Picks automatically' });
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  expect(attempts).toEqual([{ planId: PLAN_ID, enabled: true, requestId: expect.any(String) }]);
+  const panel = page.getByRole('region', { name: 'Crowd Picks' });
+  await expect(panel.getByRole('link', { name: 'View Crowd Picks' })).toHaveAttribute(
+    'href',
+    `/play/${PLAN_ID}#crowd-picks`,
+  );
+  await panel.screenshot({ path: info.outputPath('automatic-crowd-picks.png') });
   expect(fixture.unexpected).toEqual([]);
 });
