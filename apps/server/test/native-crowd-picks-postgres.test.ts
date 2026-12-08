@@ -88,6 +88,7 @@ it('serializes submissions and play across independent Act runtimes', async () =
     planId,
     matchId: match.id,
     entrantId: match.player1Id!,
+    publicChoice: true as const,
     requestId: crypto.randomUUID(),
   };
   const stake = { stake: 1, grossTenths: 19, quoteRevision: 0 } as const;

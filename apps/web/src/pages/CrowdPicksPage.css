@@ -3,12 +3,20 @@
   gap: var(--s4);
 }
 
+.crowd-picks-open,
 .crowd-standings-board {
   display: grid;
   min-width: 0;
   gap: var(--s2);
 }
 
+.crowd-picks-open .btn {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.crowd-picks-open > :is(h2, p),
 .crowd-standings-board > :is(h2, p) {
   margin: 0;
 }
@@ -43,23 +51,4 @@
   display: flex;
   min-height: 44px;
   align-items: center;
-}
-
-.crowd-standings-preference {
-  display: grid;
-  min-width: 0;
-  gap: var(--s2);
-  scroll-margin-block-start: calc(var(--nav-h, 0px) + var(--s3));
-}
-
-.crowd-standings-preference p {
-  margin: 0;
-}
-
-.crowd-standings-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-  min-height: 44px;
 }

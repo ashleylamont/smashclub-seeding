@@ -45,6 +45,7 @@ type EventScoreCardProps = {
   memberNames?: Readonly<Record<string, string>>;
   playedCharacters?: SetCharacterPick[];
   lateReport?: React.ReactNode;
+  crowdPicksLink?: React.ReactNode;
   recordedOnly?: boolean;
   canPreviewMatchPlayer?: MatchPlayerPreview;
   profileMemberNames?: Readonly<Record<string, string>>;
@@ -121,6 +122,7 @@ function ScoreCard({
   memberNames,
   playedCharacters,
   lateReport,
+  crowdPicksLink,
   recordedOnly = false,
   canPreviewMatchPlayer,
   profileMemberNames,
@@ -280,6 +282,7 @@ function ScoreCard({
           </p>
         </form>
       )}
+      {crowdPicksLink}
       <ReportedCharacters picks={playedCharacters} players={players} />
       {lateReport}
       {!recordedOnly && match.status !== 'complete' && error && (

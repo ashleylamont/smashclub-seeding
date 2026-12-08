@@ -5,6 +5,7 @@ import { Select, SelectItem } from './ui/Select';
 import { Input } from './ui/Input';
 import { Button } from './ui/Button';
 import { EventScoreCard } from './EventScoreCard';
+import { CrowdMatchPicksLink } from './PublicCrowdPicks';
 import { PlayedCharacterReport } from './PlayedCharacterReport';
 import { scoreReportPlayers } from '../lib/scoreReportPlayers';
 import { PlayerMatchFilter } from './PlayerMatchFilter';
@@ -250,6 +251,11 @@ export function PlayerHubMatches({
               onSubmit={(input) => submitScore(match.id, input)}
               approvalPolicy={!closed && playOpen ? scoreApprovalPolicy(data, match) : 'review'}
               match={match}
+              crowdPicksLink={
+                data.crowdPickMatchIds?.includes(match.id) && (
+                  <CrowdMatchPicksLink planId={data.plan.id} matchId={match.id} />
+                )
+              }
               {...previews}
               memberNames={data.memberNames}
               playedCharacters={data.charactersPlayed?.[match.id]}

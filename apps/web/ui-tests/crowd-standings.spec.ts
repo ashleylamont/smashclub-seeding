@@ -1,6 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { mockEvent, ready } from './fixtures';
+import { mockEvent, PLAN_ID, ready } from './fixtures';
 
 const playerId = 'ac184b5a-fba4-4bc9-9ee9-c1610d3c8373';
 const playerName = 'Returning Player With An Exceptionally Long Tournament Alias';
@@ -14,6 +14,14 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
       const { responses, unexpected } = await mockEvent(page);
+      responses['eventOps.publicEvents'] = [
+        {
+          id: PLAN_ID,
+          name: 'The weekly tournament',
+          status: 'underway',
+          crowdPicksOpen: true,
+        },
+      ];
       responses['crowdStandings.leaderboard'] = {
         enabled: true,
         entries: [
@@ -28,6 +36,21 @@ for (const theme of ['light', 'dark'] as const) {
         ],
         minimum: 8,
         window: 12,
+      };
+      responses['crowdStandings.history'] = {
+        name: playerName,
+        picks: [
+          {
+            planId: PLAN_ID,
+            matchId: 'ac184b5a-fba4-4bc9-9ee9-c1610d3c8374',
+            eventName: 'The weekly tournament',
+            eventDate: '2026-10-04T00:00:00Z',
+            player1: 'Moss',
+            player2: 'Cloud',
+            choice: 'Cloud',
+            outcome: 'pending',
+          },
+        ],
       };
       responses['public.player'] = {
         player: {
@@ -48,6 +71,11 @@ for (const theme of ['light', 'dark'] as const) {
 
       await page.goto('/crowd-picks');
       await expect(page.getByRole('heading', { name: 'Crowd Picks', level: 1 })).toBeVisible();
+      await expect(
+        page
+          .getByRole('region', { name: 'Open picks' })
+          .getByRole('link', { name: 'The weekly tournament' }),
+      ).toHaveAttribute('href', `/play/${PLAN_ID}#crowd-picks`);
       const instructions = page.getByRole('button', { name: 'How to play' });
       await instructions.focus();
       await page.keyboard.press('Space');
@@ -74,6 +102,8 @@ for (const theme of ['light', 'dark'] as const) {
       const profile = page.getByRole('region', { name: 'Crowd Picks' });
       await expect(profile).toContainText('7 of 9');
       await expect(profile).toContainText('Rank 1');
+      await profile.getByRole('button', { name: 'Public pick history (1)' }).click();
+      await expect(profile.getByText('Picked Cloud · Awaiting result')).toBeVisible();
       await expect(profile.getByRole('link', { name: 'Crowd Picks leaderboard' })).toBeVisible();
       await ready(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -84,33 +114,58 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-test('lets a spectator turn off the public default and later share again', async ({ page }) => {
-  const { responses, queryResponses, mutationResponses, unexpected } = await mockEvent(page, {
-    role: 'player',
-  });
-  let visible = true;
-  responses['crowdStandings.leaderboard'] = { enabled: true, minimum: 8, window: 12, entries: [] };
-  queryResponses.set('crowdStandings.preference', () => ({
-    enabled: true,
-    eligible: true,
-    visible,
-  }));
-  mutationResponses.set('crowdStandings.setPreference', (input) => {
-    visible = (input as { visible: boolean }).visible;
-    return { visible };
-  });
-
-  await page.setViewportSize({ width: 390, height: 360 });
-  await page.goto('/crowd-picks#crowd-picks-visibility');
-  const preference = page.getByRole('switch', { name: 'Show my Crowd Picks stats publicly' });
-  await expect(preference).toHaveAttribute('aria-checked', 'true');
-  await expect(preference).toBeInViewport();
-  await preference.focus();
-  await page.keyboard.press('Space');
-  await expect(preference).toHaveAttribute('aria-checked', 'false');
-  await preference.focus();
-  await page.keyboard.press('Space');
-  await expect(preference).toHaveAttribute('aria-checked', 'true');
+test('anyone can see which side each person picked and follow their history', async ({
+  page,
+}, info) => {
+  const { responses, unexpected } = await mockEvent(page);
+  const matchId = 'ac184b5a-fba4-4bc9-9ee9-c1610d3c8374';
+  const spectatorId = 'aa123456789abcdef0000000';
+  responses['eventOps.crowdPicks.match'] = {
+    eventName: 'The weekly tournament',
+    status: 'open',
+    sides: [
+      {
+        name: 'Moss',
+        legacyCount: 1,
+        pickers: [{ kind: 'player', id: playerId, name: playerName }],
+      },
+      {
+        name: 'Cloud',
+        legacyCount: 0,
+        pickers: [{ kind: 'spectator', id: spectatorId, name: 'Spectator AA1234' }],
+      },
+    ],
+  };
+  responses['crowdStandings.history'] = {
+    name: 'Spectator AA1234',
+    picks: [
+      {
+        planId: PLAN_ID,
+        matchId,
+        eventName: 'The weekly tournament',
+        eventDate: '2026-10-04T00:00:00Z',
+        player1: 'Moss',
+        player2: 'Cloud',
+        choice: 'Cloud',
+        outcome: 'pending',
+      },
+    ],
+  };
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`/crowd-picks/matches/${PLAN_ID}/${matchId}`);
+  await expect(page.getByText('1 earlier pick', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: playerName })).toHaveAttribute(
+    'href',
+    `/players/${playerId}#profile-crowd-picks-heading`,
+  );
+  await ready(page);
+  expect(
+    (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations,
+  ).toEqual([]);
+  await page.screenshot({ path: info.outputPath('public-match-picks.png') });
+  await page.getByRole('link', { name: 'Spectator AA1234' }).click();
+  await expect(page.getByRole('heading', { name: 'Spectator AA1234' })).toBeVisible();
+  await expect(page.getByText('Picked Cloud · Awaiting result')).toBeVisible();
   expect(unexpected).toEqual([]);
 });
 

@@ -6,6 +6,7 @@ import { loadEnv } from '../src/env';
 import { RecomputeTrigger } from '../src/recompute/trigger';
 import { mergePlayers } from '../src/players/merge';
 import { createNativeRuntime, type NativeRuntime } from '../src/tournament/runtime';
+import { settledPublicCrowdPicks } from '../src/tournament/crowdPicks';
 import { appRouter } from '../src/trpc/router';
 import { nativeAdmin, seedNativeDraft } from './helpers/nativeLiveFixture';
 import { createTestDb } from './helpers/testDb';
@@ -72,15 +73,20 @@ describe('Crowd Picks API', () => {
     return { planId, match, feature, command };
   }
 
-  async function claim(playerId: string) {
+  async function spectatorAccount() {
     const id = crypto.randomUUID();
     const actor = { id, email: `${id}@example.test`, name: 'Spectator', role: 'user' } as const;
     await db.insert(user).values(actor);
-    await db.insert(playerClaims).values({ userId: id, playerId, status: 'approved' });
     return actor;
   }
 
-  it('gates the whole API and requires a verified identity outside the featured set', async () => {
+  async function claim(playerId: string) {
+    const actor = await spectatorAccount();
+    await db.insert(playerClaims).values({ userId: actor.id, playerId, status: 'approved' });
+    return actor;
+  }
+
+  it('gates the API and supports free spectator picks while excluding linked entrants', async () => {
     const { planId, feature, match } = await setup();
     const admin = caller(nativeAdmin).eventOps.crowdPicks;
     await expect(
@@ -103,10 +109,35 @@ describe('Crowd Picks API', () => {
       planId,
       matchId: match.id,
       entrantId: match.player2Id!,
+      publicChoice: true as const,
       requestId: crypto.randomUUID(),
     };
     await expect(entrant.pick(pick)).rejects.toMatchObject({ code: 'CONFLICT' });
-    await expect(admin.pick(pick)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const spectator = caller(await spectatorAccount()).eventOps.crowdPicks;
+    await expect(
+      spectator.pick({ ...pick, wager: { stake: 1, grossTenths: 19, quoteRevision: 0 } }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await spectator.pick(pick);
+    await spectator.pick(pick);
+    await expect(spectator.pick({ ...pick, requestId: crypto.randomUUID() })).rejects.toMatchObject(
+      { code: 'CONFLICT' },
+    );
+    expect(await spectator.view({ planId })).toMatchObject({
+      wallet: null,
+      featured: [{ ownPick: match.player2Id, canPick: false }],
+    });
+    const matchPicks = await caller(null).eventOps.crowdPicks.match({ planId, matchId: match.id });
+    const publicSpectator = matchPicks!.sides[1]!.pickers[0]!;
+    expect(publicSpectator).toMatchObject({
+      kind: 'spectator',
+      name: expect.stringMatching(/^Spectator /),
+    });
+    expect(JSON.stringify(matchPicks)).not.toContain('requestId');
+    const history = await caller(null).crowdStandings.history({ spectatorId: publicSpectator.id });
+    expect(history).toMatchObject({
+      name: publicSpectator.name,
+      picks: [{ planId, matchId: match.id, outcome: 'pending' }],
+    });
     expect((await entrant.view({ planId })).featured[0]).toMatchObject({
       status: 'open',
       ownPick: null,
@@ -119,7 +150,8 @@ describe('Crowd Picks API', () => {
     const off = caller(nativeAdmin, false, true).eventOps;
     const outsider = caller(await claim(match.player1Id!), null, true).eventOps;
     const desk = () => admin.overview({ planId });
-    expect(await admin.snapshot({ planId })).not.toHaveProperty('crowdPicksRehearsal');
+    expect(await admin.snapshot({ planId })).toHaveProperty('crowdPicksRehearsal', true);
+    expect(await admin.snapshot({ planId })).not.toHaveProperty('featuredCrowdPick');
     expect(await desk()).toMatchObject({
       crowdPicksDesk: {
         latest: null,
@@ -172,6 +204,114 @@ describe('Crowd Picks API', () => {
     });
   });
 
+  it('rotates automatic picks through pools and finals with only ordinary stations', async () => {
+    const planId = await seedNativeDraft(db);
+    await runtime.lock(nativeAdmin, planId);
+    const admin = caller(nativeAdmin).eventOps;
+    const publicApi = caller(null).eventOps;
+    const spectator = caller(await spectatorAccount()).eventOps.crowdPicks;
+    const send = (command: Parameters<typeof admin.live.command>[0]['command']) =>
+      admin.live.command({ planId, requestId: crypto.randomUUID(), command });
+    const score = (match: Awaited<ReturnType<typeof runtime.state>>['matches'][number]) =>
+      send({
+        kind: 'score',
+        matchId: match.id,
+        expectedRevision: match.revision,
+        outcome: 'played',
+        score1: 2,
+        score2: 0,
+      });
+
+    await send({
+      kind: 'configureDispatch',
+      capacity: 1,
+      reservedStationIds: [],
+      expectedResourceRevision: (await runtime.state(planId)).settings.resourceRevision,
+    });
+    const enable = { planId, enabled: true, requestId: crypto.randomUUID() };
+    await expect(spectator.configure(enable)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await admin.crowdPicks.configure(enable);
+    await admin.crowdPicks.configure(enable);
+    const initial = await runtime.state(planId);
+    const [first] = initial.crowdFeatures!;
+    expect(first).toMatchObject({ stationId: null, closedAt: null });
+    const pairing = initial.matches.find((match) => match.id === first!.matchId)!;
+    expect(pairing.stage).toBe('group');
+    expect(await publicApi.publicEvents()).toContainEqual(
+      expect.objectContaining({
+        id: planId,
+        crowdPicksOpen: true,
+      }),
+    );
+    await spectator.pick({
+      planId,
+      matchId: pairing.id,
+      entrantId: pairing.player1Id!,
+      publicChoice: true as const,
+      requestId: crypto.randomUUID(),
+    });
+    await send({
+      kind: 'dispatch',
+      matchId: pairing.id,
+      stationId: null,
+      callOnly: true,
+      expectedRevision: pairing.revision,
+      expectedResourceRevision: initial.settings.resourceRevision,
+    });
+    expect((await spectator.view({ planId })).featured[0]).toMatchObject({ status: 'open' });
+    const called = await runtime.state(planId);
+    await send({
+      kind: 'beginPlay',
+      matchId: pairing.id,
+      expectedRevision: pairing.revision,
+      expectedResourceRevision: called.settings.resourceRevision,
+    });
+    const playing = await runtime.state(planId);
+    const featured = (await spectator.view({ planId })).featured;
+    expect(featured.map(({ status }) => status)).toEqual(['locked', 'open']);
+    expect(playing.matches.find((match) => match.id === pairing.id)?.started).toBe(true);
+    await score(playing.matches.find((match) => match.id === pairing.id)!);
+    expect((await spectator.view({ planId })).tally).toEqual({ decided: 1, correct: 1 });
+    expect(settledPublicCrowdPicks(await runtime.state(planId))).toEqual([]);
+
+    for (const match of (await runtime.state(planId)).matches.filter(
+      (match) => match.status === 'ready',
+    ))
+      await score(match);
+    for (const pool of (await runtime.state(planId)).pools) {
+      const current = await runtime.state(planId);
+      await send({
+        kind: 'placements',
+        poolId: pool.id,
+        order: pool.entrantIds,
+        expectedRevision: pool.revision,
+        matchRevisions: Object.fromEntries(
+          current.matches
+            .filter((match) => match.poolId === pool.id)
+            .map((match) => [match.id, match.revision]),
+        ),
+      });
+    }
+    await send({ kind: 'drawFinals' });
+    const finals = await runtime.state(planId);
+    const active = finals.crowdFeatures!.filter((feature) => feature.closedAt === null);
+    expect(active).toHaveLength(1);
+    const finalsMatch = finals.matches.find((match) => match.id === active[0]!.matchId)!;
+    expect(['main', 'consolation']).toContain(finalsMatch.stage);
+    await admin.crowdPicks.configure({ ...enable, enabled: false, requestId: crypto.randomUUID() });
+    await score(finalsMatch);
+    expect(
+      (await runtime.state(planId)).crowdFeatures!.filter(({ closedAt }) => closedAt === null),
+    ).toHaveLength(0);
+    expect(await publicApi.publicEvents()).not.toContainEqual(
+      expect.objectContaining({
+        id: planId,
+        crowdPicksOpen: true,
+      }),
+    );
+    expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
+  });
+
   it('allows a called pairing, locks on actual play, and projects the current official winner', async () => {
     const { planId, command, feature, match } = await setup();
     const state = await runtime.state(planId);
@@ -192,11 +332,13 @@ describe('Crowd Picks API', () => {
       planId,
       matchId: match.id,
       entrantId: match.player1Id!,
+      publicChoice: true as const,
       requestId: crypto.randomUUID(),
     };
     await picker.pick(pick);
     const publicSnapshot = await caller(null).eventOps.snapshot({ planId });
     expect(publicSnapshot.featuredCrowdPick).toEqual({
+      matchId: match.id,
       status: 'open',
       source: expect.stringMatching(/forecast|even/),
       sides: [
@@ -252,6 +394,7 @@ describe('Crowd Picks API', () => {
       planId,
       matchId: match.id,
       entrantId: match.player1Id!,
+      publicChoice: true as const,
       requestId: crypto.randomUUID(),
     };
     await picker.pick(pick);
@@ -292,6 +435,7 @@ describe('Crowd Picks API', () => {
       planId,
       matchId: match.id,
       entrantId: match.player1Id!,
+      publicChoice: true as const,
       requestId: crypto.randomUUID(),
     };
     await first.pick(pick);
@@ -328,6 +472,7 @@ describe('Crowd Picks API', () => {
       planId,
       matchId: match.id,
       entrantId: match.player1Id!,
+      publicChoice: true as const,
       requestId: crypto.randomUUID(),
     };
     const first = { ...pick, wager: { stake: 1, grossTenths: 19, quoteRevision: 0 } } as const;
@@ -351,6 +496,7 @@ describe('Crowd Picks API', () => {
     await b!.pick({
       ...pick,
       entrantId: match.player2Id!,
+      publicChoice: true as const,
       requestId: crypto.randomUUID(),
       wager: { stake: 3, grossTenths: gross, quoteRevision: market.revision },
     });

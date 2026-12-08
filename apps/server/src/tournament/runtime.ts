@@ -247,7 +247,11 @@ export function createNativeRuntime(
     if (!['score', 'dispatch', 'submitCrowdPick'].includes(parsed.kind))
       await requireOperator(readDb, planId, actor);
     await transfer(planId, readDb);
-    if (parsed.kind === 'featureCrowdPick' || parsed.kind === 'submitCrowdPick') {
+    if (
+      parsed.kind === 'featureCrowdPick' ||
+      parsed.kind === 'submitCrowdPick' ||
+      (parsed.kind === 'configureCrowdPicks' && parsed.enabled)
+    ) {
       // Save the lookup before appending. An interrupted or rejected open can
       // leave a candidate, but only current Act facts can contribute results.
       await readDb.insert(crowdPickPlans).values({ eventPlanId: planId }).onConflictDoNothing();

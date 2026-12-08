@@ -14,7 +14,7 @@ import {
 } from './finalsPreview';
 import { poolOrderStatus } from './poolOrders';
 import { publicCallFact, sharedDispatch } from './dispatch';
-import { publicCrowdPick } from './crowdPicks';
+import { publicCrowdPick, supportsCrowdPicks } from './crowdPicks';
 import { isKnockout, type SetCharacterPick } from '@smashclub/shared';
 import { sameSetCharacterPicks } from '../players/setCharacterPicks';
 import { randomUUID } from 'node:crypto';
@@ -258,13 +258,21 @@ export class NativeEventApi {
       for (const match of snapshot.matches) Object.assign(match, calls.get(match.id));
     }
     const open = nativeBroadcastOpen(state);
+    const crowdPicksAvailable = !privateView && crowdPicksEnabled(this.ctx.env);
     const featuredCrowdPick =
-      !privateView && crowdPicksEnabled(this.ctx.env) && state.crowdFeatures?.length
+      crowdPicksAvailable && state.crowdFeatures?.length
         ? publicCrowdPick(state, new Map(snapshot.entrants.map(({ id, name }) => [id, name])))
         : undefined;
     return {
       ...snapshot,
-      ...(featuredCrowdPick && { crowdPicksRehearsal: true, featuredCrowdPick }),
+      ...(crowdPicksAvailable &&
+        (featuredCrowdPick || (open && supportsCrowdPicks(state))) && {
+          crowdPicksRehearsal: true,
+          ...(featuredCrowdPick && {
+            featuredCrowdPick,
+            crowdPickMatchIds: state.crowdFeatures!.map(({ matchId }) => matchId),
+          }),
+        }),
       publicCode: this.publicCode,
       ...publicTwitchPromotion(twitch, open),
       ...publicBroadcastPresentation(presentation, open),

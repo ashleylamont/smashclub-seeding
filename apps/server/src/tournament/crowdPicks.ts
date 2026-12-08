@@ -1,4 +1,4 @@
-import { dispatchAvailability, dispatchContext, sharedDispatch } from './dispatch';
+import { dispatchAvailability, dispatchContext, dispatchQueue, sharedDispatch } from './dispatch';
 import { requireFact } from './facts';
 import { crowdMarket } from './crowdMarket';
 import type { CommandEnvelope, Match, TournamentState } from './schemas';
@@ -6,7 +6,16 @@ import type { CommandEnvelope, Match, TournamentState } from './schemas';
 type Feature = NonNullable<TournamentState['crowdFeatures']>[number];
 
 export const isCrowdPicksCommand = (kind: string) =>
-  kind === 'featureCrowdPick' || kind === 'withdrawCrowdPick' || kind === 'submitCrowdPick';
+  kind === 'configureCrowdPicks' ||
+  kind === 'featureCrowdPick' ||
+  kind === 'withdrawCrowdPick' ||
+  kind === 'submitCrowdPick';
+
+export function supportsCrowdPicks(state: TournamentState) {
+  return Boolean(
+    state.settings.published && state.baseline && state.baseline.competitionFormat !== 'doubles',
+  );
+}
 
 function playedOrReported(state: TournamentState, match: Match) {
   return (
@@ -36,8 +45,58 @@ function crowdStationIds(state: TournamentState, match: Match, context = dispatc
     .map((station) => station.id);
 }
 
-function canOpen(state: TournamentState, match: Match, stationId: string) {
-  return crowdStationIds(state, match).includes(stationId);
+function canOpen(state: TournamentState, match: Match, stationId: string | null) {
+  if (stationId !== null) return crowdStationIds(state, match).includes(stationId);
+  if (state.lifecycle !== 'locked' || !supportsCrowdPicks(state)) return false;
+  if (match.status === 'playing' && match.callSequence !== undefined) return true;
+  return (
+    match.status === 'ready' &&
+    dispatchAvailability(state, match).reasons.every(({ code }) => code === 'capacity_full')
+  );
+}
+
+export function advanceCrowdPicks(state: TournamentState, at: number) {
+  if (
+    !state.settings.automaticCrowdPicks ||
+    state.lifecycle !== 'locked' ||
+    !supportsCrowdPicks(state)
+  )
+    return;
+  const features = state.crowdFeatures ?? [];
+  const active = features.find((feature) => feature.closedAt === null);
+  if (active) {
+    if (active.stationId !== null) return;
+    const match = state.matches.find((row) => row.id === active.matchId);
+    if (match && canOpen(state, match, null)) return;
+    active.closedAt = at;
+    active.voidedFor = 'withdrawn';
+  }
+
+  const featured = new Set(features.map(({ matchId }) => matchId));
+  const matches = new Map(state.matches.map((match) => [match.id, match]));
+  for (const row of dispatchQueue(state)) {
+    const match = matches.get(row.matchId)!;
+    const ready =
+      match.status === 'ready' && row.reasons.every(({ code }) => code === 'capacity_full');
+    const called = row.state === 'called' && match.callSequence !== undefined;
+    if (
+      (!ready && !called) ||
+      !match.player1Id ||
+      !match.player2Id ||
+      match.skipped ||
+      featured.has(match.id) ||
+      playedOrReported(state, match)
+    )
+      continue;
+    (state.crowdFeatures ??= []).push({
+      matchId: match.id,
+      player1Id: match.player1Id,
+      player2Id: match.player2Id,
+      stationId: null,
+      closedAt: null,
+    });
+    return;
+  }
 }
 
 function crowdOutcome(feature: Feature, match: Match | undefined) {
@@ -49,7 +108,7 @@ function crowdOutcome(feature: Feature, match: Match | undefined) {
   return { voided, winnerId };
 }
 
-function featureStatus(
+export function featureStatus(
   state: TournamentState,
   feature: Feature,
   match: Match | undefined,
@@ -61,6 +120,17 @@ function featureStatus(
   return match && canOpen(state, match, feature.stationId) ? 'open' : 'paused';
 }
 
+export function openCrowdPick(state: TournamentState) {
+  const feature = state.crowdFeatures?.find((row) => row.closedAt === null);
+  return feature
+    ? featureStatus(
+        state,
+        feature,
+        state.matches.find(({ id }) => id === feature.matchId),
+      ) === 'open'
+    : false;
+}
+
 /** Only aggregate market data belongs in the unauthenticated event snapshot. */
 export function publicCrowdPick(state: TournamentState, names: ReadonlyMap<string, string>) {
   const features = state.crowdFeatures ?? [];
@@ -70,6 +140,7 @@ export function publicCrowdPick(state: TournamentState, names: ReadonlyMap<strin
   const picks = state.crowdPicks?.filter((pick) => pick.matchId === feature.matchId) ?? [];
   const market = crowdMarket(feature.forecast?.seedBps ?? 5000, feature.player1Id, picks);
   return {
+    matchId: feature.matchId,
     status: featureStatus(state, feature, match),
     source: feature.forecast?.source ?? 'even',
     sides: market.sides.map(({ picks, stakedTenths, probabilityBps }, index) => ({
@@ -135,19 +206,22 @@ export function settledPublicCrowdPicks(state: TournamentState) {
     if (!winnerId || match?.completedAt == null) continue;
     decisions.set(feature.matchId, { winnerId, completedAt: match.completedAt });
   }
-  return (state.crowdPicks ?? []).flatMap(({ matchId, actorId, playerId, entrantId }) => {
-    const decision = decisions.get(matchId);
-    if (!decision) return [];
-    return [
-      {
-        matchId,
-        actorId,
-        playerId,
-        completedAt: decision.completedAt,
-        correct: decision.winnerId === entrantId,
-      },
-    ];
-  });
+  return (state.crowdPicks ?? []).flatMap(
+    ({ matchId, actorId, playerId, entrantId, publicChoice }) => {
+      const decision = decisions.get(matchId);
+      if (!decision || playerId === null) return [];
+      return [
+        {
+          matchId,
+          actorId,
+          playerId,
+          completedAt: decision.completedAt,
+          ...(publicChoice && { publicChoice }),
+          correct: decision.winnerId === entrantId,
+        },
+      ];
+    },
+  );
 }
 
 function availableTenths(state: TournamentState, playerIds: ReadonlySet<string>) {
@@ -161,7 +235,7 @@ function availableTenths(state: TournamentState, playerIds: ReadonlySet<string>)
   );
   let balance = 300 + (participated ? 30 : 0);
   for (const pick of state.crowdPicks ?? []) {
-    if (!pick.wager || !playerIds.has(pick.playerId)) continue;
+    if (!pick.wager || !pick.playerId || !playerIds.has(pick.playerId)) continue;
     const feature = state.crowdFeatures?.find((row) => row.matchId === pick.matchId);
     if (!feature) continue;
     const match = state.matches.find((row) => row.id === pick.matchId);
@@ -175,6 +249,11 @@ function availableTenths(state: TournamentState, playerIds: ReadonlySet<string>)
 
 export function decideCrowdPicks(state: TournamentState, envelope: CommandEnvelope) {
   const command = envelope.command;
+  if (command.kind === 'configureCrowdPicks') {
+    requireFact(supportsCrowdPicks(state), 'Publish a singles tournament to open Crowd Picks.');
+    state.settings.automaticCrowdPicks = command.enabled;
+    return;
+  }
   if (command.kind === 'featureCrowdPick') {
     const match = state.matches.find((row) => row.id === command.matchId);
     requireFact(
@@ -226,7 +305,12 @@ export function decideCrowdPicks(state: TournamentState, envelope: CommandEnvelo
   );
   const entrants = [feature.player1Id, feature.player2Id];
   requireFact(entrants.includes(command.entrantId), 'Choose one of the featured entrants.');
-  const pickerIds = new Set([command.playerId, ...(envelope.pickIdentityIds ?? [])]);
+  const pickerIds = new Set(envelope.pickIdentityIds);
+  if (command.playerId) pickerIds.add(command.playerId);
+  requireFact(
+    command.playerId || !command.wager,
+    'Link a verified player profile to stake points.',
+  );
   requireFact(
     entrants.every((id) => !pickerIds.has(id)),
     'You cannot pick your own set.',
@@ -235,7 +319,7 @@ export function decideCrowdPicks(state: TournamentState, envelope: CommandEnvelo
     !state.crowdPicks?.some(
       (pick) =>
         pick.matchId === match.id &&
-        (pick.actorId === envelope.actorId || pickerIds.has(pick.playerId)),
+        (pick.actorId === envelope.actorId || (pick.playerId && pickerIds.has(pick.playerId))),
     ),
     'You already have a pick for this set.',
   );
@@ -322,9 +406,10 @@ export function crowdPicksView(
       market: { ...market, source: feature.forecast?.source ?? 'even' },
       canPick: Boolean(
         open &&
-        pickerIds.size &&
         !isEntrant &&
-        !picks.some((pick) => pick.actorId === actorId || pickerIds.has(pick.playerId)),
+        !picks.some(
+          (pick) => pick.actorId === actorId || (pick.playerId && pickerIds.has(pick.playerId)),
+        ),
       ),
     };
   });

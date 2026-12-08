@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { InMemoryStore } from '@rotorsoft/act';
 import { crowdPickPlans, playerClaims, players, user, type Db } from '@smashclub/db';
 import { mergePlayers } from '../src/players/merge';
@@ -54,7 +55,7 @@ describe('public Crowd Picks standings', () => {
       .insert(playerClaims)
       .values({ userId: id, playerId: profile, status: 'approved' })
       .returning({ id: playerClaims.id });
-    return { profile, claimId: link!.id, client: caller(actor) };
+    return { actor, profile, claimId: link!.id, client: caller(actor) };
   }
 
   async function setup() {
@@ -85,11 +86,20 @@ describe('public Crowd Picks standings', () => {
         expectedResourceRevision: state.settings.resourceRevision,
       });
       return {
+        id: match.id,
+        legacyPick: (owner: Awaited<ReturnType<typeof claim>>) =>
+          runtime.command(owner.actor, planId, crypto.randomUUID(), {
+            kind: 'submitCrowdPick',
+            matchId: match.id,
+            entrantId: match.player1Id!,
+            playerId: owner.profile,
+          }),
         pick: (client: ReturnType<typeof caller>, side: 1 | 2 = 1) =>
           client.eventOps.crowdPicks.pick({
             planId,
             matchId: match.id,
             entrantId: (side === 1 ? match.player1Id : match.player2Id)!,
+            publicChoice: true,
             requestId: crypto.randomUUID(),
           }),
         settle: (side: 1 | 2 = 1, revision = match.revision) =>
@@ -143,97 +153,75 @@ describe('public Crowd Picks standings', () => {
         expectedSequence: sequence,
       });
     }
-    return { feature, publish, retire };
+    return { planId, feature, publish, retire };
   }
 
-  it('shares new picks by default and honours corrections, privacy and revocation', async () => {
+  it('shows public picks before play and respects the visibility of earlier picks', async () => {
     const publicClient = caller();
-    const { feature, publish, retire } = await setup();
+    const { planId, feature, publish, retire } = await setup();
     const owner = await claim('Wingnut');
-    const alternate = await claim('Alternate account', owner.profile);
+    await db
+      .update(playerClaims)
+      .set({ crowdPicksVisible: false })
+      .where(eq(playerClaims.id, owner.claimId));
     const target = await claim('New alias');
     const profile = async (playerId = owner.profile) => {
       const view = await publicClient.public.player({ playerId });
       return view && 'crowdPicks' in view ? view.crowdPicks : null;
     };
-    expect(await owner.client.crowdStandings.preference()).toEqual({
-      enabled: true,
-      eligible: true,
-      visible: true,
-    });
-    await expect(
-      caller(nativeAdmin).crowdStandings.setPreference({ visible: true }),
-    ).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
+    const history = (playerId = owner.profile) => publicClient.crowdStandings.history({ playerId });
+    const roster = (matchId: string) => publicClient.eventOps.crowdPicks.match({ planId, matchId });
+
+    const legacy = await feature();
+    await legacy.legacyPick(owner);
+    await legacy.settle();
+    expect(await profile()).toBeNull();
+    expect(await history()).toBeNull();
+    expect((await roster(legacy.id))!.sides[0]).toMatchObject({ legacyCount: 1, pickers: [] });
 
     const played = await feature();
     await played.pick(owner.client);
+    expect((await roster(played.id))!.sides[0]).toMatchObject({
+      pickers: [{ kind: 'player', id: owner.profile, name: 'Wingnut' }],
+      legacyCount: 0,
+    });
+    expect(await history()).toMatchObject({
+      name: 'Wingnut',
+      picks: [{ matchId: played.id, outcome: 'pending' }],
+    });
     await played.settle();
     expect(await profile()).toEqual({ correct: 1, decided: 1, rank: null });
-    await owner.client.crowdStandings.setPreference({ visible: false });
-    expect(await profile()).toBeNull();
-    expect(await alternate.client.crowdStandings.preference()).toMatchObject({ visible: true });
-
-    await owner.client.crowdStandings.setPreference({ visible: true });
-    expect(await profile()).toEqual({ correct: 1, decided: 1, rank: null });
-    expect(await publicClient.crowdStandings.leaderboard()).toEqual({
-      enabled: true,
-      entries: [],
-      minimum: 8,
-      window: 12,
-    });
+    expect((await history())!.picks[0]?.outcome).toBe('correct');
 
     const unplayed = await feature();
     await unplayed.pick(owner.client);
-    expect(await profile()).toEqual({ correct: 1, decided: 1, rank: null });
     await unplayed.forfeit();
     await played.revise();
+    expect((await history())!.picks.map((pick) => pick.outcome)).toEqual(['void', 'missed']);
     expect(await profile()).toEqual({ correct: 0, decided: 1, rank: null });
     await publish(false);
-    expect(await profile()).toBeNull();
+    expect(await history()).toBeNull();
+    await expect(roster(played.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await publish(true);
     expect(await profile()).toEqual({ correct: 0, decided: 1, rank: null });
 
     await db.delete(crowdPickPlans);
-    expect(await profile()).toBeNull();
+    expect(await history()).toBeNull();
     await runtime.recover();
-    expect(await profile()).toEqual({ correct: 0, decided: 1, rank: null });
+    expect((await history())!.picks).toHaveLength(2);
 
-    await owner.client.crowdStandings.setPreference({ visible: false });
-    expect(await profile()).toBeNull();
-    await owner.client.crowdStandings.setPreference({ visible: true });
     await mergePlayers(db, owner.profile, target.profile, runtime);
     expect(await publicClient.public.player({ playerId: owner.profile })).toEqual({
       redirectTo: target.profile,
     });
-    expect(await profile(target.profile)).toEqual({ correct: 0, decided: 1, rank: null });
-
+    expect(await history(target.profile)).toMatchObject({ name: 'New alias' });
     await owner.client.me.withdrawClaim({ claimId: owner.claimId });
+    expect(await history(target.profile)).toBeNull();
     expect(await profile(target.profile)).toBeNull();
-    expect(await owner.client.crowdStandings.preference()).toEqual({
-      enabled: true,
-      eligible: false,
-      visible: false,
-    });
-    await caller(nativeAdmin).admin.resolveClaim({ claimId: owner.claimId, action: 'approved' });
-    expect(await profile(target.profile)).toBeNull();
+    expect((await roster(played.id))!.sides[0]!.pickers[0]!.kind).toBe('spectator');
 
-    await owner.client.me.withdrawClaim({ claimId: owner.claimId });
-    const relink = await owner.client.me.requestClaim({ playerId: target.profile });
-    await caller(nativeAdmin).admin.resolveClaim({ claimId: relink.claimId, action: 'approved' });
-    expect(await owner.client.crowdStandings.preference()).toMatchObject({ visible: false });
-    expect(await profile(target.profile)).toBeNull();
-
-    await owner.client.crowdStandings.setPreference({ visible: true });
-    await caller(nativeAdmin).admin.resolveClaim({ claimId: relink.claimId, action: 'revoked' });
-    expect(await profile(target.profile)).toBeNull();
-    await caller(nativeAdmin).admin.resolveClaim({ claimId: relink.claimId, action: 'approved' });
-    expect(await profile(target.profile)).toBeNull();
-
-    await owner.client.crowdStandings.setPreference({ visible: true });
     await retire();
-    expect(await profile(target.profile)).toBeNull();
+    await expect(roster(played.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('ranks at least eight decided picks, uses the last twelve, and shares ranks for tied scores', async () => {
@@ -241,9 +229,6 @@ describe('public Crowd Picks standings', () => {
     const first = await claim('Ace');
     const second = await claim('Bee');
     const third = await claim('Cee');
-    for (const picker of [first, second, third]) {
-      await picker.client.crowdStandings.setPreference({ visible: true });
-    }
     for (let i = 0; i < 13; i++) {
       const match = await feature();
       await match.pick(first.client, i === 0 ? 2 : 1);
@@ -264,6 +249,9 @@ describe('public Crowd Picks standings', () => {
         { playerId: third.profile, name: 'Cee', correct: 8, decided: 8, rank: 2 },
       ],
     });
+    const history = await anon.crowdStandings.history({ playerId: first.profile });
+    expect(history?.picks).toHaveLength(13);
+    expect(history?.picks.at(-1)?.outcome).toBe('missed');
     expect(await anon.public.player({ playerId: third.profile })).toMatchObject({
       crowdPicks: { correct: 8, decided: 8, rank: 2 },
     });

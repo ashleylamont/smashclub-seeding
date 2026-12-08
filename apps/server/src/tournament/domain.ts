@@ -7,7 +7,12 @@ import { validateKnockoutBaseline } from './structureValidation';
 import { isKnockout, isSinglePool } from '@smashclub/shared';
 import { buildRoundRobin } from '@smashclub/tournament-formats';
 import { retireEvent } from './retirementDecision';
-import { closeCrowdPickWindows, decideCrowdPicks, isCrowdPicksCommand } from './crowdPicks';
+import {
+  advanceCrowdPicks,
+  closeCrowdPickWindows,
+  decideCrowdPicks,
+  isCrowdPicksCommand,
+} from './crowdPicks';
 import { sealResults } from './results';
 import { memberIds, changeAvailability } from './entrants';
 import { dispatchMatch } from './scheduling';
@@ -147,15 +152,22 @@ function decisionFactVersion(
   previous: TournamentState,
   state: TournamentState,
   command: TournamentCommand,
-  crowdFeaturesChanged: boolean,
+  crowdFeatures: TournamentState['crowdFeatures'],
 ) {
   const kind = command.kind;
+  if (kind === 'submitCrowdPick' && command.publicChoice) return 14 as const;
+  if (
+    kind === 'configureCrowdPicks' ||
+    (kind === 'submitCrowdPick' && command.playerId === null) ||
+    crowdFeatures?.some((feature) => feature.stationId === null)
+  )
+    return 13 as const;
   if (
     (kind === 'featureCrowdPick' && command.forecast) ||
     (kind === 'submitCrowdPick' && command.wager)
   )
     return 12 as const;
-  if (crowdFeaturesChanged || kind === 'submitCrowdPick') return 11 as const;
+  if (crowdFeatures || kind === 'submitCrowdPick') return 11 as const;
   if (kind === 'replayFinalsRoutesV2') return 9 as const;
   if (kind === 'replayFinalsSlotV1') return 7 as const;
   if (kind === 'substituteDoublesMember') return 8 as const;
@@ -254,11 +266,16 @@ function completeTournamentDecision(
   basis: Record<string, number>,
 ) {
   const { command } = envelope;
-  if (isCrowdPicksCommand(command.kind)) return;
+  if (isCrowdPicksCommand(command.kind)) {
+    if (command.kind === 'configureCrowdPicks' || command.kind === 'withdrawCrowdPick')
+      advanceCrowdPicks(next, envelope.at);
+    return;
+  }
   if (command.kind !== 'broadcastSides')
     completeCommandProgression(previous, next, envelope, basis);
   requireWithdrawalScoreReview(previous, next, command);
   closeCrowdPickWindows(next, envelope.at);
+  advanceCrowdPicks(next, envelope.at);
 }
 
 export function decide(
@@ -283,6 +300,7 @@ export function decide(
   let attendanceEffect: TournamentDecision['receipt']['attendanceEffect'];
   let replayEvidence: Pick<TournamentDecision, 'finalsReplayCompanion'> = {};
   switch (command.kind) {
+    case 'configureCrowdPicks':
     case 'featureCrowdPick':
     case 'withdrawCrowdPick':
     case 'submitCrowdPick':
@@ -448,7 +466,7 @@ export function decide(
   }
   if (command.kind === 'retire') after.entrants = structuredClone(next.entrants);
   return {
-    version: decisionFactVersion(previous, next, command, Boolean(after.crowdFeatures)),
+    version: decisionFactVersion(previous, next, command, after.crowdFeatures),
     commandId: envelope.id,
     actorId: envelope.actorId,
     requestId: envelope.requestId,
@@ -494,6 +512,7 @@ export function reduceDecision(
           entrantId: command.entrantId,
           playerId: command.playerId,
           actorId: decision.actorId,
+          ...(command.publicChoice && { publicChoice: true as const }),
           ...(command.wager && { wager: command.wager }),
         },
       ],

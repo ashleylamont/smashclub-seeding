@@ -2,11 +2,13 @@ import type { Store } from '@rotorsoft/act';
 import { crowdPickPlans, eventPlans, nativeLiveHandoffs, type Db } from '@smashclub/db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { settledPublicCrowdPicks } from './crowdPicks';
+import { publicPickActivity } from './publicCrowdPicks';
 import type { TournamentState } from './schemas';
 
 interface PickSettlement {
   planId: string;
   picks: ReturnType<typeof settledPublicCrowdPicks>;
+  activity: ReturnType<typeof publicPickActivity>;
 }
 
 type CrowdPickHead = {
@@ -89,7 +91,7 @@ export function createCrowdPickSettlementReader(
   readHeads: ReadCrowdPickHeads,
   load: (planId: string) => Promise<{ id: number; state: TournamentState }>,
 ) {
-  const summaries = new Map<string, { head: number; picks: PickSettlement['picks'] }>();
+  const summaries = new Map<string, PickSettlement & { head: number }>();
   return async function readSettlements() {
     // Check only registered heads and fold only new or changed streams.
     // An authoritative correction or privacy change invalidates the summary.
@@ -98,11 +100,16 @@ export function createCrowdPickSettlementReader(
       let summary = summaries.get(planId);
       if (!summary || summary.head < head) {
         const current = await load(planId);
-        summary = { head: current.id, picks: settledPublicCrowdPicks(current.state) };
+        summary = {
+          planId,
+          head: current.id,
+          picks: settledPublicCrowdPicks(current.state),
+          activity: publicPickActivity(current.state),
+        };
         const cached = summaries.get(planId);
         if (!cached || cached.head <= summary.head) summaries.set(planId, summary);
       }
-      settlements.push({ planId, picks: summary.picks });
+      settlements.push(summary);
     }
     return settlements;
   };

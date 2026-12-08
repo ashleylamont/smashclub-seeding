@@ -1,7 +1,7 @@
 import { Button } from '../components/ui/Button';
 import { Disclosure } from '../components/ui/Disclosure';
 import { Link } from '@tanstack/react-router';
-import { usePublicEventNights } from '../lib/publicEvents';
+import { hasOpenCrowdPicks, usePublicEventNights } from '../lib/publicEvents';
 import './EventNights.css';
 
 const closed = (status: string) => ['complete', 'cancelled'].includes(status);
@@ -41,9 +41,20 @@ export function EventNightsPage() {
                 {new Date(event.eventDate).toLocaleDateString(undefined, { dateStyle: 'medium' })} ·{' '}
                 {event.status.replaceAll('_', ' ')}
               </p>
-              <a className="btn btn-primary" href={`/play/${event.id}`}>
-                Open event
-              </a>
+              <div className="ui-actions">
+                <Button asChild variant="primary">
+                  <Link to="/play/$planId" params={{ planId: event.id }}>
+                    Open event
+                  </Link>
+                </Button>
+                {hasOpenCrowdPicks(event) && (
+                  <Button asChild>
+                    <Link to="/play/$planId" params={{ planId: event.id }} hash="crowd-picks">
+                      Make a Crowd Pick
+                    </Link>
+                  </Button>
+                )}
+              </div>
             </article>
           ))}
         </div>

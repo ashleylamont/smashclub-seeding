@@ -1,12 +1,14 @@
 import { useId, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useMyClaims, type Session } from '../lib/auth';
+import type { Session } from '../lib/auth';
 import { trpc } from '../lib/trpc';
 import { Button } from './ui/Button';
 import { Disclosure } from './ui/Disclosure';
 import { Notice } from './ui/Feedback';
 import { Switch } from './ui/Switch';
+import { CrowdMatchPickers, CrowdMatchPicksLink } from './PublicCrowdPicks';
+import { useCrowdMatchPicks } from '../lib/publicCrowdPicks';
 import './CrowdPicks.css';
 
 type FeaturedSet = Awaited<
@@ -53,20 +55,37 @@ export function CrowdPicks({
   closed: boolean;
   preview?: PublicPreview;
 }) {
+  const match = useCrowdMatchPicks(
+    props.planId,
+    !session && enabled ? preview?.matchId : undefined,
+  );
   if (!enabled) return null;
   if (!session) {
-    const canJoin = !closed && (!preview || preview.status === 'open');
+    const canJoin = props.connected && !closed && preview?.status === 'open';
     return (
-      <section id="crowd-picks" className="card crowd-picks" aria-labelledby="crowd-picks-join">
+      <section
+        id="crowd-picks"
+        className="card crowd-picks crowd-picks-anchor"
+        aria-labelledby="crowd-picks-join"
+      >
         <h2 id="crowd-picks-join">Crowd Picks</h2>
         {preview && <strong>{preview.sides.map(({ name }) => name).join(' vs ')}</strong>}
-        <p>{canJoin ? 'Pick the winner for free.' : 'Picks are unavailable for this set.'}</p>
-        {!props.connected && <Notice tone="warning">Crowd Picks updates interrupted.</Notice>}
+        {!props.connected ? (
+          <Notice tone="warning">Crowd Picks updates interrupted.</Notice>
+        ) : (
+          <p>
+            {canJoin
+              ? 'Playing or watching? Sign in to pick the winner for free.'
+              : closed
+                ? 'Crowd Picks are closed for this event.'
+                : 'No picks open right now. Check back between sets.'}
+          </p>
+        )}
         <div className="ui-actions">
-          {canJoin && (
-            <Button asChild variant="primary">
+          {!closed && props.connected && (
+            <Button asChild variant={canJoin ? 'primary' : 'default'}>
               <Link to="/login" search={{ crowdPicks: props.planId }}>
-                Sign in to pick
+                {canJoin ? 'Sign in to pick' : 'Sign in'}
               </Link>
             </Button>
           )}
@@ -79,12 +98,15 @@ export function CrowdPicks({
             sides={preview.sides}
           />
         )}
+        {preview?.matchId && (
+          <MatchSupporters planId={props.planId} matchId={preview.matchId} data={match.data} />
+        )}
       </section>
     );
   }
   return (
     <div id="crowd-picks" className="crowd-picks-anchor">
-      <SignedInCrowdPicks key={session.session.id} session={session} {...props} />
+      <SignedInCrowdPicks key={session.session.id} session={session} closed={closed} {...props} />
     </div>
   );
 }
@@ -129,18 +151,18 @@ function SignedInCrowdPicks({
   planId,
   session,
   connected,
+  closed,
 }: {
   planId: string;
   session: NonNullable<Session>;
   connected: boolean;
+  closed: boolean;
 }) {
   const heading = useId();
   const stakeId = useId();
   const attempt = useRef<Pick | null>(null);
   const [stakedMatch, setStakedMatch] = useState<string>();
   const [refreshingQuote, setRefreshingQuote] = useState(false);
-  const claims = useMyClaims(session.user.id);
-  const claimPending = claims.data?.some(({ status }) => status === 'pending');
   const picks = useQuery({
     queryKey: ['crowdPicks', planId, session.user.id, session.session.id],
     queryFn: () => trpc.eventOps.crowdPicks.view.query({ planId }),
@@ -154,20 +176,30 @@ function SignedInCrowdPicks({
       if (error.message.startsWith('Odds changed.')) setRefreshingQuote(true);
     },
     onSettled: async () => {
-      await picks.refetch();
+      await Promise.all([picks.refetch(), match.refetch()]);
       setRefreshingQuote(false);
     },
   });
   const featured = picks.data?.featured;
   const current = featured?.find((set) => set.closedAt === null) ?? featured?.at(-1);
+  const match = useCrowdMatchPicks(planId, current?.matchId);
   const interrupted = !connected || picks.isError;
   if (!current) {
-    if (!interrupted) return null;
     return (
       <section className="card crowd-picks" aria-labelledby={heading}>
         <h2 id={heading}>Crowd Picks</h2>
-        <Notice tone="warning">Crowd Picks updates interrupted.</Notice>
-        {connected && (
+        {interrupted ? (
+          <Notice tone="warning">Crowd Picks updates interrupted.</Notice>
+        ) : (
+          <p role="status">
+            {picks.isPending
+              ? 'Checking for open picks…'
+              : closed
+                ? 'Crowd Picks are closed for this event.'
+                : 'No picks open right now. Check back between sets.'}
+          </p>
+        )}
+        {connected && picks.isError && (
           <div>
             <Button pending={picks.isFetching} onClick={() => void picks.refetch()}>
               Retry
@@ -179,19 +211,20 @@ function SignedInCrowdPicks({
   }
   const { correct, decided } = picks.data!.tally;
   const balance = picks.data?.wallet?.availableTenths;
-  const needsProfile = picks.data?.wallet === null;
+  const spectator = picks.data?.wallet === null;
+  const previousPicks = featured
+    ?.filter((set) => set !== current && set.ownPick)
+    .slice(-5)
+    .reverse();
   const stake = stakedMatch === current.matchId && (balance ?? 0) >= 10 ? 1 : 0;
-  const canPick = current.status === 'open' && current.canPick;
+  const canPick = !closed && current.status === 'open' && current.canPick;
   const showMarket = current.status === 'open' || current.status === 'locked';
+  const submittedHere = pick.variables?.matchId === current.matchId;
   const status = interrupted
     ? 'Crowd Picks updates interrupted.'
-    : refreshingQuote
+    : refreshingQuote && submittedHere
       ? 'Odds changed. Refreshing returns…'
-      : current.status === 'open' && needsProfile && !current.ownPick
-        ? claimPending
-          ? 'Your profile link is waiting for approval.'
-          : 'Link your player profile to make a pick.'
-        : statusText(current);
+      : statusText(current);
 
   function submit(entrantId: string, grossTenths: number | null) {
     if (!current || !canPick || interrupted || pick.isPending) return;
@@ -213,6 +246,7 @@ function SignedInCrowdPicks({
         matchId: current.matchId,
         entrantId,
         requestId: crypto.randomUUID(),
+        publicChoice: true,
         ...(wager && { wager }),
       };
     pick.mutate(attempt.current!);
@@ -222,28 +256,16 @@ function SignedInCrowdPicks({
     <section className="card crowd-picks" aria-labelledby={heading}>
       <h2 id={heading}>Crowd Picks</h2>
       {canPick && (
-        <p>
-          <strong>Pick the winner</strong> · Free by default
-        </p>
-      )}
-      {balance !== undefined && (
-        <div className="crowd-picks-stake">
-          <p>{balance / 10} points available</p>
-          {canPick && (
-            <div>
-              <label htmlFor={stakeId}>Stake 1 play point</label>
-              <Switch
-                id={stakeId}
-                checked={Boolean(stake)}
-                disabled={pick.isPending || interrupted || balance < 10}
-                onCheckedChange={(checked) => {
-                  setStakedMatch(checked ? current.matchId : undefined);
-                  pick.reset();
-                }}
-              />
-            </div>
-          )}
-        </div>
+        <>
+          <p>
+            <strong>Pick the winner</strong> · {stake ? '1 play point selected' : 'Free pick'}
+          </p>
+          <p className="muted">
+            {spectator
+              ? 'Your pick is public under a spectator alias.'
+              : 'Your pick is public on this match and your player profile.'}
+          </p>
+        </>
       )}
       {showMarket ? (
         <div className="crowd-picks-market">
@@ -281,6 +303,25 @@ function SignedInCrowdPicks({
           {current.player1.name} vs {current.player2.name}
         </p>
       )}
+      {balance !== undefined && (
+        <div className="crowd-picks-stake">
+          <p>{balance / 10} points available</p>
+          {canPick && (
+            <div>
+              <label htmlFor={stakeId}>Stake 1 play point</label>
+              <Switch
+                id={stakeId}
+                checked={Boolean(stake)}
+                disabled={pick.isPending || interrupted || balance < 10}
+                onCheckedChange={(checked) => {
+                  setStakedMatch(checked ? current.matchId : undefined);
+                  pick.reset();
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
       {canPick && stake > 0 && (
         <p className="muted">An upset can pay more. Your return includes the point you stake.</p>
       )}
@@ -294,7 +335,9 @@ function SignedInCrowdPicks({
         {status}
         {decided > 0 && ` · ${correct} of ${decided} correct`}
       </p>
-      {pick.error && current.canPick && <Notice tone="danger">{pick.error.message}</Notice>}
+      {pick.error && submittedHere && current.canPick && (
+        <Notice tone="danger">{pick.error.message}</Notice>
+      )}
       {showMarket && (
         <CrowdPicksOdds
           open={current.status === 'open'}
@@ -305,22 +348,57 @@ function SignedInCrowdPicks({
           }))}
         />
       )}
-      {canPick && (
+      {canPick && spectator && (
         <p className="muted">
-          Your pick stats are public by default.{' '}
-          <Link to="/crowd-picks" hash="crowd-picks-visibility">
-            Manage visibility
-          </Link>
+          Spectator picks count toward your event record.{' '}
+          <Link to="/me">Link a player profile</Link> for the leaderboard and play points.
         </p>
       )}
+      <MatchSupporters planId={planId} matchId={current.matchId} data={match.data} />
+      {previousPicks && previousPicks.length > 0 && (
+        <Disclosure title="Your recent picks">
+          <ul className="crowd-picks-history">
+            {previousPicks.map((set) => (
+              <li key={set.matchId}>
+                <Link
+                  to="/crowd-picks/matches/$planId/$matchId"
+                  params={{ planId, matchId: set.matchId }}
+                >
+                  {set.player1.name} vs {set.player2.name}
+                </Link>
+                <span>
+                  You picked {set.ownPick === set.player1.id ? set.player1.name : set.player2.name}
+                  {' · '}
+                  {statusText(set)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
       <div className="ui-actions">
-        {needsProfile && current.status === 'open' && (
-          <Button asChild variant="primary">
-            <Link to="/me">{claimPending ? 'View profile claim' : 'Link player profile'}</Link>
-          </Button>
-        )}
         <CrowdPicksLeaderboardLink />
       </div>
     </section>
+  );
+}
+
+function MatchSupporters({
+  planId,
+  matchId,
+  data,
+}: {
+  planId: string;
+  matchId: string;
+  data: ReturnType<typeof useCrowdMatchPicks>['data'];
+}) {
+  if (!data) return null;
+  return (
+    <div className="crowd-picks">
+      <Disclosure title="Who picked whom" mountWhenClosed={false}>
+        <CrowdMatchPickers sides={data.sides} />
+      </Disclosure>
+      <CrowdMatchPicksLink planId={planId} matchId={matchId} />
+    </div>
   );
 }
