@@ -2,6 +2,16 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.29.0
+
+### Minor Changes
+
+- 8 December 2026 · **Feature** · Choose **Let rounds overlap** to call the next ladder set as soon as a suitable pairing and a station are available. The laptop sandbox includes a seeded tournament for rehearsing the ladder and finals. [#686](https://github.com/ashleylamont/smashclub-seeding/pull/686) · [build 8aa7bd9](https://github.com/ashleylamont/smashclub-seeding/commit/8aa7bd91b6f79cc0a0aad9d10663c5d3bcaefe2d)
+
+### Patch Changes
+
+- 8 December 2026 · **Improvement** · Choose **Same pace for everyone** under **Ladder rating updates** to give every entrant the same update rate for their event pairing estimate. [#686](https://github.com/ashleylamont/smashclub-seeding/pull/686) · [build 8aa7bd9](https://github.com/ashleylamont/smashclub-seeding/commit/8aa7bd91b6f79cc0a0aad9d10663c5d3bcaefe2d)
+
 ## 0.28.2
 
 ### Patch Changes
