@@ -2,6 +2,14 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.30.0
+
+### Minor Changes
+
+- 8 December 2026 · **Feature** · Make Crowd Picks together throughout Event Night. Players and spectators can sign in to pick for free, see who picked each side before play starts and follow each person's public pick history. Earlier choices appear in anonymous match totals. [#688](https://github.com/ashleylamont/smashclub-seeding/pull/688) · [build dbbea69](https://github.com/ashleylamont/smashclub-seeding/commit/dbbea699d9b1d58349079195b255414e0c6d7a38)
+
+  For automatic pick windows in a published native singles event, open **Run** and turn on **Open Crowd Picks automatically**. Picks close when play begins and the next eligible set opens without delaying match calls.
+
 ## 0.29.0
 
 ### Minor Changes
