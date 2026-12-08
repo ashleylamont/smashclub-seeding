@@ -214,3 +214,89 @@ jobs:
       VERSION: ${{ needs.publish-snapshot.outputs.version }}
       VERIFIED_SHA: ${{ needs.publish-snapshot.outputs.source_sha }}
     steps: *release-steps
+
+  sandbox-platforms:
+    name: Verify and publish sandbox (${{ matrix.arch }})
+    needs: [release, release-snapshot, publish, publish-snapshot]
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.release-snapshot.result == 'success') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.publish.outputs.version || needs.publish-snapshot.outputs.version }}
+      VERIFIED_SHA: ${{ needs.publish.outputs.source_sha || needs.publish-snapshot.outputs.source_sha }}
+      IMAGE: ghcr.io/${{ github.repository }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.VERIFIED_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$VERIFIED_SHA"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: sandbox
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          tags: nemesis:sandbox-verified
+          build-args: GIT_SHA=${{ env.VERIFIED_SHA }}
+          labels: org.opencontainers.image.revision=${{ env.VERIFIED_SHA }}
+          cache-from: type=gha,scope=sandbox-${{ matrix.arch }}
+          cache-to: type=gha,scope=sandbox-${{ matrix.arch }},mode=max
+      - run: bash scripts/sandbox-image-smoke.sh nemesis:sandbox-verified
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the tested architecture
+        run: |
+          tag="$IMAGE:sandbox-$VERSION-$ARCH"
+          docker tag nemesis:sandbox-verified "$tag"
+          docker push "$tag"
+
+  sandbox-index:
+    name: Publish the laptop sandbox
+    needs: [sandbox-platforms, publish, publish-snapshot]
+    if: ${{ !cancelled() && needs.sandbox-platforms.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: sandbox-index-publication
+      cancel-in-progress: false
+      queue: max
+    env:
+      VERSION: ${{ needs.publish.outputs.version || needs.publish-snapshot.outputs.version }}
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the multi-architecture sandbox tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=(-t "$IMAGE:sandbox-$VERSION")
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [[ "$latest" == "v$VERSION" ]]; then tags+=(-t "$IMAGE:sandbox"); fi
+          docker buildx imagetools create "${tags[@]}"             "$IMAGE:sandbox-$VERSION-amd64" "$IMAGE:sandbox-$VERSION-arm64"
+          docker buildx imagetools inspect "$IMAGE:sandbox-$VERSION"

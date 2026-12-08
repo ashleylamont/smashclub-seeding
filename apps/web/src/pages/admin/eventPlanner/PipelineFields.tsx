@@ -1,4 +1,5 @@
 import './PipelineFields.css';
+import { useId } from 'react';
 import { adaptiveQualifier, defaultPipeline, type TournamentPipeline } from '@smashclub/shared';
 import { Button } from '../../../components/ui/Button';
 import { Checkbox } from '../../../components/ui/Checkbox';
@@ -12,6 +13,8 @@ type Props = {
 };
 export function PipelineFields({ pipeline, onChange, disabled }: Props) {
   const adaptive = adaptiveQualifier(pipeline);
+  const responseHintId = useId();
+  const scheduleHintId = useId();
   const stages = pipeline.finals;
   const last = stages.at(-1)!;
   const changeStage = (index: number, input: Partial<TournamentPipeline['finals'][number]>) =>
@@ -70,16 +73,72 @@ export function PipelineFields({ pipeline, onChange, disabled }: Props) {
             onChange={(e) => {
               const rounds = Number(e.target.value);
               if (Number.isInteger(rounds) && rounds >= 1 && rounds <= 12)
-                onChange({ ...pipeline, qualification: { kind: adaptive.kind, rounds } });
+                onChange({ ...pipeline, qualification: { ...adaptive, rounds } });
             }}
           />
           <span className="form-hint">
             {adaptive.kind === 'swiss'
               ? 'Pair by record and prefer fresh opponents.'
               : 'Pair by event skill estimate and prefer fresh opponents.'}{' '}
-            Finish each round before drawing the next.
+            {adaptive.kind === 'swiss' && 'Finish each round before drawing the next.'}
           </span>
         </label>
+      )}
+      {adaptive?.kind === 'ladder' && (
+        <div className="form-field">
+          <span className="form-label">Ladder rating updates</span>
+          <Select
+            value={adaptive.ratingResponse ?? 'history'}
+            aria-label="Ladder rating updates"
+            aria-describedby={responseHintId}
+            disabled={disabled}
+            onValueChange={(value) =>
+              onChange({
+                ...pipeline,
+                qualification: {
+                  ...adaptive,
+                  ratingResponse: value === 'flat' ? 'flat' : 'history',
+                },
+              })
+            }
+          >
+            <SelectItem value="history">Faster for unrated players</SelectItem>
+            <SelectItem value="flat">Same pace for everyone</SelectItem>
+          </Select>
+          <span className="form-hint" id={responseHintId}>
+            {adaptive.ratingResponse === 'flat'
+              ? 'Everyone uses the same update rate for played sets.'
+              : 'Estimates for unrated entrants respond faster to played sets.'}
+          </span>
+        </div>
+      )}
+      {adaptive?.kind === 'ladder' && (
+        <div className="form-field">
+          <span className="form-label">Ladder round scheduling</span>
+          <Select
+            aria-label="Ladder round scheduling"
+            aria-describedby={scheduleHintId}
+            disabled={disabled}
+            value={adaptive.roundScheduling ?? 'together'}
+            onValueChange={(value) =>
+              onChange({
+                ...pipeline,
+                qualification: {
+                  ...adaptive,
+                  roundScheduling: value === 'rolling' ? 'rolling' : 'together',
+                },
+              })
+            }
+          >
+            <SelectItem value="together">Finish each round together</SelectItem>
+            <SelectItem value="rolling">Let rounds overlap</SelectItem>
+          </Select>
+          <span className="form-hint" id={scheduleHintId}>
+            {adaptive.roundScheduling === 'rolling'
+              ? 'A free station can take a close, fresh pairing once both entrants finish the previous round. Time estimates assume rounds finish together.'
+              : 'The next round is drawn after all results in the current round are confirmed.'}
+          </span>
+        </div>
       )}
       <h4>Finals {pipeline.divisions === 2 && 'in each division'}</h4>
       <p className="muted">Brackets take consecutive places from the qualification standings.</p>

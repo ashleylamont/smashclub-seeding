@@ -29,6 +29,7 @@ export function QualificationStandings({
             const title =
               (fields.length > 1 ? (field.division === 'upper' ? 'Upper · ' : 'Lower · ') : '') +
               (field.kind === 'swiss' ? 'Swiss' : 'Live ladder');
+            const nextRound = field.activeRounds?.find((round) => round.round > field.round);
             return (
               <article className="event-pool" key={`${field.division}:${field.poolIndex}`}>
                 <header>
@@ -36,12 +37,14 @@ export function QualificationStandings({
                   <span>
                     {field.complete
                       ? 'Qualification complete'
-                      : `Round ${field.round} of ${field.rounds}`}
+                      : nextRound
+                        ? `Rounds ${field.round} and ${nextRound.round} of ${field.rounds}`
+                        : `Round ${field.round} of ${field.rounds}`}
                   </span>
                 </header>
                 {!field.complete && (
                   <p>
-                    {field.played} / {field.scheduled} sets recorded in this round
+                    {field.played} / {field.scheduled} sets recorded in round {field.round}
                   </p>
                 )}
                 {!field.complete && field.scheduled > 0 && (
@@ -50,6 +53,19 @@ export function QualificationStandings({
                     max={field.scheduled}
                     label={`${title} round progress`}
                   />
+                )}
+                {!field.complete && nextRound && (
+                  <p>
+                    {nextRound.played} / {nextRound.scheduled} sets recorded in round{' '}
+                    {nextRound.round}
+                  </p>
+                )}
+                {!field.complete && field.standingsThroughRound !== undefined && (
+                  <p>
+                    {field.standingsThroughRound === 0
+                      ? 'Standings show starting seeds until round 1 is complete.'
+                      : `Standings through round ${field.standingsThroughRound}.`}
+                  </p>
                 )}
                 {!field.complete && field.bye && (
                   <p>Round bye · {names.get(field.bye) ?? 'Player'}</p>

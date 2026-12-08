@@ -3,7 +3,13 @@ import { buildDoubleEliminationTree } from './doubleElimination';
 import { buildEliminationTree } from './elimination';
 import type { StructureMatch, TournamentSlot } from './structure';
 
-type Qualifier = { id: string; seed: number; rating: number; unrated?: boolean };
+type Qualifier = {
+  id: string;
+  seed: number;
+  rating: number;
+  unrated?: boolean;
+  ratingStep?: number;
+};
 export type QualificationResult = {
   round: number;
   first: string;
@@ -46,7 +52,7 @@ export function qualificationStandings(
     b.differential += y - x;
     const expected = 1 / (1 + 10 ** ((b.rating - a.rating) / 400));
     const actual = ladder ? x / (x + y) : Number(result.winner === a.id);
-    const step = (row: Qualifier) => (ladder ? (row.unrated ? 240 : 65) : 85);
+    const step = (row: Qualifier) => (ladder ? (row.ratingStep ?? (row.unrated ? 240 : 65)) : 85);
     a.rating += step(a) * (actual - expected);
     b.rating -= step(b) * (actual - expected);
   }
