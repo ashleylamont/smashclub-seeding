@@ -1,11 +1,19 @@
 import { pairQualificationRound, qualificationStandings } from '@smashclub/tournament-formats';
 import { requireFact, resolved, stableId } from './facts';
+import { dispatchAvailability, dispatchContext, ordinaryUsage, sharedDispatch } from './dispatch';
+import { available, memberIds } from './entrants';
+import { earlyLadderPair, freshLadderDraw } from './rollingLadder';
 import { hasCurrentPendingScoreReview } from './scoreReview';
 import type { Match, TournamentState } from './schemas';
 
 type Pool = TournamentState['pools'][number];
 
+// Frozen ladder plans use this rate for every entrant when the organiser selects flat response.
+const FLAT_LADDER_STEP = 150;
+
 function qualificationInputs(state: TournamentState, pool: Pool) {
+  const qualifier = state.baseline?.structureOptions?.pipeline?.qualification;
+  const flat = qualifier?.kind === 'ladder' && qualifier.ratingResponse === 'flat';
   const rated = new Set(state.baseline!.ratingContext.inputs.map((row) => row.playerId));
   const members = new Set(pool.entrantIds);
   const entries = state.entrants.filter((entry) => members.has(entry.playerId));
@@ -16,13 +24,20 @@ function qualificationInputs(state: TournamentState, pool: Pool) {
       seed: entry.seed,
       rating: unrated ? 1300 : (entry.snapshotMean ?? 1500),
       unrated,
+      ...(flat && { ratingStep: FLAT_LADDER_STEP }),
     };
   });
   const matches = state.matches
     .filter((match) => match.poolId === pool.id)
     .sort((a, b) => a.round - b.round || a.slot - b.slot);
   const results = matches
-    .filter((m) => resolved(m) && m.player1Id && m.player2Id)
+    .filter(
+      (m) =>
+        resolved(m) &&
+        m.player1Id &&
+        m.player2Id &&
+        (!rollingLadder(state) || !hasCurrentPendingScoreReview(m, state.reports)),
+    )
     .map((m) => ({
       round: m.round,
       first: m.player1Id!,
@@ -38,16 +53,16 @@ export function advanceQualification(state: TournamentState) {
   for (const pool of state.pools) {
     const draw = pool.adaptive;
     if (!draw || pool.order || state.brackets.length) continue;
-    const { entrants, entries, matches, results } = qualificationInputs(state, pool);
-    if (
-      matches.some(
-        (match) => !resolved(match) || hasCurrentPendingScoreReview(match, state.reports),
-      )
-    )
-      continue;
+    const input = qualificationInputs(state, pool);
+    const { entrants, entries, matches, results } = input;
     const withdrawn = new Set(
       entries.filter((entry) => entry.availability === 'withdrawn').map((entry) => entry.playerId),
     );
+    if (rollingLadder(state) && draw.currentRound > 0) {
+      advanceRollingLadder(state, pool, input, withdrawn);
+      continue;
+    }
+    if (matches.some((match) => !settled(state, match))) continue;
     if (draw.currentRound === draw.rounds || entries.length - withdrawn.size < 2) {
       draw.currentRound = draw.rounds;
       pool.order = qualificationStandings(entrants, results, draw.byes, draw.kind === 'ladder').map(
@@ -65,45 +80,183 @@ export function advanceQualification(state: TournamentState) {
       round,
       withdrawn,
     );
-    if (bye) draw.byes.push(bye);
-    state.matches.push(
-      ...pairs.map(([a, b], slot): Match => {
-        const id = stableId(`${pool.id}:round:${round}:${slot}`);
-        return {
-          id,
-          sourceKey: id,
-          round,
-          slot,
-          poolId: pool.id,
-          division: pool.division,
-          stage: 'group',
-          bracketId: null,
-          parent1Id: null,
-          parent2Id: null,
-          label: `${draw.kind === 'ladder' ? 'Ladder' : 'Swiss'} round ${round} · Set ${slot + 1}`,
-          player1Id: a,
-          player2Id: b,
-          status: 'ready',
-          outcome: null,
-          score1: null,
-          score2: null,
-          winnerId: null,
-          stationId: null,
-          revision: 0,
-          started: false,
-          completedAt: null,
-          automaticFromRevision: null,
-          resultCommandId: null,
-          liveScore1: null,
-          liveScore2: null,
-          progressRevision: 0,
-          blockedReason: null,
-        };
-      }),
-    );
-    pool.revision++;
-    state.settings.resourceRevision++;
+    addQualificationDraw(state, pool, round, pairs, bye?.entrantId);
   }
+}
+
+export function rollingLadder(state: TournamentState) {
+  const qualifier = state.baseline?.structureOptions?.pipeline?.qualification;
+  return qualifier?.kind === 'ladder' && qualifier.roundScheduling === 'rolling';
+}
+
+function addQualificationDraw(
+  state: TournamentState,
+  pool: Pool,
+  round: number,
+  pairs: [string, string][],
+  bye?: string,
+) {
+  const draw = pool.adaptive!;
+  if (bye) draw.byes.push({ round, entrantId: bye });
+  const nextSlot = state.matches.reduce(
+    (next, match) =>
+      match.poolId === pool.id && match.round === round ? Math.max(next, match.slot + 1) : next,
+    0,
+  );
+  draw.currentRound = Math.max(draw.currentRound, round);
+  state.matches.push(
+    ...pairs.map(([a, b], index): Match => {
+      const slot = nextSlot + index;
+      const id = stableId(`${pool.id}:round:${round}:${slot}`);
+      return {
+        id,
+        sourceKey: id,
+        round,
+        slot,
+        poolId: pool.id,
+        division: pool.division,
+        stage: 'group',
+        bracketId: null,
+        parent1Id: null,
+        parent2Id: null,
+        label: `${draw.kind === 'ladder' ? 'Ladder' : 'Swiss'} round ${round} · Set ${slot + 1}`,
+        player1Id: a,
+        player2Id: b,
+        status: 'ready',
+        outcome: null,
+        score1: null,
+        score2: null,
+        winnerId: null,
+        stationId: null,
+        revision: 0,
+        started: false,
+        completedAt: null,
+        automaticFromRevision: null,
+        resultCommandId: null,
+        liveScore1: null,
+        liveScore2: null,
+        progressRevision: 0,
+        blockedReason: null,
+      };
+    }),
+  );
+  pool.revision++;
+  state.settings.resourceRevision++;
+}
+
+function settled(state: TournamentState, match: Match) {
+  return resolved(match) && !hasCurrentPendingScoreReview(match, state.reports);
+}
+
+function rollingEvidence(
+  state: TournamentState,
+  draw: NonNullable<Pool['adaptive']>,
+  matches: Match[],
+  active: readonly string[],
+) {
+  return Array.from({ length: draw.rounds }, (_, index) => {
+    const round = index + 1;
+    const sets = matches.filter((match) => match.round === round);
+    const byes = draw.byes.filter((bye) => bye.round === round).map((bye) => bye.entrantId);
+    const participants = (rows: Match[]) =>
+      rows.flatMap((match) => [match.player1Id!, match.player2Id!]);
+    const completedSets = sets.filter((match) => settled(state, match));
+    const assigned = new Set([...participants(sets), ...byes]);
+    const confirmed = new Set([...participants(completedSets), ...byes]);
+    const missing = active.filter((id) => !assigned.has(id));
+    return {
+      round,
+      confirmed,
+      missing,
+      played: completedSets.length,
+      scheduled: sets.length + Math.floor(missing.length / 2),
+      settled: completedSets.length === sets.length && active.every((id) => confirmed.has(id)),
+    };
+  });
+}
+
+function rollingCallBudget(state: TournamentState, context: ReturnType<typeof dispatchContext>) {
+  const empty = (id: string) => !context.occupied.has(id);
+  const slots = sharedDispatch(state)
+    ? Math.max(0, state.settings.capacity - ordinaryUsage(state)) +
+      context.reservedStations.filter((station) => empty(station.id)).length
+    : state.stations.filter((station) => station.enabled && empty(station.id)).length;
+  const ready = state.matches.filter(
+    (match) => match.status === 'ready' && dispatchAvailability(state, match, context).canStart,
+  ).length;
+  return Math.max(0, slots - ready);
+}
+
+function advanceRollingLadder(
+  state: TournamentState,
+  pool: Pool,
+  { entrants, entries, matches, results }: ReturnType<typeof qualificationInputs>,
+  withdrawn: ReadonlySet<string>,
+) {
+  if (!pool.active) return;
+  const draw = pool.adaptive!;
+  const active = entries.filter((entry) => !withdrawn.has(entry.playerId));
+  const evidence = rollingEvidence(
+    state,
+    draw,
+    matches,
+    active.map((entry) => entry.playerId),
+  );
+  const incomplete = evidence.find((round) => !round.settled);
+  if (!incomplete || (active.length < 2 && matches.every((match) => settled(state, match)))) {
+    pool.order = qualificationStandings(entrants, results, draw.byes, true).map((row) => row.id);
+    pool.revision++;
+    return;
+  }
+
+  // Previous rounds must have all their slots assigned, so earlier opponents
+  // are known even when some of those sets are still playing.
+  const pending = evidence.find((round) => round.missing.length > 0);
+  if (!pending || active.length < 2) return;
+  const { round, missing } = pending;
+  if (round > incomplete.round + 1) return;
+  const context = dispatchContext(state);
+  const budget = round === incomplete.round ? Infinity : rollingCallBudget(state, context);
+  if (budget === 0) return;
+  const missingIds = new Set(missing);
+  const priorResults = results.filter((result) => result.round < round);
+  const priorByes = draw.byes.filter((bye) => bye.round < round);
+  const field = qualificationStandings(entrants, priorResults, priorByes, true).filter((row) =>
+    missingIds.has(row.id),
+  );
+  const byId = new Map(field.map((row) => [row.id, row]));
+  for (const match of matches.filter((match) => match.round < round)) {
+    if (!match.player1Id || !match.player2Id) continue;
+    byId.get(match.player1Id)?.opponents.add(match.player2Id);
+    byId.get(match.player2Id)?.opponents.add(match.player1Id);
+  }
+  const byeCount = Math.min(...field.map((row) => row.byes));
+
+  if (round === incomplete.round) {
+    const next = freshLadderDraw(field, byeCount) ?? freshLadderDraw(field, byeCount, true);
+    if (next) addQualificationDraw(state, pool, round, next.pairs, next.bye);
+    return;
+  }
+
+  const ready = new Set(
+    active
+      .filter(
+        (entry) =>
+          available(entry) &&
+          memberIds(entry).every((id) => !context.busy.has(id)) &&
+          evidence.slice(0, round - 1).every(({ confirmed }) => confirmed.has(entry.playerId)),
+      )
+      .map((entry) => entry.playerId),
+  );
+  let remaining = field;
+  const pairs: [string, string][] = [];
+  for (let index = 0; index < budget; index++) {
+    const pair = earlyLadderPair(remaining, ready, byeCount);
+    if (!pair) break;
+    pairs.push(pair);
+    remaining = remaining.filter(({ id }) => !pair.includes(id));
+  }
+  if (pairs.length) addQualificationDraw(state, pool, round, pairs);
 }
 
 export function validateInitialQualification(pool: Pool, matches: Match[]) {
@@ -128,6 +281,7 @@ function ladderHistory(
   reports: TournamentState['reports'],
   withdrawn: ReadonlySet<string>,
   finalOrder: string[] | null | undefined,
+  playedThrough?: number,
 ) {
   const orderAfter = (round: number) =>
     qualificationStandings(
@@ -138,7 +292,7 @@ function ladderHistory(
     ).map((row) => row.id);
   const eligible = (ids: string[]) => ids.filter((id) => !withdrawn.has(id));
   const history = [{ round: 0, order: eligible(orderAfter(0)) }];
-  const lastDrawnRound = matches.at(-1)?.round ?? 0;
+  const lastDrawnRound = playedThrough ?? matches.at(-1)?.round ?? 0;
   for (let round = 1; round <= lastDrawnRound; round++) {
     const sets = matches.filter((match) => match.round === round);
     if (
@@ -161,12 +315,32 @@ export function qualificationView(state: TournamentState) {
     const withdrawn = new Set(
       entries.filter((e) => e.availability === 'withdrawn').map((e) => e.playerId),
     );
-    const current = matches.filter((match) => match.round === draw.currentRound);
+    const active = entries.filter((entry) => !withdrawn.has(entry.playerId));
+    const progress = rollingLadder(state)
+      ? rollingEvidence(
+          state,
+          draw,
+          matches,
+          active.map((entry) => entry.playerId),
+        )
+      : undefined;
+    const next = progress?.find((round) => !round.settled);
+    const lastSettled = progress && (next ? next.round - 1 : draw.rounds);
+    const activeRounds = progress?.filter(
+      (round) => round.round >= (next?.round ?? draw.rounds) && round.round <= draw.currentRound,
+    );
+    const round = next?.round ?? draw.currentRound;
+    const current = matches.filter((match) => match.round === round);
+    const scoreboardRound = pool.order ? undefined : lastSettled;
     const order = new Map(pool.order?.map((id, i) => [id, i]) ?? []);
     const standings = qualificationStandings(
       entrants,
-      results,
-      draw.byes,
+      scoreboardRound === undefined
+        ? results
+        : results.filter((result) => result.round <= scoreboardRound),
+      scoreboardRound === undefined
+        ? draw.byes
+        : draw.byes.filter((bye) => bye.round <= scoreboardRound),
       draw.kind === 'ladder',
     ).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     return [
@@ -174,14 +348,29 @@ export function qualificationView(state: TournamentState) {
         division: pool.division,
         poolIndex: pool.index,
         kind: draw.kind,
-        round: draw.currentRound,
+        round,
         rounds: draw.rounds,
         complete: Boolean(pool.order),
-        played: current.filter(resolved).length,
-        scheduled: current.length,
-        bye: draw.byes.find((item) => item.round === draw.currentRound)?.entrantId,
+        played: next?.played ?? current.filter(resolved).length,
+        scheduled: next?.scheduled ?? current.length,
+        bye: draw.byes.find((item) => item.round === round)?.entrantId,
+        ...(activeRounds && {
+          activeRounds: activeRounds.map(({ round, played, scheduled }) => ({
+            round,
+            played,
+            scheduled,
+          })),
+          standingsThroughRound: lastSettled,
+        }),
         ...(draw.kind === 'ladder' && {
-          ladderHistory: ladderHistory(input, draw, state.reports, withdrawn, pool.order),
+          ladderHistory: ladderHistory(
+            input,
+            draw,
+            state.reports,
+            withdrawn,
+            pool.order,
+            lastSettled,
+          ),
         }),
         standings: standings
           .filter((row) => !withdrawn.has(row.id))

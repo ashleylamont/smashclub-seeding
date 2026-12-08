@@ -58,7 +58,7 @@ export function PoolsStep({ view, onChanged }: { view: EventPlanView; onChanged:
         <h3>Pools</h3>
         <span className="muted">
           {plan.structure === 'pipeline'
-            ? 'Qualification standings feed the brackets configured in Tournament format. Swiss and ladder rounds are paired after the preceding round finishes.'
+            ? 'Qualification standings feed the brackets configured in Tournament format.'
             : plan.structure === 'round_robin'
               ? 'Every entrant plays every other entrant. Confirm the finishing order after resolving ties, then finalize the event.'
               : plan.structure === 'round_robin_finals'

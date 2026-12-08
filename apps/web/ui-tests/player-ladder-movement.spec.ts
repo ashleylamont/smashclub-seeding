@@ -36,13 +36,18 @@ for (const theme of ['dark', 'light'])
         division: 'upper',
         poolIndex: 0,
         kind: 'ladder',
-        round: 12,
+        round: 11,
         rounds: 12,
         complete: false,
         played: 11,
         scheduled: 24,
-        ladderHistory: history.slice(0, 12),
-        standings: history[11]!.order.map((id, index) => ({
+        activeRounds: [
+          { round: 11, played: 11, scheduled: 24 },
+          { round: 12, played: 0, scheduled: 24 },
+        ],
+        standingsThroughRound: 10,
+        ladderHistory: history.slice(0, 11),
+        standings: history[10]!.order.map((id, index) => ({
           id,
           place: index + 1,
           wins: 0,
@@ -70,11 +75,13 @@ for (const theme of ['dark', 'light'])
       };
 
       await page.goto(`/play/${PLAN_ID}#event-pools`);
+      await expect(page.getByText('Rounds 11 and 12 of 12', { exact: true })).toBeVisible();
+      await expect(page.getByText('Standings through round 10.', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Ladder movement', exact: true }).click();
       const picker = page.getByRole('combobox', { name: 'Follow an entrant · Live ladder' });
       await chooseOption(picker, entrant.id);
       const places = page.getByRole('list', { name: `${entrant.name} · ladder places` });
-      await expect(places.getByRole('listitem')).toHaveCount(12);
+      await expect(places.getByRole('listitem')).toHaveCount(11);
       await expect(places.getByRole('listitem').first()).toContainText('#48');
       await expect(page.getByText('Top 8 qualify for Championship')).toBeVisible();
 

@@ -24,6 +24,34 @@ WEB_DIST_DIR="$PWD/apps/web/dist" pnpm dev:harness
 ```
 
 
+### Laptop practice sandbox
+
+With Docker running, start the seeded practice app in one container:
+
+```bash
+docker run --rm -p 127.0.0.1:3310:3310 ghcr.io/ashleylamont/smashclub-seeding:sandbox
+```
+
+Open <http://localhost:3310/login> and choose **Event organiser** for the desk or
+**Administrator** to edit the event plan. The local password is
+`devpassword123`. Follow the practice desk link in the container output and lock the draw.
+The **Practice Ladder · 40 entrants** then appears in Event Night. It has 30 rated
+dummy players, 10 unrated entrants, 12 stations, four rolling ladder rounds, and
+eight-player finals.
+
+The sandbox uses synthetic fixtures and an in-memory database. Stopping the
+container resets the practice event. Keep the host port bound to localhost so
+the sample accounts stay on your laptop. Published images support x86-64 and
+ARM64. Use `sandbox-<version>` to pin the practice app to a specific Nemesis release.
+
+To build the sandbox from a checkout:
+
+```bash
+docker build --target sandbox -f deploy/Dockerfile -t nemesis:sandbox .
+docker run --rm -p 127.0.0.1:3310:3310 nemesis:sandbox
+```
+
+
 ### Rehearse Crowd Picks
 
 Run `CROWD_PICKS_PILOT=true pnpm dev`. Sign in as **Event player** and open **Nemesis · Rehearsal Night** from Event Night. Pick a winner for the featured set while it is open. In a separate browser profile, sign in as **Event organiser**, open Broadcast for the same event and start the featured pairing on Setup 2 before the first game. The player card closes picks when play begins and shows the player's result after a score is recorded.

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import { inArray } from 'drizzle-orm';
-import { players, user, sets, tournaments, type Db } from '@smashclub/db';
+import { eventStations, players, user, sets, tournaments, type Db } from '@smashclub/db';
 import type { TournamentStructure, StructureOptions } from '@smashclub/shared';
 import { createTestDb } from './helpers/testDb';
 import { nativeAdmin } from './helpers/nativeLiveFixture';
@@ -11,6 +11,7 @@ import { loadEnv } from '../src/env';
 import { ChallongeClient } from '../src/challonge/client';
 import { RecomputeTrigger } from '../src/recompute/trigger';
 import { publishNativeResult } from '../src/tournament/publication';
+import { advanceQualification } from '../src/tournament/pipelineQualification';
 import type { SessionUser } from '../src/auth';
 
 describe('custom tournament pipelines through shipped APIs', () => {
@@ -39,6 +40,7 @@ describe('custom tournament pipelines through shipped APIs', () => {
     structure: TournamentStructure,
     options: Partial<StructureOptions> = {},
     doubles = false,
+    stations = 0,
   ) {
     const members = await db
       .insert(players)
@@ -75,6 +77,13 @@ describe('custom tournament pipelines through shipped APIs', () => {
         });
     await caller().admin.eventPlanner.freezeRoster({ planId });
     await caller().admin.eventPlanner.generatePools({ planId });
+    if (stations)
+      await db.insert(eventStations).values(
+        Array.from({ length: stations }, (_, index) => ({
+          eventPlanId: planId,
+          name: `Setup ${index + 1}`,
+        })),
+      );
     await caller().eventOps.softLockPools({ planId, confirm: true });
     await caller().eventOps.settings({ planId, published: true, playerReports: true });
     return planId;
@@ -125,7 +134,7 @@ describe('custom tournament pipelines through shipped APIs', () => {
     const planId = await draft(13, 'pipeline', {
       pipeline: {
         divisions: 1,
-        qualification: { kind: 'ladder', rounds: 3 },
+        qualification: { kind: 'ladder', rounds: 3, ratingResponse: 'flat' },
         finals: [
           { name: 'Championship', kind: 'double_elimination', entrants: 4 },
           { name: 'Placement', kind: 'placement', entrants: 4 },
@@ -134,6 +143,11 @@ describe('custom tournament pipelines through shipped APIs', () => {
       },
     });
     const initial = await runtime.state(planId);
+    expect(initial.baseline?.structureOptions?.pipeline?.qualification).toEqual({
+      kind: 'ladder',
+      rounds: 3,
+      ratingResponse: 'flat',
+    });
     expect(initial.matches).toHaveLength(6);
     expect(initial.pools[0]!.adaptive?.byes).toHaveLength(1);
     const initialField = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
@@ -213,6 +227,113 @@ describe('custom tournament pipelines through shipped APIs', () => {
     expect(
       (await caller(null).eventOps.snapshot({ planId })).qualification![0]?.ladderHistory,
     ).toEqual(finished.ladderHistory);
+  }, 120_000);
+
+  it('overlaps confirmed ladder rounds across a free station and keeps equal-round public standings', async () => {
+    const planId = await draft(
+      13,
+      'pipeline',
+      {
+        pipeline: {
+          divisions: 1,
+          qualification: {
+            kind: 'ladder',
+            rounds: 4,
+            ratingResponse: 'flat',
+            roundScheduling: 'rolling',
+          },
+          finals: [{ name: 'Championship', kind: 'single_elimination', entrants: 'remaining' }],
+          repeatLast: false,
+        },
+      },
+      false,
+      8,
+    );
+    const initial = await runtime.state(planId);
+    const score = (match: (typeof initial.matches)[number]) =>
+      caller().eventOps.reportScore({
+        matchId: match.id,
+        expectedRevision: match.revision,
+        requestId: crypto.randomUUID(),
+        score1: 2,
+        score2: 0,
+        outcome: 'played',
+      });
+
+    const disputed = structuredClone(initial);
+    const [first, ...otherFirstRound] = disputed.matches;
+    Object.assign(first!, {
+      status: 'complete',
+      outcome: 'played',
+      score1: 2,
+      score2: 0,
+      winnerId: first!.player1Id,
+    });
+    disputed.reports.push({
+      id: crypto.randomUUID(),
+      matchId: first!.id,
+      actorId: nativeAdmin.id,
+      requestId: crypto.randomUUID(),
+      submittedRevision: first!.revision,
+      expectedRevision: first!.revision,
+      score1: 2,
+      score2: 0,
+      winnerId: first!.player1Id!,
+      characterPicks: undefined,
+      outcome: 'played',
+      status: 'pending',
+      autoApproved: false,
+      isDispute: true,
+      createdAt: 1,
+    });
+    advanceQualification(disputed);
+    expect(disputed.matches.every(({ round }) => round === 1)).toBe(true);
+
+    for (const match of initial.matches.slice(0, 2)) await score(match);
+    const overlap = await runtime.state(planId);
+    expect(overlap.matches.some((match) => match.round === 1 && match.status === 'ready')).toBe(
+      true,
+    );
+    const early = overlap.matches.find((match) => match.round === 2)!;
+    expect(early).toBeDefined();
+    await score(early);
+    const publicRound = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
+    expect(publicRound.activeRounds?.map(({ round }) => round)).toEqual([1, 2]);
+    expect(publicRound.standingsThroughRound).toBe(0);
+    expect(publicRound.ladderHistory?.map(({ round }) => round)).toEqual([0]);
+    expect(publicRound.standings.every(({ wins }) => wins === 0)).toBe(true);
+    expect((await caller().eventOps.native.preview({ planId })).allowed).toBe(false);
+
+    for (const match of otherFirstRound.slice(1)) await score(match);
+    const secondRound = (await runtime.state(planId)).matches.filter(
+      (match) => match.round === 2 && match.status === 'ready',
+    );
+    for (const match of secondRound.slice(0, 2)) await score(match);
+    const thirdRound = await runtime.state(planId);
+    expect(thirdRound.matches.some((match) => match.round === 2 && match.status === 'ready')).toBe(
+      true,
+    );
+    expect(thirdRound.matches.some((match) => match.round === 3)).toBe(true);
+    expect(thirdRound.matches.find(({ id }) => id === early.id)).toMatchObject({
+      player1Id: early.player1Id,
+      player2Id: early.player2Id,
+    });
+    await scoreReady(planId);
+    const result = await runtime.state(planId);
+    expect(result.pools[0]!.order).toHaveLength(13);
+    expect(result.matches).toHaveLength(24);
+    const pairs = result.matches.map(({ player1Id, player2Id }) =>
+      [player1Id, player2Id].sort().join(':'),
+    );
+    expect(new Set(pairs).size).toBe(pairs.length);
+    expect(new Set(result.pools[0]!.adaptive?.byes.map(({ entrantId }) => entrantId)).size).toBe(4);
+    expect(
+      (await caller(null).eventOps.snapshot({ planId })).qualification![0]!.ladderHistory?.map(
+        ({ round }) => round,
+      ),
+    ).toEqual([0, 1, 2, 3, 4]);
+    expect((await caller().eventOps.native.preview({ planId })).allowed).toBe(true);
+    expect(await runtime.replay(planId)).toEqual(result);
   }, 120_000);
 
   it('keeps original pool order and feeds independent Upper and Lower finals', async () => {

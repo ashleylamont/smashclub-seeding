@@ -409,6 +409,15 @@ jobs:
       - run: bash scripts/production-image-smoke.sh
         env:
           SMOKE_IMAGE: smashclub:smoke
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: sandbox
+          load: true
+          tags: smashclub:sandbox-smoke
+          build-args: GIT_SHA=${{ env.VERIFIED_SHA }}
+      - run: bash scripts/sandbox-image-smoke.sh smashclub:sandbox-smoke
       - name: Save the tested image
         run: docker save smashclub:smoke | gzip > test-results/production-image.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

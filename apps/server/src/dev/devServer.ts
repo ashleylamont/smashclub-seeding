@@ -31,6 +31,7 @@ import { seedCrowdPicks } from './seedCrowdPicks';
 import { RecomputeTrigger } from '../recompute/trigger';
 import { seedDevData } from './seedFixtures';
 import { seedOperations } from './seedOperations';
+import { seedPracticeLadder } from './seedPracticeLadder';
 import { seedHistoricalEvent } from './seedHistoricalEvent';
 
 const migrationsFolder = fileURLToPath(
@@ -52,16 +53,21 @@ export async function startDevHarness(
     webDistDir?: string;
     fakePublicFeedback?: boolean;
     crowdPicks?: 'ready' | 'open';
+    sandbox?: boolean;
   } = {},
 ): Promise<DevHarness> {
   const port = options.port ?? Number(process.env.PORT ?? 3000);
-  const cacheDir = options.cacheDir ?? process.env.DEV_CACHE_DIR;
+  const cacheDir = options.sandbox ? undefined : (options.cacheDir ?? process.env.DEV_CACHE_DIR);
   const webDistDir = options.webDistDir ?? process.env.WEB_DIST_DIR;
   const log = options.quiet ? () => undefined : (message: string) => console.log(message);
 
   const client = new PGlite();
   const pgliteDb = drizzle(client, { schema });
-  await migrate(pgliteDb, { migrationsFolder });
+  await migrate(pgliteDb, {
+    migrationsFolder: options.sandbox
+      ? (process.env.MIGRATIONS_DIR ?? migrationsFolder)
+      : migrationsFolder,
+  });
   const db = pgliteDb as unknown as Db;
 
   const adminEmail = 'admin@smashclub.dev';
@@ -149,6 +155,7 @@ export async function startDevHarness(
     );
   const rehearsalPlanId = await seedOperations(db);
   const historicalPlanId = await seedHistoricalEvent(db);
+  const practicePlanId = options.sandbox && (await seedPracticeLadder(db, adminEmail));
 
   await nativeRuntime.recover();
   const crowdPicks =
@@ -158,7 +165,7 @@ export async function startDevHarness(
     log(`  Crowd Picks rehearsal: http://localhost:${webPort}/play/${rehearsalPlanId}`);
   }
   const stopNative = startNativeWorker(nativeRuntime, db, (error) => app.log.error(error));
-  await app.listen({ port, host: '127.0.0.1' });
+  await app.listen({ port, host: options.sandbox ? '0.0.0.0' : '127.0.0.1' });
   const url = `http://127.0.0.1:${port}`;
   log(`\ndev harness listening on ${url}`);
   log(`  admin:  ${adminEmail} / ${password}`);
@@ -168,6 +175,10 @@ export async function startDevHarness(
   log(`  rehearsal: ${url}/live/${rehearsalPlanId}`);
   log(`  control: ${url}/admin/event-operations?plan=${rehearsalPlanId}`);
   log(`  historical repair: ${url}/admin/event-planner?plan=${historicalPlanId}`);
+  if (practicePlanId) {
+    log(`  practice ladder desk: ${url}/operate/${practicePlanId}`);
+    log(`  practice ladder planner: ${url}/admin/event-planner?plan=${practicePlanId}`);
+  }
 
   return {
     url,

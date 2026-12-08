@@ -13,7 +13,12 @@ export const pipelineSchema = z
       z.object({ kind: z.literal('pools') }),
       z.object({ kind: z.literal('round_robin') }),
       z.object({ kind: z.literal('swiss'), rounds: z.number().int().min(1).max(12) }),
-      z.object({ kind: z.literal('ladder'), rounds: z.number().int().min(1).max(12) }),
+      z.object({
+        kind: z.literal('ladder'),
+        rounds: z.number().int().min(1).max(12),
+        ratingResponse: z.enum(['history', 'flat']).optional(),
+        roundScheduling: z.enum(['together', 'rolling']).optional(),
+      }),
     ]),
     finals: z.array(bracket).min(1).max(16),
     repeatLast: z.boolean().default(false),

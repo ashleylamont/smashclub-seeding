@@ -1,3 +1,4 @@
+import { rollingLadder } from './pipelineQualification';
 import {
   rollingFinals,
   requirePoolCorrectionAllowed,
@@ -67,9 +68,9 @@ export function poolOrderStatus(state: TournamentState, pool: Pool) {
         }
       : {
           status: 'incomplete' as const,
-          reason: `Finish qualification round ${pool.adaptive.currentRound} of ${
-            pool.adaptive.rounds
-          }.`,
+          reason: rollingLadder(state)
+            ? `Finish the qualifying sets through round ${pool.adaptive.rounds}.`
+            : `Finish qualification round ${pool.adaptive.currentRound} of ${pool.adaptive.rounds}.`,
         };
   if (pool.order)
     return pool.orderDecision?.source === 'automatic'

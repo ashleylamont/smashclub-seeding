@@ -40,6 +40,28 @@ describe('tournament pipeline', () => {
     expect(pairQualificationRound(entrants, results, [], true, 2).pairs[0]).toEqual(['jules', 'b']);
   });
 
+  it('applies a flat update rate to rated and unrated entrants and uses it for the next draw', () => {
+    const entrants = [
+      { id: 'jules', seed: 1, rating: 1300, unrated: true },
+      { id: 'a', seed: 2, rating: 1300 },
+      { id: 'b', seed: 3, rating: 1420 },
+      { id: 'c', seed: 4, rating: 1405 },
+      { id: 'd', seed: 5, rating: 1200 },
+      { id: 'e', seed: 6, rating: 1200 },
+    ];
+    const results = [
+      { round: 1, first: 'jules', second: 'a', winner: 'jules', score: [2, 0] as [number, number] },
+    ];
+    const flat = entrants.map((entrant) => ({ ...entrant, ratingStep: 150 }));
+    const ratings = new Map(
+      qualificationStandings(flat, results, [], true).map((row) => [row.id, row.rating]),
+    );
+    expect(ratings.get('jules')).toBe(1375);
+    expect(ratings.get('a')).toBe(1225);
+    expect(pairQualificationRound(flat, results, [], true, 2).pairs[0]).toEqual(['b', 'c']);
+    expect(pairQualificationRound(entrants, results, [], true, 2).pairs[0]).toEqual(['jules', 'b']);
+  });
+
   it('rejects a remainder bracket before another bracket', () => {
     expect(
       pipelineSchema.safeParse({

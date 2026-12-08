@@ -288,9 +288,61 @@ test('plans and runs a Swiss pipeline with public qualification and named bracke
     page.getByRole('combobox', { name: 'Tournament structure', exact: true }),
     'pipeline',
   );
-  await expect(page.getByRole('combobox', { name: 'Pairing format' })).toBeEnabled();
-  await chooseOption(page.getByRole('combobox', { name: 'Pairing format' }), 'swiss');
-  await expect(page.getByRole('spinbutton', { name: 'Qualifying rounds' })).toHaveValue('3');
+  const pairing = page.getByRole('combobox', { name: 'Pairing format' });
+  const response = page.getByRole('combobox', { name: 'Ladder rating updates' });
+  const scheduling = page.getByRole('combobox', { name: 'Ladder round scheduling' });
+  const rounds = page.getByRole('spinbutton', { name: 'Qualifying rounds' });
+  await expect(pairing).toBeEnabled();
+  await chooseOption(pairing, 'ladder');
+  await expect(response).toContainText('Faster for unrated players');
+  await response.press('Enter');
+  await expect(page.getByRole('option', { name: 'Faster for unrated players' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option', { name: 'Same pace for everyone' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(response).toContainText('Same pace for everyone');
+  await expect(response).toHaveAccessibleDescription(
+    'Everyone uses the same update rate for played sets.',
+  );
+  await expect(scheduling).toContainText('Finish each round together');
+  await chooseOption(scheduling, 'rolling');
+  await expect(scheduling).toContainText('Let rounds overlap');
+  await rounds.fill('4');
+  const qualification = async () =>
+    (
+      await query<{ plan: { structureOptions: { pipeline: { qualification: object } } } }>(
+        page.request,
+        'admin.eventPlanner.plan',
+        { planId },
+      )
+    ).plan.structureOptions.pipeline.qualification;
+  await expect
+    .poll(qualification)
+    .toEqual({ kind: 'ladder', rounds: 4, ratingResponse: 'flat', roundScheduling: 'rolling' });
+  await page.reload();
+  await page.getByRole('button', { name: 'Draft settings', exact: true }).click();
+  await expect(response).toContainText('Same pace for everyone');
+  await expect(scheduling).toContainText('Let rounds overlap');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    for (const theme of ['dark', 'light']) {
+      await page
+        .locator('html')
+        .evaluate((html, value) => html.setAttribute('data-theme', value), theme);
+      await response
+        .locator('../..')
+        .screenshot({ path: info.outputPath(`ladder-rating-${width}-${theme}.png`) });
+    }
+  }
+  await rounds.fill('3');
+  await expect
+    .poll(qualification)
+    .toEqual({ kind: 'ladder', rounds: 3, ratingResponse: 'flat', roundScheduling: 'rolling' });
+  await chooseOption(pairing, 'swiss');
+  await expect(response).toHaveCount(0);
+  await expect(scheduling).toHaveCount(0);
+  await expect(rounds).toHaveValue('3');
   await page.getByRole('spinbutton', { name: 'Bracket 1 entrants' }).fill('4');
   await expect
     .poll(
