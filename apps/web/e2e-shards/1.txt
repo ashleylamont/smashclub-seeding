@@ -9,3 +9,4 @@ event-night-reporting.spec.ts
 event-operations.spec.ts
 event-planner.spec.ts
 event-recovery.spec.ts
+ladder-night.spec.ts
