@@ -2,6 +2,13 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.31.0
+
+### Minor Changes
+
+- 11 December 2026 · **Feature** · Find your next match, previous scores and score reporting in one compact Event Night view during ladder tournaments. Browse matches, Crowd Picks, ladder standings and the finals without leaving the event. [#695](https://github.com/ashleylamont/smashclub-seeding/pull/695) · [build 8351cdd](https://github.com/ashleylamont/smashclub-seeding/commit/8351cdd8580566a04c73d5518fddd1d7d1396402)
+- 11 December 2026 · **Feature** · Follow an entrant through ladder rounds, see projected finals brackets and find their published bracket when the draw is set. OBS intermission pages include the official ladder standings, and the optional gameplay sidebar shows the top three entrants through the latest settled round. [#696](https://github.com/ashleylamont/smashclub-seeding/pull/696) · [build e15193b](https://github.com/ashleylamont/smashclub-seeding/commit/e15193bae0247617ad46b7922269e7f485e0481f)
+
 ## 0.30.1
 
 ### Patch Changes
