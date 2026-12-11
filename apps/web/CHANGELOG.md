@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.31.1
+
+### Patch Changes
+
+- 11 December 2026 · **Improvement** · Tournament night now has simpler 0–3 attendee score reporting, more readable ladder paths and standings, and an OBS scoreboard and live standings sidebar that fit the capture, camera and reporting QR without overlap. [#703](https://github.com/ashleylamont/smashclub-seeding/pull/703) · [build 62d9812](https://github.com/ashleylamont/smashclub-seeding/commit/62d98121ad8ccac1caf2b0a5553c52caa1236cdf)
+
 ## 0.31.0
 
 ### Minor Changes
