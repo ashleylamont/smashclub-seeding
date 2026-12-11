@@ -237,3 +237,238 @@
   gap: var(--s4);
   margin-block-start: 0;
 }
+
+.ladder-event-hub .ladder-stage-progress {
+  display: grid;
+  gap: var(--s1);
+  color: var(--text);
+}
+.ladder-stage-progress strong {
+  color: var(--text-h);
+  font-family: var(--display);
+  font-size: var(--fs-lg);
+}
+.ladder-stage-progress progress {
+  width: min(100%, 24rem);
+}
+.ladder-stage-progress p {
+  margin: 0;
+}
+.ladder-event-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.ladder-event-summary > * {
+  min-width: 0;
+}
+.ladder-event-summary h2,
+.ladder-personal-card :is(h3, p),
+.ladder-personal-history ul,
+.ladder-upcoming-picks ul {
+  margin: 0;
+}
+.ladder-event-hub #my-matches {
+  align-content: start;
+  gap: var(--s3);
+}
+.ladder-personal-body {
+  display: grid;
+  gap: var(--s3);
+  border-top: 1px solid var(--border);
+  padding-top: var(--s3);
+}
+.ladder-personal-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s1) var(--s3);
+  align-items: baseline;
+}
+.ladder-personal-progress strong {
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+.ladder-personal-progress .mono {
+  text-align: right;
+  font-size: var(--fs-sm);
+}
+.ladder-personal-progress progress {
+  width: 100%;
+  grid-column: 1 / -1;
+}
+.ladder-personal-current,
+.ladder-personal-history,
+.ladder-matches,
+.ladder-crowd-tab,
+.ladder-reporting-info {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.ladder-personal-current {
+  padding-block: var(--s2);
+}
+.ladder-personal-current > .chip {
+  justify-self: start;
+}
+.ladder-personal-current h3 {
+  overflow-wrap: anywhere;
+}
+.ladder-personal-current small {
+  color: var(--text-soft);
+}
+.ladder-personal-history {
+  border-top: 1px solid var(--border);
+  padding-top: var(--s3);
+}
+.ladder-personal-history ul,
+.ladder-upcoming-picks ul {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+.ladder-personal-history li,
+.ladder-upcoming-picks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  border-bottom: 1px solid var(--border);
+  padding-block: var(--s2);
+  min-width: 0;
+}
+.ladder-personal-history li:last-child,
+.ladder-upcoming-picks li:last-child {
+  border-bottom: 0;
+}
+.ladder-personal-history li > div,
+.ladder-upcoming-picks li > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--s1);
+  overflow-wrap: anywhere;
+}
+.ladder-personal-history li strong {
+  color: var(--text-h);
+}
+.ladder-personal-history li > strong {
+  flex-shrink: 0;
+  font-size: var(--fs-sm);
+}
+.ladder-personal-history .ladder-result-win {
+  color: var(--good);
+}
+.ladder-personal-history .ladder-result-loss {
+  color: var(--bad);
+}
+.ladder-match-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--s3);
+}
+.ladder-match-filters > label {
+  min-width: 0;
+}
+.ladder-inline-report {
+  display: none;
+}
+.ladder-desktop-report {
+  justify-self: start;
+}
+.ladder-event-tabs {
+  margin-bottom: var(--s4);
+}
+.ladder-event-hub .ui-tab-panel {
+  min-width: 0;
+}
+.ladder-reporting-info > * {
+  margin: 0;
+}
+.ladder-reporting-info.card {
+  padding: var(--s1) var(--s3);
+}
+.ladder-reporting-info > .btn {
+  justify-self: start;
+}
+.ladder-name-choices,
+.ladder-name-options,
+.ladder-dialog-history {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+.ladder-name-options {
+  max-height: min(40vh, 20rem);
+  overflow-y: auto;
+  padding: var(--s1);
+}
+.ladder-name-options .btn {
+  justify-content: start;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ladder-report-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.ladder-report-selection > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-h);
+}
+.ladder-dialog-history > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  justify-content: space-between;
+}
+.ladder-submit-dialog .ops-match {
+  margin-block: var(--s3);
+}
+.ladder-upcoming-picks li {
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .ladder-event-hub .ui-page-header .ui-actions,
+  .ladder-event-hub .ui-page-header .ui-actions > .btn {
+    width: 100%;
+  }
+  .ladder-event-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ladder-event-tabs.ui-tab-list {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .ladder-event-tabs .ui-tab:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .ladder-event-tabs .ui-tab:nth-child(n + 3) {
+    grid-column: span 2;
+  }
+  .ladder-personal-progress {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ladder-personal-progress .mono {
+    text-align: start;
+  }
+  .ladder-inline-report {
+    display: block;
+  }
+  .ladder-desktop-report {
+    display: none;
+  }
+}
+.ladder-event-side {
+  display: grid;
+  gap: var(--s3);
+  align-content: start;
+  min-width: 0;
+}

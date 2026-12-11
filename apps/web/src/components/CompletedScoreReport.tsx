@@ -34,6 +34,7 @@ export function CompletedScoreReport({
   report,
   label = 'Confirmed result',
   recordedOnly = false,
+  scoreControls,
 }: {
   match: RecordedMatch;
   enabled: boolean;
@@ -49,6 +50,7 @@ export function CompletedScoreReport({
   players: ScoreReportPlayer[];
   label?: string;
   recordedOnly?: boolean;
+  scoreControls?: 'inputs' | 'buttons';
 }) {
   const presentation = matchPresentation(match);
   const {
@@ -184,6 +186,10 @@ export function CompletedScoreReport({
                     score2={score2}
                     onScore1={(value) => editor.editScore('score1', value)}
                     onScore2={(value) => editor.editScore('score2', value)}
+                    controls={scoreControls}
+                    disabled={
+                      scoreControls === 'buttons' && (pending || revision !== match.revision)
+                    }
                   />
                   <Button
                     type="submit"

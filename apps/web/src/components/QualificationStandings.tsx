@@ -11,12 +11,14 @@ export function QualificationStandings({
   ownPools,
   player,
   firstFinal,
+  panel = 'all',
 }: {
   fields: Field[];
   entrants: { id: string; name: string }[];
   ownPools?: ReadonlySet<string>;
   player?: string;
   firstFinal?: TournamentPipeline['finals'][number];
+  panel?: 'all' | 'rounds' | 'standings';
 }) {
   const names = new Map(entrants.map((entry) => [entry.id, entry.name]));
   return (
@@ -70,7 +72,7 @@ export function QualificationStandings({
                 {!field.complete && field.bye && (
                   <p>Round bye · {names.get(field.bye) ?? 'Player'}</p>
                 )}
-                {field.ladderHistory && (
+                {panel !== 'standings' && field.ladderHistory && (
                   <LadderMovement
                     history={field.ladderHistory}
                     names={names}

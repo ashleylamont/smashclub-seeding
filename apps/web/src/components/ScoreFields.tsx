@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Field } from './ui/Field';
+import { Button } from './ui/Button';
 
 /** A cleared field stays empty until the reporter enters its replacement. */
 export type ScoreInputValue = number | '';
@@ -14,6 +15,7 @@ export function ScoreFields({
   onScore2,
   disabled = false,
   requireDecisive = true,
+  controls = 'inputs',
 }: {
   player1Name: string | null;
   player2Name: string | null;
@@ -23,8 +25,48 @@ export function ScoreFields({
   onScore2: (value: ScoreInputValue) => void;
   disabled?: boolean;
   requireDecisive?: boolean;
+  controls?: 'inputs' | 'buttons';
 }) {
   const hintId = useId();
+  if (controls === 'buttons') {
+    return (
+      <div className="ui-score-fields">
+        {[
+          { name: player1Name || 'Player 1', value: score1, update: onScore1 },
+          { name: player2Name || 'Player 2', value: score2, update: onScore2 },
+        ].map(({ name, value, update }, side) => (
+          <div className="ui-field" key={side}>
+            <strong id={`${hintId}-player-${side}`}>{name}</strong>
+            <div
+              className="ui-score-button-grid"
+              role="group"
+              aria-labelledby={`${hintId}-player-${side}`}
+              aria-describedby={hintId}
+            >
+              {/* Native score reporting accepts integer game counts from 0 through 5. */}
+              {[0, 1, 2, 3, 4, 5].map((count) => (
+                <Button
+                  key={count}
+                  aria-label={`${name}: ${count} ${count === 1 ? 'game' : 'games'}`}
+                  aria-pressed={count === value}
+                  variant={count === value ? 'primary' : 'default'}
+                  disabled={disabled}
+                  onClick={() => update(count)}
+                >
+                  {count}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <p className="ui-field-hint" id={hintId}>
+          {requireDecisive && score1 !== '' && score1 === score2
+            ? 'Enter a final score with a winner.'
+            : 'Games won by each player.'}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="ui-score-fields">
       <div className="ops-score-inputs">

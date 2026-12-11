@@ -29,19 +29,60 @@ const endedJourneys = new Set<PlayerJourney['state']>([
   'pool_finished',
 ]);
 
-export function PlayerHubBoard({
-  data,
-  selectedPool,
-  player,
-  journeyState,
-  archiveOnly = false,
-}: {
+type PlayerHubBoardProps = {
   data: PublicEventSnapshot;
   selectedPool: string;
   player: string;
   journeyState?: PlayerJourney['state'];
   archiveOnly?: boolean;
-}) {
+};
+type BoardPanel = 'ladder' | 'brackets' | 'standings' | 'results';
+
+export function PlayerHubBoard({ panel, ...props }: PlayerHubBoardProps & { panel?: BoardPanel }) {
+  if (!panel || props.archiveOnly) return <PlayerHubArchiveBoard {...props} />;
+  return <PlayerHubBoardPanel {...props} panel={panel} />;
+}
+
+function PlayerHubBoardPanel({ panel, ...props }: PlayerHubBoardProps & { panel: BoardPanel }) {
+  const { data, player, selectedPool } = props;
+  const board = playerHubView(data, player, selectedPool);
+  const { showPlayerPreviews, ...previews } = publicEventProfilePreviews(data, board.closed);
+  const poolProps = {
+    data,
+    board,
+    player,
+    showPlayerPreviews,
+    profileMemberNames: previews.profileMemberNames,
+  };
+  if (panel === 'ladder') return <PlayerHubPools {...poolProps} panel="rounds" />;
+  if (panel === 'standings' && data.qualification?.length) {
+    return (
+      <>
+        <PlayerHubPools
+          {...poolProps}
+          panel="standings"
+          sectionId={board.closed ? 'event-standings' : 'event-results'}
+        />
+        {board.closed && <PlayerHubArchiveBoard {...props} sectionsToShow={['results']} />}
+      </>
+    );
+  }
+  return (
+    <PlayerHubArchiveBoard
+      {...props}
+      sectionsToShow={[panel === 'brackets' ? 'brackets' : 'results']}
+    />
+  );
+}
+
+function PlayerHubArchiveBoard({
+  data,
+  selectedPool,
+  player,
+  journeyState,
+  archiveOnly = false,
+  sectionsToShow,
+}: PlayerHubBoardProps & { sectionsToShow?: HubBoardSection[] }) {
   const board = playerHubView(data, player, selectedPool);
   const { showPlayerPreviews, ...previews } = publicEventProfilePreviews(data, board.closed);
   const runEnded = journeyState !== undefined && endedJourneys.has(journeyState);
@@ -67,7 +108,7 @@ export function PlayerHubBoard({
   if (board.hasBrackets) archiveSections.push('brackets');
   if (archiveOnly && !hasResults && prizes.length > 0) archiveSections.push('results');
   const archiveEntry = board.closed ? archiveSections[0] : undefined;
-  const sectionOrder = archiveOnly ? archiveSections : board.sections;
+  const sectionOrder = sectionsToShow ?? (archiveOnly ? archiveSections : board.sections);
   if (archiveOnly && !sectionOrder.length)
     return (
       <section className="card" aria-label="Event archive" data-archive-entry tabIndex={-1}>
@@ -245,14 +286,18 @@ function PlayerHubPools({
   player,
   showPlayerPreviews,
   profileMemberNames,
+  panel,
+  sectionId = 'event-pools',
 }: Pick<Parameters<typeof PlayerHubBracketSection>[0], 'data' | 'board' | 'player'> & {
   showPlayerPreviews: boolean;
   profileMemberNames?: Readonly<Record<string, string>>;
+  panel?: 'all' | 'rounds' | 'standings';
+  sectionId?: string;
 }) {
   return (
     <section
-      id="event-pools"
-      aria-label="Pools"
+      id={sectionId}
+      aria-label={panel === 'standings' ? 'Standings' : 'Pools'}
       className="app-event-board player-event-board-section"
     >
       {data.qualification?.length ? (
@@ -262,6 +307,7 @@ function PlayerHubPools({
           ownPools={player ? board.ownPools : undefined}
           player={player || undefined}
           firstFinal={data.plan.structureOptions?.pipeline?.finals[0]}
+          panel={panel}
         />
       ) : (
         <EventPools

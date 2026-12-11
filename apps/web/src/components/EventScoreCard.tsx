@@ -49,6 +49,8 @@ type EventScoreCardProps = {
   recordedOnly?: boolean;
   canPreviewMatchPlayer?: MatchPlayerPreview;
   profileMemberNames?: Readonly<Record<string, string>>;
+  scoreControls?: 'inputs' | 'buttons';
+  action?: React.ReactNode;
 };
 
 export function EventScoreCard(props: EventScoreCardProps) {
@@ -126,6 +128,8 @@ function ScoreCard({
   recordedOnly = false,
   canPreviewMatchPlayer,
   profileMemberNames,
+  scoreControls,
+  action,
 }: EventScoreCardProps) {
   const card = useRef<HTMLElement>(null);
   const enabled = reportingEnabled && !recordedOnly;
@@ -204,6 +208,7 @@ function ScoreCard({
           players={players}
           report={report}
           recordedOnly={recordedOnly}
+          scoreControls={scoreControls}
         />
       ) : presentation.kind === 'no-contest' ? (
         <p>{presentation.result}</p>
@@ -262,6 +267,8 @@ function ScoreCard({
             score2={score2}
             onScore1={(value) => editor.editScore('score1', value)}
             onScore2={(value) => editor.editScore('score2', value)}
+            controls={scoreControls}
+            disabled={scoreControls === 'buttons' && (pending || stale)}
           />
           <SetCharacterFields
             players={players}
@@ -270,7 +277,11 @@ function ScoreCard({
             disabled={pending || stale}
           />
           <Button type="submit" pending={pending} variant="primary" disabled={blockedSubmission}>
-            {approvalPolicy !== 'review' ? 'Confirm result' : 'Submit score for TO approval'}
+            {scoreControls === 'buttons'
+              ? 'Submit result'
+              : approvalPolicy !== 'review'
+                ? 'Confirm result'
+                : 'Submit score for TO approval'}
           </Button>
           <p className="muted">
             {approvalPolicy === 'event'
@@ -283,6 +294,7 @@ function ScoreCard({
         </form>
       )}
       {crowdPicksLink}
+      {action}
       <ReportedCharacters picks={playedCharacters} players={players} />
       {lateReport}
       {!recordedOnly && match.status !== 'complete' && error && (
