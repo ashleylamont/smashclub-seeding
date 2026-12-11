@@ -60,6 +60,7 @@
   height: var(--scene-topline-height);
 }
 .event-overlay[data-capture-layout] > .broadcast-matchup {
+  --matchup-content-height: var(--scene-score-height);
   top: var(--score-top);
   height: var(--scene-score-height);
   grid-template-rows: minmax(0, 1fr);
@@ -159,6 +160,17 @@
   padding-bottom: var(--camera-bottom-inset, var(--s4));
   container-type: size;
   overflow: hidden;
+}
+@media (orientation: landscape) {
+  /* Reserve the planned camera aperture before fitting the variable-size ladder rows. */
+  .event-overlay[data-camera='standard'] > .broadcast-rail[data-has-ladder] .broadcast-camera-slot {
+    flex: 0 1 min(46vh, calc(15vw / var(--camera-ratio) + var(--s6)));
+    min-height: 0;
+  }
+  .event-overlay[data-camera] > .broadcast-rail[data-has-ladder] > .broadcast-ladder-rail {
+    padding-inline: var(--rail-inset);
+    background: var(--event-bone);
+  }
 }
 .event-overlay[data-camera] .event-camera {
   position: relative;
@@ -385,9 +397,6 @@
     width: var(--camera-width);
     height: var(--camera-height);
     box-shadow: none;
-  }
-  .event-overlay[data-capture-layout] .broadcast-fighter .broadcast-side {
-    display: none;
   }
   .event-overlay[data-capture-layout] .broadcast-fighter strong {
     -webkit-line-clamp: 3;

@@ -6,6 +6,7 @@ import type { LiveMatch } from '../lib/eventDisplay';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Feedback';
 import { ScoreFields, type ScoreInputValue } from './ScoreFields';
+import { outsideButtonScoreRange } from '../lib/scoreReportScores';
 import {
   CompletedScoreReport,
   type ResultSubmission,
@@ -50,6 +51,8 @@ type EventScoreCardProps = {
   canPreviewMatchPlayer?: MatchPlayerPreview;
   profileMemberNames?: Readonly<Record<string, string>>;
   scoreControls?: 'inputs' | 'buttons';
+  /** The surrounding personal match card already identifies the pairing and station. */
+  inline?: boolean;
   action?: React.ReactNode;
 };
 
@@ -129,6 +132,7 @@ function ScoreCard({
   canPreviewMatchPlayer,
   profileMemberNames,
   scoreControls,
+  inline = false,
   action,
 }: EventScoreCardProps) {
   const card = useRef<HTMLElement>(null);
@@ -140,7 +144,7 @@ function ScoreCard({
   const players = scoreReportPlayers(match, memberNames);
   const pending = editor.draft.pendingRequestId !== null;
   const stale = revision !== match.revision;
-  const score = decisiveDraft(score1, score2);
+  const score = decisiveDraft(score1, score2, scoreControls);
   const blockedSubmission = pending || stale || !score || !presentation.canReport;
   const reload = () => {
     editor.reload();
@@ -167,24 +171,28 @@ function ScoreCard({
   return (
     <article
       ref={card}
-      className={`card ops-match${!recordedOnly || match.status === 'complete' ? ` ops-match-${match.status}` : ''}`}
+      className={`card ops-match${inline ? ' ops-match-inline' : ''}${!recordedOnly || match.status === 'complete' ? ` ops-match-${match.status}` : ''}`}
       data-player-match-id={match.id}
       tabIndex={-1}
       aria-label={presentation.title}
     >
-      <div className="ops-match-meta">
-        <span>{scoreCardCaption(match)}</span>
-        <span className="chip">
-          {presentation.status ?? status}
-          {station ? ` · ${station}` : ''}
-        </span>
-      </div>
-      <ScoreCardTitle
-        match={match}
-        presentation={presentation}
-        canPreviewMatchPlayer={canPreviewMatchPlayer}
-        profileMemberNames={profileMemberNames}
-      />
+      {!inline && (
+        <>
+          <div className="ops-match-meta">
+            <span>{scoreCardCaption(match)}</span>
+            <span className="chip">
+              {presentation.status ?? status}
+              {station ? ` · ${station}` : ''}
+            </span>
+          </div>
+          <ScoreCardTitle
+            match={match}
+            presentation={presentation}
+            canPreviewMatchPlayer={canPreviewMatchPlayer}
+            profileMemberNames={profileMemberNames}
+          />
+        </>
+      )}
       {qualification && presentation.kind === 'scheduled' && match.status !== 'blocked' && (
         <p role="status">{qualification} Your recorded pairing is unchanged.</p>
       )}
@@ -277,20 +285,9 @@ function ScoreCard({
             disabled={pending || stale}
           />
           <Button type="submit" pending={pending} variant="primary" disabled={blockedSubmission}>
-            {scoreControls === 'buttons'
-              ? 'Submit result'
-              : approvalPolicy !== 'review'
-                ? 'Confirm result'
-                : 'Submit score for TO approval'}
+            {scoreSubmitLabel(approvalPolicy, scoreControls)}
           </Button>
-          <p className="muted">
-            {approvalPolicy === 'event'
-              ? 'Results advance immediately. Later disagreements go to TO review.'
-              : approvalPolicy === 'pool'
-                ? 'This pool confirms submitted results immediately. Check the players and final score together.'
-                : 'A TO checks this score before it becomes a confirmed result.'}{' '}
-            For forfeits, byes or corrections, ask a TO.
-          </p>
+          <ScoreApprovalHint approvalPolicy={approvalPolicy} scoreControls={scoreControls} />
         </form>
       )}
       {crowdPicksLink}
@@ -306,7 +303,42 @@ function ScoreCard({
   );
 }
 
-function decisiveDraft(score1: ScoreInputValue, score2: ScoreInputValue) {
+function ScoreApprovalHint({
+  approvalPolicy,
+  scoreControls,
+}: Pick<EventScoreCardProps, 'approvalPolicy' | 'scoreControls'>) {
+  if (scoreControls === 'buttons') return null;
+  return (
+    <p className="muted">
+      {approvalPolicy === 'event'
+        ? 'Results advance immediately. Later disagreements go to TO review.'
+        : approvalPolicy === 'pool'
+          ? 'This pool confirms submitted results immediately. Check the players and final score together.'
+          : 'A TO checks this score before it becomes a confirmed result.'}{' '}
+      For forfeits, byes or corrections, ask a TO.
+    </p>
+  );
+}
+
+function scoreSubmitLabel(
+  approvalPolicy: ScoreApprovalPolicy,
+  scoreControls: EventScoreCardProps['scoreControls'],
+) {
+  if (scoreControls === 'buttons')
+    return approvalPolicy === 'review' ? 'Submit for approval' : 'Submit result';
+  return approvalPolicy === 'review' ? 'Submit score for TO approval' : 'Confirm result';
+}
+
+function decisiveDraft(
+  score1: ScoreInputValue,
+  score2: ScoreInputValue,
+  controls: EventScoreCardProps['scoreControls'],
+) {
+  if (
+    controls === 'buttons' &&
+    (outsideButtonScoreRange(score1) || outsideButtonScoreRange(score2))
+  )
+    return;
   return score1 !== '' && score2 !== '' && score1 !== score2 ? { score1, score2 } : undefined;
 }
 

@@ -7,14 +7,12 @@ export function broadcastLadderScene({
   onStream,
   sidebar,
   closed,
-  showCameraOpening,
   poolScope,
 }: {
   data: Pick<ProgressData, 'qualification' | 'entrants'>;
   onStream: LiveMatch | undefined;
   sidebar: OverlaySidebar;
   closed: boolean;
-  showCameraOpening: boolean;
   poolScope?: string;
 }) {
   // Show the field actually playing, not an unrelated division. Full fields rotate in intermission.
@@ -36,7 +34,7 @@ export function broadcastLadderScene({
   const fields = broadcastLadderFields({ qualification: data.qualification, poolScope });
   const activeLadder = fields.find((field) => field === activeQualification && !field.complete);
   const ladder =
-    sidebar.ladderStandings && !showCameraOpening && activeLadder
+    sidebar.ladderStandings && activeLadder
       ? { field: activeLadder, names: new Map(data.entrants.map(({ id, name }) => [id, name])) }
       : undefined;
   const recentResults =

@@ -51,6 +51,7 @@ for (const theme of ['dark', 'light'])
           id,
           place: index + 1,
           wins: 0,
+          losses: 0,
           byes: 0,
           opposition: 0,
           gameDifference: 0,

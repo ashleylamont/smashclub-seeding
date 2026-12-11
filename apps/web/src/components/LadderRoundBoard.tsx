@@ -18,6 +18,19 @@ import './LadderRoundBoard.css';
 type Pin = { round: number; id: string };
 type Route = { path: string; opponent: boolean };
 
+// The path belongs in the gap between two columns. Short and long changes in
+// rank both leave and approach the rows horizontally, with softened corners.
+function movementPath(x1: number, y1: number, x2: number, y2: number, opponent: boolean) {
+  const start = x1 + 5;
+  const end = x2 - 5;
+  const middle = start + (end - start) * (opponent ? 0.65 : 0.35);
+  const change = y2 - y1;
+  const radius = Math.min(Math.abs(change) / 2, (end - start) / 4, 8);
+  const turn = Math.sign(change) * radius;
+  if (Math.abs(change) < 0.5) return `M ${start} ${y1} L ${end} ${y2}`;
+  return `M ${start} ${y1} H ${middle - radius} Q ${middle} ${y1} ${middle} ${y1 + turn} V ${y2 - turn} Q ${middle} ${y2} ${middle + radius} ${y2} H ${end}`;
+}
+
 export function LadderRoundBoard({
   field,
   names,
@@ -41,15 +54,33 @@ export function LadderRoundBoard({
   const [pin, setPin] = useState<Pin>();
   const [opponentMovement, setOpponentMovement] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
+  const groupSizing = useRef<HTMLDivElement>(null);
   const [routes, setRoutes] = useState<Route[]>([]);
   const arrow = useId();
-  const columns = ladderRoundColumns(field, matches);
+  const columns = ladderRoundColumns(field, matches).map((column) => {
+    const groups = pipeline
+      ? ladderFinalGroups(
+          pipeline,
+          field.division,
+          column.rows.length,
+          column.final && field.complete ? brackets : [],
+        )
+      : [];
+    const boundaries = pipeline ? ladderGroupBoundaries(groups, column.rows.length) : [];
+    return { ...column, groups, boundaries };
+  });
+  const groupLabels = [
+    ...new Set(columns.flatMap(({ boundaries }) => boundaries.map(({ title }) => title))),
+  ];
+  const groupLabelsKey = JSON.stringify(groupLabels);
   const mobileRound = Math.min(browse ?? current, field.rounds + 1);
   const layoutKey = columns
-    .map((column) =>
-      column.rows
-        .map((row) => `${row.id}:${row.opponentId}:${row.result}:${row.reviewPending}`)
-        .join('|'),
+    .map(
+      (column) =>
+        JSON.stringify(column.boundaries) +
+        column.rows
+          .map((row) => `${row.id}:${row.opponentId}:${row.result}:${row.reviewPending}`)
+          .join('|'),
     )
     .join(';');
   const activeColumn = columns.find(({ round }) => round === mobileRound);
@@ -58,7 +89,24 @@ export function LadderRoundBoard({
     ?.rows.find(({ id }) => id && id === pin?.id);
   const name = (id: string) => names.get(id) ?? 'Player';
 
-  // Re-measure wrapped names and group headings, including after a live update or a hidden tab opens.
+  // Size every group divider to the tallest natural label across all rounds,
+  // including headings in the hidden mobile columns. The sizing grid follows
+  // the real column width, so wrapping responds to viewport and font changes.
+  useLayoutEffect(() => {
+    const root = grid.current;
+    const sizing = groupSizing.current;
+    if (!root || !sizing) return;
+    const measure = () => {
+      const height = Math.ceil(sizing.getBoundingClientRect().height);
+      if (height) root.style.setProperty('--ladder-group-height', `${height}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(sizing);
+    return () => observer.disconnect();
+  }, [groupLabelsKey]);
+
+  // Re-measure on live updates, viewport changes or when the hidden tab opens.
   useLayoutEffect(() => {
     const root = grid.current;
     if (!root || !pin) {
@@ -80,11 +128,11 @@ export function LadderRoundBoard({
         if (!a || !b) return;
         const x1 = a.right - origin.left,
           x2 = b.left - origin.left;
+        if (x2 - x1 < 10) return;
         const y1 = a.top + a.height / 2 - origin.top,
           y2 = b.top + b.height / 2 - origin.top;
-        const mid = (x1 + x2) / 2;
         next.push({
-          path: `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2 - 2} ${y2}`,
+          path: movementPath(x1, y1, x2, y2, opponent),
           opponent,
         });
       };
@@ -102,15 +150,6 @@ export function LadderRoundBoard({
     return () => observer.disconnect();
   }, [layoutKey, pin, opponentMovement, pinned?.opponentId, field.rounds]);
 
-  const groups = (column: LadderColumn) =>
-    pipeline
-      ? ladderFinalGroups(
-          pipeline,
-          field.division,
-          column.rows.length,
-          column.final && field.complete ? brackets : [],
-        )
-      : [];
   const title = (column: LadderColumn) =>
     column.final ? 'Final standings' : `Round ${column.round}`;
   return (
@@ -189,12 +228,8 @@ export function LadderRoundBoard({
       <div className="ladder-round-scroll" role="region" aria-label="Ladder rounds" tabIndex={0}>
         <div className="ladder-round-grid" ref={grid}>
           {columns.map((column) => {
-            const boundaries = groups(column);
-            const grouped = new Map(
-              (pipeline ? ladderGroupBoundaries(boundaries, column.rows.length) : []).map(
-                (group) => [group.start, group],
-              ),
-            );
+            const groups = column.groups;
+            const grouped = new Map(column.boundaries.map((group) => [group.start, group]));
             return (
               <section
                 className="ladder-round-column"
@@ -217,11 +252,15 @@ export function LadderRoundBoard({
                       ? 'Order at qualification completion'
                       : 'Order entering round'}
                 </p>
-                {boundaries.length > 0 && (
-                  <p className="ladder-round-group-caption">
-                    {boundaries.every(({ published }) => published)
-                      ? 'Assigned brackets'
-                      : 'Projected brackets'}
+                {pipeline && (
+                  <p
+                    className="ladder-round-group-caption"
+                    aria-hidden={!groups.length || undefined}
+                  >
+                    {groups.length > 0 &&
+                      (groups.every(({ published }) => published)
+                        ? 'Assigned brackets'
+                        : 'Projected brackets')}
                   </p>
                 )}
                 <div role="list" aria-label={`${title(column)} places`}>
@@ -248,10 +287,25 @@ export function LadderRoundBoard({
               </section>
             );
           })}
+          <div className="ladder-round-group-sizing" aria-hidden="true" ref={groupSizing}>
+            {groupLabels.map((label) => (
+              <span className="ladder-group-divider" key={label}>
+                {label}
+              </span>
+            ))}
+          </div>
           <svg className="ladder-round-routes" aria-hidden="true">
             <defs>
-              <marker id={arrow} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-                <path d="M 0 0 L 6 3 L 0 6" fill="var(--tier-1)" />
+              <marker
+                id={arrow}
+                markerWidth="8"
+                markerHeight="8"
+                markerUnits="userSpaceOnUse"
+                refX="7"
+                refY="4"
+                orient="auto"
+              >
+                <path d="M 0 0 L 7 4 L 0 8" fill="var(--tier-1)" />
               </marker>
             </defs>
             {routes.map((route, index) => (
@@ -311,9 +365,14 @@ function LadderRowView({
           <span className="ladder-round-place">{row.place}</span>
           <span className="ladder-round-identity">
             <span className="ladder-round-name">
-              {name(row.id)} {own && <span className="ladder-round-you">You</span>}
+              <span className="ladder-round-alias" title={name(row.id)}>
+                {name(row.id)}
+              </span>
+              {own && <span className="ladder-round-you">You</span>}
             </span>
-            {row.opponentId && <small>vs {name(row.opponentId)}</small>}
+            {row.opponentId && (
+              <small title={name(row.opponentId)}>vs {name(row.opponentId)}</small>
+            )}
             {row.withdrawn && <small>Withdrawn</small>}
           </span>
           <span className="ladder-round-result">

@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ResultMatch } from '../lib/broadcastResults';
 import type { OverlaySidebar } from '../lib/obsCaptureLayout';
 import { broadcastLadderLabel, type BroadcastLadderField } from '../lib/broadcastProgress';
@@ -25,7 +25,10 @@ export function BroadcastRail({
   showCameraOpening: boolean;
   ladder?: { field: BroadcastLadderField; names: ReadonlyMap<string, string> };
 }) {
-  const [compactRail, setCompactRail] = useState(false);
+  const [crowdedRail, setCrowdedRail] = useState(false);
+  // Standings share the rail with both fixed-size openings: use the existing compact
+  // identity/progress composition to leave more room for complete standings rows.
+  const compactRail = crowdedRail || Boolean(ladder && reportingQr && showCameraOpening);
   const observeRail = useCallback(
     (rail: HTMLElement | null) => {
       if (!rail || compactRail) return;
@@ -42,7 +45,7 @@ export function BroadcastRail({
         if (!content) return;
         const { bottom } = rail.getBoundingClientRect();
         const padding = parseFloat(getComputedStyle(rail).paddingBottom);
-        if (content.getBoundingClientRect().bottom > bottom - padding + 1) setCompactRail(true);
+        if (content.getBoundingClientRect().bottom > bottom - padding + 1) setCrowdedRail(true);
       };
       const sizes = new ResizeObserver(fit);
       const observeChildren = () => {
@@ -68,6 +71,7 @@ export function BroadcastRail({
     <aside
       ref={observeRail}
       className={`broadcast-rail${reportingQr ? ' has-guest-pass' : ''}${compactRail ? ' is-compact' : ''}`}
+      data-has-ladder={Boolean(ladder) || undefined}
     >
       {sidebar.eventIdentity ? (
         <>
@@ -134,13 +138,41 @@ function BroadcastLadderRail({
   field: BroadcastLadderField;
   names: ReadonlyMap<string, string>;
 }) {
+  const list = useRef<HTMLOListElement>(null);
+  const [visibleCount, setVisibleCount] = useState(0);
+  const measurementKey = field.standings.map(({ id }) => `${id}:${names.get(id)}`).join('|');
+  useLayoutEffect(() => {
+    const node = list.current;
+    if (!node) return;
+    const measure = () => {
+      const bottom = node.getBoundingClientRect().top + node.clientHeight;
+      const count = Array.from(node.children).filter(
+        (row) => row.getBoundingClientRect().bottom <= bottom + 0.5 && node.clientHeight > 0,
+      ).length;
+      setVisibleCount(count);
+    };
+    const resize = new ResizeObserver(measure);
+    resize.observe(node);
+    Array.from(node.children).forEach((row) => resize.observe(row));
+    measure();
+    return () => resize.disconnect();
+  }, [measurementKey]);
   return (
-    <section className="broadcast-ladder-rail" aria-label="Current ladder standings">
-      <div className="broadcast-rail-rule">LADDER · TOP 3</div>
+    <section
+      className="broadcast-ladder-rail"
+      aria-label="Current ladder standings"
+      aria-hidden={visibleCount === 0 || undefined}
+      data-empty={visibleCount === 0 || undefined}
+    >
+      <div className="broadcast-rail-rule">LADDER · TOP {visibleCount}</div>
       <p>{broadcastLadderLabel(field)}</p>
-      <ol>
-        {field.standings.slice(0, 3).map((row) => (
-          <li key={row.id}>
+      <ol ref={list}>
+        {field.standings.map((row, index) => (
+          <li
+            key={row.id}
+            aria-hidden={index >= visibleCount || undefined}
+            data-overflow={index >= visibleCount || undefined}
+          >
             <b>{row.place}</b>
             <strong>{names.get(row.id) ?? 'Player'}</strong>
           </li>

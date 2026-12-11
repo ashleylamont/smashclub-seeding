@@ -44,13 +44,8 @@ export function BroadcastLadderStandings({
             <th scope="col">Place</th>
             <th scope="col">Entrant</th>
             <th scope="col">Wins</th>
-            <th scope="col">Byes</th>
-            <th scope="col">
-              <abbr title="Opponents’ total points">Opp.</abbr>
-            </th>
-            <th scope="col">
-              <abbr title="Game differential">+/−</abbr>
-            </th>
+            <th scope="col">Losses</th>
+            <th scope="col">Game differential</th>
           </tr>
         </thead>
         <tbody>
@@ -62,9 +57,8 @@ export function BroadcastLadderStandings({
                 {row.withdrawn && <small className="intermission-withdrawn"> · Withdrawn</small>}
               </th>
               <td>{row.wins}</td>
-              <td>{row.byes}</td>
-              <td>{row.opposition}</td>
-              <td>{row.gameDifference}</td>
+              <td>{row.losses}</td>
+              <td>{row.gameDifference > 0 ? `+${row.gameDifference}` : row.gameDifference}</td>
             </tr>
           ))}
         </tbody>

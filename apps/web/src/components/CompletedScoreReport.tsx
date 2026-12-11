@@ -3,6 +3,7 @@ import type { LiveMatch } from '../lib/eventDisplay';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Feedback';
 import { ScoreFields, type ScoreInputValue } from './ScoreFields';
+import { outsideButtonScoreRange } from '../lib/scoreReportScores';
 import type { SetCharacterPick } from '@smashclub/shared';
 import { SetCharacterFields } from './SetCharacterFields';
 import type { ReportEditor } from '../lib/useScoreReportDrafts';
@@ -65,6 +66,10 @@ export function CompletedScoreReport({
     error,
   } = editor.draft;
   const pending = editor.draft.pendingRequestId !== null;
+  const outsideRange = (first: ScoreInputValue, second: ScoreInputValue) =>
+    scoreControls === 'buttons' &&
+    (outsideButtonScoreRange(first) || outsideButtonScoreRange(second));
+  const recordedOutsideRange = outsideRange(match.score1 ?? '', match.score2 ?? '');
   // Keep the response visible while the private report query catches up with this submission.
   const message =
     completedFeedback &&
@@ -84,6 +89,7 @@ export function CompletedScoreReport({
       first === '' ||
       second === '' ||
       first === second ||
+      outsideRange(first, second) ||
       !enabled ||
       pending ||
       revision !== match.revision
@@ -145,6 +151,7 @@ export function CompletedScoreReport({
                   </Button>
                 </Notice>
               )}
+              {recordedOutsideRange && <p className="muted">For scores above 3, ask a TO.</p>}
               <div className="ops-toolbar">
                 <SetCharacterFields
                   players={players}
@@ -153,7 +160,7 @@ export function CompletedScoreReport({
                   disabled={pending || revision !== match.revision}
                 />
                 <Button
-                  disabled={pending || revision !== match.revision}
+                  disabled={pending || revision !== match.revision || recordedOutsideRange}
                   onClick={() => void submit(match.score1 ?? 0, match.score2 ?? 0, confirmationId)}
                 >
                   Confirm recorded score
@@ -200,6 +207,7 @@ export function CompletedScoreReport({
                       score1 === '' ||
                       score2 === '' ||
                       score1 === score2 ||
+                      outsideRange(score1, score2) ||
                       (score1 === match.score1 && score2 === match.score2)
                     }
                   >

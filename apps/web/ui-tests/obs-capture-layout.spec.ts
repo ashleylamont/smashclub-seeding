@@ -35,6 +35,58 @@ const intersects = (left: Bounds, right: Bounds) =>
   left.y < right.y + right.height &&
   right.y < left.y + left.height;
 
+for (const [width, height] of [
+  [1920, 1080],
+  [1280, 720],
+  [640, 360],
+  [1280, 400],
+  [1920, 200],
+])
+  test(`legacy OBS gameplay frame and scoreboard never overlap at ${width}×${height}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: width!, height: height! });
+    const { match, unexpected } = await activeFixture(page);
+    await page.goto(path({ presentation: 'gameplay', station: match.stationId!, controls: '0' }));
+    await expect(game(page)).toBeVisible();
+    await ready(page);
+    const gameBox = (await game(page).boundingBox())!;
+    const scoreboard = (await page.locator('.broadcast-matchup').boundingBox())!;
+    const footer = (await page.locator('.broadcast-footer').boundingBox())!;
+    for (const panel of await page.locator('.broadcast-fighter').all()) {
+      const box = (await panel.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(scoreboard.y + scoreboard.height + 1);
+      expect(intersects(box, gameBox)).toBe(false);
+      for (const child of await panel.locator('strong, b, .character-icon').all()) {
+        const childBox = (await child.boundingBox())!;
+        expect(childBox.y).toBeGreaterThanOrEqual(box.y - 1);
+        expect(childBox.y + childBox.height).toBeLessThanOrEqual(box.y + box.height + 1);
+        expect(intersects(childBox, gameBox)).toBe(false);
+      }
+    }
+    const versus = (await page.locator('.broadcast-match-versus').boundingBox())!;
+    expect(versus.y).toBeGreaterThanOrEqual(scoreboard.y - 1);
+    expect(intersects(versus, gameBox)).toBe(false);
+    for (const corner of await page.locator('.capture-corner').all()) {
+      const box = (await corner.boundingBox())!;
+      expect(intersects(box, scoreboard)).toBe(false);
+      expect(intersects(box, footer)).toBe(false);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width!);
+      expect(box.y + box.height).toBeLessThanOrEqual(height!);
+    }
+    const pixels = await capture(page, info, 'legacy-gameplay-frame');
+    expect(
+      await pixels([
+        [Math.ceil(gameBox.x + 1), Math.ceil(gameBox.y + 1)],
+        [Math.floor(gameBox.x + gameBox.width - 2), Math.floor(gameBox.y + gameBox.height - 2)],
+        centre(gameBox),
+      ]),
+    ).toEqual([255, 255, 0]);
+    expect(unexpected).toEqual([]);
+  });
+
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   const png = await page.screenshot({
     path: testInfo.outputPath(`${name}.png`),
@@ -127,6 +179,15 @@ async function inspectScene(
         }),
       ).toBe(true);
     }
+  }
+  for (const corner of await game(page).locator('.capture-corner').all()) {
+    const bounds = (await corner.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(gameBox.x - 1);
+    expect(bounds.y).toBeGreaterThanOrEqual(gameBox.y - 1);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(gameBox.x + gameBox.width + 1);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(gameBox.y + gameBox.height + 1);
+    expect(intersects(bounds, scoreboard)).toBe(false);
+    expect(intersects(bounds, footer)).toBe(false);
   }
   const between =
     viewport.width >= viewport.height

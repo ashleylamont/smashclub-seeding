@@ -1,9 +1,13 @@
 import { useId } from 'react';
 import { Field } from './ui/Field';
 import { Button } from './ui/Button';
+import {
+  attendeeGameCounts,
+  outsideButtonScoreRange,
+  type ScoreInputValue,
+} from '../lib/scoreReportScores';
 
-/** A cleared field stays empty until the reporter enters its replacement. */
-export type ScoreInputValue = number | '';
+export type { ScoreInputValue } from '../lib/scoreReportScores';
 
 /** Shared presentation only: revision, request ID and reporting rules stay with callers. */
 export function ScoreFields({
@@ -43,8 +47,7 @@ export function ScoreFields({
               aria-labelledby={`${hintId}-player-${side}`}
               aria-describedby={hintId}
             >
-              {/* Native score reporting accepts integer game counts from 0 through 5. */}
-              {[0, 1, 2, 3, 4, 5].map((count) => (
+              {attendeeGameCounts.map((count) => (
                 <Button
                   key={count}
                   aria-label={`${name}: ${count} ${count === 1 ? 'game' : 'games'}`}
@@ -60,9 +63,11 @@ export function ScoreFields({
           </div>
         ))}
         <p className="ui-field-hint" id={hintId}>
-          {requireDecisive && score1 !== '' && score1 === score2
-            ? 'Enter a final score with a winner.'
-            : 'Games won by each player.'}
+          {outsideButtonScoreRange(score1) || outsideButtonScoreRange(score2)
+            ? 'Your draft includes a score outside 0–3. Check the score or ask a TO.'
+            : requireDecisive && score1 !== '' && score1 === score2
+              ? 'Enter a final score with a winner. For scores above 3, ask a TO.'
+              : 'Games won by each player. For scores above 3, ask a TO.'}
         </p>
       </div>
     );

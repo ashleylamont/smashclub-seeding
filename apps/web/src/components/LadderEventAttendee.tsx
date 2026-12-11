@@ -76,7 +76,12 @@ function opponent(match: Match, player: string) {
   const first = match.player1Id === player || match.player1MemberIds?.includes(player);
   return first ? match.player2Name : match.player1Name;
 }
-function nextAction(hub: PlayerEventHub, data: PublicEventSnapshot, match: Match) {
+function nextAction(
+  hub: PlayerEventHub,
+  data: PublicEventSnapshot,
+  match: Match,
+  reporting: boolean,
+) {
   if (!hub.playOpen)
     return data.plan.drawPaused
       ? 'Wait for the organisers to resume play.'
@@ -87,7 +92,7 @@ function nextAction(hub: PlayerEventHub, data: PublicEventSnapshot, match: Match
   const location = matchStation(data, match).name;
   if (isUntakenCall(match, data.plan.liveOwned))
     return location ? 'Head to the assigned setup.' : 'Follow the organiser’s call.';
-  if (match.status === 'playing') return 'Play your set and report the result.';
+  if (match.status === 'playing') return reporting ? null : 'Play your set and report the result.';
   return location
     ? 'Wait until it is your turn to play.'
     : 'Wait for a station or an organiser’s call.';
@@ -165,6 +170,7 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
   const location = current && matchStation(data, current).name;
   const pending = current && matchNeedsReview(hub, current);
   const eligible = current && canReport(hub, data, current);
+  const instruction = current && nextAction(hub, data, current, Boolean(eligible));
   const past = hub.playerMatches.filter(
     (match) =>
       match.id !== current?.id &&
@@ -230,17 +236,19 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
             </div>
             {current ? (
               <div className="ladder-personal-current">
-                <span className="chip">
-                  {pending ? 'Awaiting organiser review' : matchStatus(data, current)}
-                </span>
-                <small>{current.label}</small>
+                <div className="ladder-personal-match-meta">
+                  <small>{current.label}</small>
+                  <span className="chip">
+                    {pending ? 'Awaiting organiser review' : matchStatus(data, current)}
+                  </span>
+                </div>
                 <h3>
                   {opponent(current, hub.player)
                     ? `vs ${opponent(current, hub.player)}`
                     : 'Awaiting opponent'}
                 </h3>
                 {location && <strong>Station · {location}</strong>}
-                <p>{nextAction(hub, data, current)}</p>
+                {instruction && <p>{instruction}</p>}
                 {eligible && (
                   <>
                     <Disclosure
@@ -254,6 +262,7 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
                         data={data}
                         match={current}
                         edit
+                        inline
                         onReceipt={(input, receipt) => {
                           setInlineConfirmation(
                             receipt.status === 'approved'
@@ -323,6 +332,7 @@ export function LadderScoreCard({
   edit = false,
   onReport,
   showResultWinner = false,
+  inline = false,
   onReceipt,
 }: {
   hub: PlayerEventHub;
@@ -331,6 +341,7 @@ export function LadderScoreCard({
   edit?: boolean;
   onReport?: (matchId: string) => void;
   showResultWinner?: boolean;
+  inline?: boolean;
   onReceipt?: (input: ResultSubmission, receipt: ResultSubmissionReceipt) => void;
 }) {
   const pending = matchNeedsReview(hub, match);
@@ -354,7 +365,7 @@ export function LadderScoreCard({
       }
       pendingMessage={
         hub.reporter === 'signed-in'
-          ? 'Score submitted for TO approval. An organiser can correct or reject it if needed.'
+          ? 'Score submitted for TO approval.'
           : 'Thanks! A TO will review your score.'
       }
       onSubmit={async (input) => {
@@ -366,6 +377,7 @@ export function LadderScoreCard({
       match={match}
       {...publicEventProfilePreviews(data, hub.closed)}
       scoreControls="buttons"
+      inline={inline}
       action={
         <>
           {winner && (

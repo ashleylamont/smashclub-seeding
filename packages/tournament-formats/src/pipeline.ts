@@ -28,6 +28,7 @@ export function qualificationStandings(
   const rows = entrants.map((e) => ({
     ...e,
     wins: 0,
+    losses: 0,
     byes: 0,
     differential: 0,
     opponents: new Set<string>(),
@@ -44,8 +45,13 @@ export function qualificationStandings(
     if (!a || !b) continue;
     a.opponents.add(b.id);
     b.opponents.add(a.id);
-    if (result.winner === a.id) a.wins++;
-    if (result.winner === b.id) b.wins++;
+    if (result.winner === a.id) {
+      a.wins++;
+      b.losses++;
+    } else if (result.winner === b.id) {
+      b.wins++;
+      a.losses++;
+    }
     if (!result.score) continue;
     const [x, y] = result.score;
     a.differential += x - y;

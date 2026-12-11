@@ -221,7 +221,6 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     onStream,
     sidebar,
     closed,
-    showCameraOpening,
     poolScope: selectedPool ?? undefined,
   });
   if (overlay)
@@ -262,7 +261,6 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
           {!closed && (
             <>
               <div className="broadcast-fighter broadcast-fighter-one">
-                <span className="broadcast-side">LEFT</span>
                 <strong>
                   {displayPlayers ? displayPlayers.left.name || 'AWAITING MATCH' : null}
                 </strong>
@@ -276,7 +274,6 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
                   {displayPlayers ? displayPlayers.right.name || 'AWAITING MATCH' : null}
                 </strong>
                 <CharacterIcons slugs={displayPlayers?.right.characters ?? []} />
-                <span className="broadcast-side">RIGHT</span>
               </div>
             </>
           )}

@@ -1,10 +1,20 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import type { PublicEventSnapshot } from '../src/lib/usePlayerEventHub';
 import { chooseOption } from '../test-support/controls';
 import { mockEvent, PLAN_ID, ready } from './fixtures';
 
 type Fixture = Awaited<ReturnType<typeof mockEvent>>;
+
+async function expectAttendeeScoreFields(container: Locator, player1: string, player2: string) {
+  for (const player of [player1, player2]) {
+    const buttons = container.getByRole('group', { name: player, exact: true });
+    await expect(buttons.getByRole('button')).toHaveText(['0', '1', '2', '3']);
+  }
+  await expect(container.getByText(/For scores above 3, ask a TO/)).toBeVisible();
+  await expect(container).not.toContainText('A TO checks this score before');
+  await expect(container.getByRole('button', { name: 'Add characters (optional)' })).toBeVisible();
+}
 
 function ladderEvent(fixture: Fixture) {
   const { snapshot } = fixture;
@@ -43,6 +53,7 @@ function ladderEvent(fixture: Fixture) {
       id,
       place: index + 1,
       wins: 0,
+      losses: 0,
       byes: 0,
       opposition: 0,
       gameDifference: 0,
@@ -112,10 +123,24 @@ for (const theme of ['dark', 'light'] as const)
         const inline = personal.getByRole('button', { name: 'Report score' });
         await expect(inline).toHaveAttribute('aria-expanded', 'false');
         await inline.click();
+        await expectAttendeeScoreFields(personal, match.player1Name!, match.player2Name!);
         await personal.getByRole('button', { name: `${match.player1Name}: 2 games` }).click();
-        await personal.screenshot({ path: info.outputPath('inline-score.png') });
+        await personal.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+        await personal.locator('.ladder-personal-current').screenshot({
+          path: info.outputPath('inline-score.png'),
+        });
+        expect(
+          (
+            await new AxeBuilder({ page })
+              .include('.ladder-personal-current')
+              .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+              .analyze()
+          ).violations,
+        ).toEqual([]);
         await inline.click();
       }
+      await personal.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+      await personal.screenshot({ path: info.outputPath('personal-match.png') });
       const headerAction = page.getByRole('button', { name: 'Submit match', exact: true });
       await headerAction.click();
       const dialog = page.getByRole('dialog', { name: 'Submit match' });
@@ -126,12 +151,29 @@ for (const theme of ['dark', 'light'] as const)
       await search.fill(match.player1Name!);
       await search.press('ArrowDown');
       await page.keyboard.press('Enter');
+      await expectAttendeeScoreFields(dialog, match.player1Name!, match.player2Name!);
       const two = dialog.getByRole('button', { name: `${match.player1Name}: 2 games` });
       if (width === 390) await expect(two).toHaveAttribute('aria-pressed', 'true');
       else await two.click();
       await dialog.getByRole('button', { name: `${match.player2Name}: 1 game` }).click();
+      await expect(dialog.getByText('Games won by each player.', { exact: false })).toBeVisible();
+      const gap = await dialog.locator('.ladder-report-body').evaluate((element) => {
+        const [selection, card, history] = Array.from(element.children).map((child) =>
+          child.getBoundingClientRect(),
+        );
+        return Math.min(card.top - selection.bottom, history.top - card.bottom);
+      });
+      expect(gap).toBeGreaterThanOrEqual(12);
       await dialog.screenshot({ path: info.outputPath('report-score.png') });
-      await dialog.getByRole('button', { name: 'Submit result' }).click();
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.ladder-submit-dialog')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      await dialog.getByRole('button', { name: 'Submit for approval' }).click();
       await expect(dialog).toContainText('Score submitted for TO approval');
       expect(fixture.submissions).toHaveLength(1);
       expect(fixture.submissions[0]).toMatchObject({
@@ -206,6 +248,26 @@ test('ladder reporting QR opens the name-first dialog with guest access and no t
   expect(fixture.unexpected).toEqual([]);
 });
 
+test('a called but not started match still tells the attendee to find their assigned setup', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const fixture = await mockEvent(page, { role: 'player' });
+  const { match } = ladderEvent(fixture);
+  match.started = false;
+  await page.goto(`/play/${PLAN_ID}`);
+  const personal = page.getByRole('region', { name: 'Your next match' });
+  await chooseOption(
+    personal.getByRole('combobox', { name: 'Find your matches' }),
+    match.player1Id!,
+  );
+  await expect(personal.getByText('Head to the assigned setup.')).toBeVisible();
+  await ready(page);
+  await personal.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  await personal.screenshot({ path: info.outputPath('called-match.png') });
+  expect(fixture.unexpected).toEqual([]);
+});
+
 test('ladder tabs default to finals when published and remain read-only after finalization', async ({
   page,
 }) => {
@@ -242,7 +304,7 @@ test('ladder tabs default to finals when published and remain read-only after fi
 
 test('gallery game-count buttons share score state and support keyboard activation', async ({
   page,
-}) => {
+}, info) => {
   await page.goto('/ui');
   const reporting = page.getByRole('tab', { name: 'Reporting' });
   await reporting.click();
@@ -251,6 +313,14 @@ test('gallery game-count buttons share score state and support keyboard activati
     .filter({ has: page.getByRole('heading', { name: 'Report a score' }) });
   const toggle = card.getByRole('switch', { name: 'Use game-count buttons' });
   await toggle.press('Space');
+  await expect(card.getByRole('group', { name: 'Jordan' }).getByRole('button')).toHaveText([
+    '0',
+    '1',
+    '2',
+    '3',
+  ]);
+  await ready(page);
+  await card.screenshot({ path: info.outputPath('gallery-game-counts.png') });
   const first = card.getByRole('button', { name: 'Alex with a long tournament alias: 2 games' });
   await first.press('Enter');
   await expect(first).toHaveAttribute('aria-pressed', 'true');
@@ -260,6 +330,82 @@ test('gallery game-count buttons share score state and support keyboard activati
   await expect(
     card.getByRole('spinbutton', { name: 'Alex with a long tournament alias' }),
   ).toHaveValue('2');
+  await card.getByRole('spinbutton', { name: 'Alex with a long tournament alias' }).fill('5');
+  await expect(card.getByRole('button', { name: 'Confirm result' })).toBeEnabled();
+  await toggle.press('Space');
+  await expect(card).toContainText('Your draft includes a score outside 0–3');
+  await expect(card.getByRole('button', { name: 'Confirm result' })).toBeDisabled();
+});
+
+test('a restored exceptional attendee draft is not silently submitted or overwritten', async ({
+  page,
+}) => {
+  const fixture = await mockEvent(page, { role: 'player' });
+  const { match } = ladderEvent(fixture);
+  const open = async () => {
+    await page.getByRole('button', { name: 'Submit match', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Submit match' });
+    await dialog.getByLabel('Find your name').fill(match.player1Name!);
+    await dialog.getByLabel('Find your name').press('Enter');
+    return dialog;
+  };
+  await page.goto(`/play/${PLAN_ID}`);
+  let dialog = await open();
+  await dialog.getByRole('button', { name: `${match.player1Name}: 2 games` }).click();
+  await dialog.getByRole('button', { name: `${match.player2Name}: 1 game` }).click();
+  const key = 'nemesis:score-drafts:v1';
+  await expect
+    .poll(() => page.evaluate((key) => sessionStorage.getItem(key), key))
+    .toContain('"score2":1');
+  // Simulate a same-tab score draft saved by the previous 0–5 controls before the release.
+  await page.evaluate((key) => {
+    const saved = JSON.parse(sessionStorage.getItem(key)!);
+    saved[0].entries[0][1].score1 = 4;
+    sessionStorage.setItem(key, JSON.stringify(saved));
+  }, key);
+  await page.reload();
+  dialog = await open();
+  await expect(dialog).toContainText('Your draft includes a score outside 0–3');
+  await expect(dialog.getByRole('button', { name: 'Submit for approval' })).toBeDisabled();
+  await expect(
+    dialog.getByRole('button', { name: `${match.player2Name}: 1 game` }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  expect(fixture.submissions).toEqual([]);
+  await dialog.getByRole('button', { name: `${match.player1Name}: 3 games` }).click();
+  await dialog.getByRole('button', { name: 'Submit for approval' }).click();
+  await expect(dialog).toContainText('Score submitted for TO approval');
+  expect(fixture.submissions).toHaveLength(1);
+  expect(fixture.submissions[0]).toMatchObject({ score1: 3, score2: 1 });
+  expect(fixture.unexpected).toEqual([]);
+});
+
+test('a recorded exceptional score stays authoritative while an attendee can report a different in-range result', async ({
+  page,
+}) => {
+  const fixture = await mockEvent(page, { role: 'player' });
+  const { match, ownPrevious } = ladderEvent(fixture);
+  fixture.snapshot.settings.scoreReportingMode = 'approve_unless_disputed';
+  Object.assign(ownPrevious, {
+    score1: ownPrevious.player1Id === match.player1Id ? 4 : 1,
+    score2: ownPrevious.player2Id === match.player1Id ? 4 : 1,
+  });
+  await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('button', { name: 'Submit match', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Submit match' });
+  await dialog.getByLabel('Find your name').fill(match.player1Name!);
+  await dialog.getByLabel('Find your name').press('Enter');
+  await dialog.getByRole('button', { name: 'Review result' }).first().click();
+  await expect(dialog).toContainText(
+    `Confirmed result: ${ownPrevious.score1} – ${ownPrevious.score2}`,
+  );
+  await expect(dialog.getByRole('button', { name: 'Confirm recorded score' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Report a different score' }).click();
+  await expect(dialog).toContainText('Your draft includes a score outside 0–3');
+  await expect(dialog.getByRole('button', { name: 'Send different score to TOs' })).toBeDisabled();
+  await dialog.getByRole('button', { name: `${match.player1Name}: 3 games` }).click();
+  await expect(dialog.getByRole('button', { name: 'Send different score to TOs' })).toBeEnabled();
+  expect(fixture.submissions).toEqual([]);
+  expect(fixture.unexpected).toEqual([]);
 });
 
 test('retry across reporting entry points preserves the original request ID and score draft', async ({
@@ -292,7 +438,7 @@ test('retry across reporting entry points preserves the original request ID and 
   await dialog.getByLabel('Find your name').press('Enter');
   await dialog.getByRole('button', { name: `${match.player1Name}: 2 games` }).click();
   await dialog.getByRole('button', { name: `${match.player2Name}: 1 game` }).click();
-  await dialog.getByRole('button', { name: 'Submit result' }).click();
+  await dialog.getByRole('button', { name: 'Submit for approval' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Temporary reporting failure');
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
 
@@ -315,7 +461,7 @@ test('retry across reporting entry points preserves the original request ID and 
   await expect(
     dialog.getByRole('button', { name: `${match.player2Name}: 1 game` }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await dialog.getByRole('button', { name: 'Submit result' }).click();
+  await dialog.getByRole('button', { name: 'Submit for approval' }).click();
   await expect(dialog).toContainText('Score submitted for TO approval');
   expect(submissions).toHaveLength(2);
   expect(submissions[0]).toEqual(submissions[1]);
@@ -376,7 +522,7 @@ test('a pairing removed while the report dialog is open never silently switches 
   await dialog.getByRole('button', { name: `${match.player1Name}: 2 games` }).click();
   fixture.snapshot.matches.splice(fixture.snapshot.matches.indexOf(match), 1);
   await expect(dialog).toContainText('The pairing changed. Choose your name again.');
-  await expect(dialog.getByRole('button', { name: 'Submit result' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
   expect(fixture.submissions).toEqual([]);
   expect(fixture.unexpected).toEqual([]);
 });
@@ -453,7 +599,11 @@ for (const mode of ['to_review', 'approve_unless_disputed'] as const)
     await personal.getByRole('button', { name: 'Report score' }).click();
     await personal.getByRole('button', { name: `${match.player1Name}: 2 games` }).click();
     await personal.getByRole('button', { name: `${match.player2Name}: 1 game` }).click();
-    await personal.getByRole('button', { name: 'Submit result' }).click();
+    await personal
+      .getByRole('button', {
+        name: mode === 'to_review' ? 'Submit for approval' : 'Submit result',
+      })
+      .click();
     if (mode === 'approve_unless_disputed') {
       await expect(personal).toContainText(
         `Result confirmed: ${match.player1Name} 2–1 ${match.player2Name}`,

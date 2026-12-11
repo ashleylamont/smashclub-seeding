@@ -151,12 +151,41 @@ describe('custom tournament pipelines through shipped APIs', () => {
     expect(initial.matches).toHaveLength(6);
     expect(initial.pools[0]!.adaptive?.byes).toHaveLength(1);
     const initialField = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
+    expect(initialField.standings.every(({ wins, losses }) => wins === 0 && losses === 0)).toBe(
+      true,
+    );
     expect(initialField.ladderByes).toEqual(initial.pools[0]!.adaptive?.byes);
     expect(initialField.ladderHistory).toEqual([
       { round: 0, order: initialField.standings.map((row) => row.id) },
     ]);
     expect((await caller().eventOps.native.preview({ planId })).allowed).toBe(false);
     const first = initial.matches[0]!;
+
+    const adjudication = structuredClone(initial);
+    const [forfeit, noContest, unresolved] = adjudication.matches;
+    Object.assign(forfeit!, {
+      status: 'complete',
+      outcome: 'forfeit',
+      winnerId: forfeit!.player2Id,
+    });
+    Object.assign(noContest!, { status: 'complete', outcome: 'no_contest', winnerId: null });
+    adjudication.entrants.find(({ playerId }) => playerId === unresolved!.player1Id)!.availability =
+      'withdrawn';
+    const adjudicatedRows = qualificationView(adjudication)[0]!.standings;
+    expect(adjudicatedRows.find(({ id }) => id === forfeit!.player1Id)).toMatchObject({
+      wins: 0,
+      losses: 1,
+      gameDifference: 0,
+    });
+    expect(adjudicatedRows.find(({ id }) => id === forfeit!.player2Id)).toMatchObject({
+      wins: 1,
+      losses: 0,
+      gameDifference: 0,
+    });
+    expect(adjudicatedRows.find(({ id }) => id === unresolved!.player1Id)).toBeUndefined();
+    expect(adjudicatedRows.reduce((total, { losses }) => total + losses, 0)).toBe(1);
+    expect(adjudicatedRows.reduce((total, { wins }) => total + wins, 0)).toBe(1);
+
     await caller().eventOps.reportScore({
       matchId: first.id,
       expectedRevision: first.revision,
@@ -167,6 +196,17 @@ describe('custom tournament pipelines through shipped APIs', () => {
     });
     const partial = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
     expect(partial.played).toBe(1);
+    expect(partial.standings.find(({ id }) => id === first.player1Id)).toMatchObject({
+      wins: 0,
+      losses: 1,
+      gameDifference: -2,
+    });
+    expect(partial.standings.find(({ id }) => id === first.player2Id)).toMatchObject({
+      wins: 1,
+      losses: 0,
+      gameDifference: 2,
+    });
+    expect(partial.standings.filter(({ losses }) => losses > 0)).toHaveLength(1);
     expect(partial.ladderHistory).toEqual(initialField.ladderHistory);
 
     await scoreReady(planId);
@@ -174,6 +214,7 @@ describe('custom tournament pipelines through shipped APIs', () => {
     expect(finished.ladderHistory?.map((point) => point.round)).toEqual([0, 1, 2, 3]);
     expect(finished.ladderHistory?.[1]?.order).not.toEqual(initialField.ladderHistory?.[0]?.order);
     expect(finished.ladderHistory?.at(-1)?.order).toEqual(finished.standings.map((row) => row.id));
+    expect(finished.standings.reduce((total, { losses }) => total + losses, 0)).toBe(18);
     const qualified = await runtime.state(planId);
     expect(qualified.matches).toHaveLength(18);
     expect(new Set(qualified.pools[0]!.adaptive?.byes.map((bye) => bye.entrantId)).size).toBe(3);
@@ -336,7 +377,9 @@ describe('custom tournament pipelines through shipped APIs', () => {
     expect(publicRound.activeRounds?.map(({ round }) => round)).toEqual([1, 2]);
     expect(publicRound.standingsThroughRound).toBe(0);
     expect(publicRound.ladderHistory?.map(({ round }) => round)).toEqual([0]);
-    expect(publicRound.standings.every(({ wins }) => wins === 0)).toBe(true);
+    expect(publicRound.standings.every(({ wins, losses }) => wins === 0 && losses === 0)).toBe(
+      true,
+    );
     expect((await caller().eventOps.native.preview({ planId })).allowed).toBe(false);
 
     for (const match of otherFirstRound.slice(1)) await score(match);
@@ -463,6 +506,11 @@ describe('custom tournament pipelines through shipped APIs', () => {
       assignments[0]!.id,
       assignments[4]!.id,
     ]);
+    // Withdrawing after qualification preserves the actual qualification result, not an extra loss.
+    for (const row of finalField.standings) {
+      const settled = before.standings.find(({ id }) => id === row.id)!;
+      expect(row.losses).toBe(settled.losses);
+    }
     expect((await runtime.state(planId)).pools[0]!.order).not.toBeNull();
     expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
   }, 120_000);

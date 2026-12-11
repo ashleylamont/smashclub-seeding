@@ -27,11 +27,111 @@ const standings = (ids: string[]) =>
     id,
     place: index + 1,
     wins: index % 3,
+    losses: 2 - (index % 3),
     byes: 0,
     opposition: 5,
     gameDifference: 0,
   }));
 const groups = ['Championship', 'Placement', 'Placement 2', 'Placement 3', 'Placement 4'];
+
+// The configured finals-group name permits up to 60 characters, before the
+// UI adds the division and rank range. Exercise its wrapped rendered bounds.
+for (const theme of ['light', 'dark'])
+  for (const width of [320, 390, 1440])
+    test(`long finals-group heading · ${theme} · ${width} fits every rank column`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
+      const fixture = await mockEvent(page, { idle: true });
+      const heading = 'World Championship Regional Weekend Grand Final Invitational';
+      const ids = order.slice(0, 8);
+      const field: Field = {
+        division: 'upper',
+        poolIndex: 0,
+        kind: 'ladder',
+        round: 2,
+        rounds: 2,
+        complete: false,
+        played: 0,
+        scheduled: 4,
+        standingsThroughRound: 1,
+        ladderHistory: [
+          { round: 0, order: ids },
+          { round: 1, order: ids },
+        ],
+        standings: standings(ids),
+      };
+      fixture.responses['eventOps.snapshot'] = {
+        ...fixture.snapshot,
+        entrants: entrants.slice(0, 8),
+        matches: [],
+        qualification: [field],
+        nativeBrackets: [],
+        stationQueues: [],
+        poolRounds: [],
+        pendingFinals: [],
+        plan: {
+          ...fixture.snapshot.plan,
+          structure: 'pipeline',
+          structureOptions: {
+            roundRobinMeetings: 1,
+            pipeline: {
+              divisions: 2,
+              qualification: { kind: 'ladder', rounds: 2, roundScheduling: 'rolling' },
+              finals: [
+                { name: heading, entrants: 4, kind: 'single_elimination' },
+                { name: 'Placement', entrants: 4, kind: 'single_elimination' },
+              ],
+            },
+          },
+        },
+      };
+      await page.goto(`/play/${PLAN_ID}#event-pools`);
+      const board = page.locator('.ladder-round-board');
+      const round2 = board.getByRole('region', { name: 'Round 2', exact: true });
+      await expect(
+        round2.getByRole('heading', { name: `Upper · ${heading} (places 1–4)` }),
+      ).toBeVisible();
+      await ready(page);
+      const assertHeadingGeometry = async () => {
+        const geometry = await board
+          .locator('.ladder-round-column:visible .ladder-group-divider')
+          .evaluateAll((headings) =>
+            headings.map((heading) => {
+              const range = new Range();
+              range.selectNodeContents(heading);
+              const text = range.getBoundingClientRect();
+              const box = heading.getBoundingClientRect();
+              return {
+                height: box.height,
+                fits:
+                  text.top >= box.top &&
+                  text.bottom <= box.bottom &&
+                  text.left >= box.left &&
+                  text.right <= box.right,
+                rowAligned: heading.nextElementSibling?.getBoundingClientRect().top === box.bottom,
+              };
+            }),
+          );
+        expect(new Set(geometry.map(({ height }) => height)).size).toBe(1);
+        expect(geometry.every(({ fits, rowAligned }) => fits && rowAligned)).toBe(true);
+        return geometry[0]!.height;
+      };
+      const height = await assertHeadingGeometry();
+      await round2
+        .getByRole('heading', { name: `Upper · ${heading} (places 1–4)` })
+        .scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath(`ladder-long-group-${width}-${theme}.png`) });
+      if (width < 700) {
+        await board.getByRole('button', { name: 'Previous round' }).click();
+        expect(await assertHeadingGeometry()).toBe(height);
+        await board.getByRole('button', { name: 'Back to current round' }).click();
+        await board.getByRole('button', { name: 'Next round' }).click();
+        expect(await assertHeadingGeometry()).toBe(height);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    });
 
 function publishedFinals(template: Match, ids: string[]) {
   const brackets = groups.map((title, index) => ({
@@ -185,6 +285,34 @@ for (const theme of ['light', 'dark'])
       await expect(round2.getByText('Placement 4 (places 33–40)', { exact: true })).toBeVisible();
       const own = round2.locator(`[data-ladder-entrant="${selected}"]`);
       await expect(own).toHaveAttribute('data-own', 'true');
+      await ready(page);
+      // A realistic long alias still fits; a pathological alias can wrap/clamp without moving ranks.
+      expect(
+        await own
+          .locator('.ladder-round-alias')
+          .evaluate((alias) => alias.scrollHeight <= alias.clientHeight),
+      ).toBe(true);
+      const geometry = await board.evaluate((element) => {
+        const visible = Array.from(element.querySelectorAll('.ladder-round-column')).filter(
+          (column) => column.getBoundingClientRect().width > 0,
+        );
+        const bounds = (column: Element, selector: string) =>
+          Array.from(column.querySelectorAll(selector), (item) => {
+            const { top, height } = item.getBoundingClientRect();
+            return { top, height };
+          });
+        return visible.map((column) => ({
+          rows: bounds(column, '.ladder-round-row'),
+          headings: bounds(column, '.ladder-group-divider'),
+        }));
+      });
+      expect(new Set(geometry.flatMap(({ rows }) => rows.map(({ height }) => height))).size).toBe(
+        1,
+      );
+      expect(
+        new Set(geometry.flatMap(({ headings }) => headings.map(({ height }) => height))).size,
+      ).toBe(1);
+      for (const column of geometry.slice(1)) expect(column).toEqual(geometry[0]);
       if (width === 390) {
         await expect(board.getByRole('region', { name: 'Round 1', exact: true })).toBeHidden();
         await expect(own.getByText('You', { exact: true })).toBeVisible();
@@ -207,13 +335,55 @@ for (const theme of ['light', 'dark'])
         await expect(board.locator('.ladder-round-match-readout')).toContainText('Result pending');
         await board.getByRole('checkbox', { name: 'Show opponent movement' }).check();
         await expect(board.locator('.ladder-round-routes > path[data-opponent]')).toHaveCount(1);
+        await expect
+          .poll(() =>
+            board.locator('.ladder-round-routes > path').evaluateAll(
+              (paths, { player, opponent }) => {
+                const svg = (paths[0] as SVGPathElement).ownerSVGElement!;
+                const origin = svg.getBoundingClientRect();
+                const columns = Array.from(
+                  svg.parentElement!.querySelectorAll('.ladder-round-column'),
+                );
+                return (paths as SVGPathElement[]).every((path) => {
+                  const { x, width } = path.getBBox();
+                  const id = path.hasAttribute('data-opponent') ? opponent : player;
+                  const length = path.getTotalLength();
+                  const start = path.getPointAtLength(0);
+                  const end = path.getPointAtLength(length);
+                  return columns.some((column, index) => {
+                    const nextColumn = columns[index + 1];
+                    const first = column.getBoundingClientRect();
+                    const next = nextColumn?.getBoundingClientRect();
+                    const rowCenter = (region: Element) => {
+                      const row = region
+                        .querySelector(`[data-ladder-entrant="${id}"]`)
+                        ?.getBoundingClientRect();
+                      return row && row.top + row.height / 2 - origin.top;
+                    };
+                    return (
+                      next &&
+                      next.left - first.right >= 48 &&
+                      x + origin.left > first.right &&
+                      x + width + origin.left < next.left &&
+                      Math.abs(start.y - (rowCenter(column) ?? Infinity)) < 1 &&
+                      Math.abs(end.y - (rowCenter(nextColumn) ?? Infinity)) < 1 &&
+                      Math.abs(start.y - path.getPointAtLength(2).y) < 1 &&
+                      Math.abs(end.y - path.getPointAtLength(length - 2).y) < 1
+                    );
+                  });
+                });
+              },
+              { player: selected, opponent: order[17]! },
+            ),
+          )
+          .toBe(true);
+        expect(await own.evaluate((row) => getComputedStyle(row).boxShadow)).toBe('none');
       }
       await ready(page);
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(width);
       await page.screenshot({ path: info.outputPath(`ladder-${width}-${theme}.png`) });
-      if (width === 1440) await board.getByRole('button', { name: 'Clear selection' }).click();
       expect(
         (
           await new AxeBuilder({ page })
@@ -222,6 +392,23 @@ for (const theme of ['light', 'dark'])
             .analyze()
         ).violations,
       ).toEqual([]);
+      if (width === 1440) {
+        const emptyRank = board.locator('.ladder-round-placeholder').first();
+        const background = await emptyRank.evaluate((row) => getComputedStyle(row).backgroundColor);
+        await emptyRank.hover();
+        expect(await emptyRank.evaluate((row) => getComputedStyle(row).backgroundColor)).toBe(
+          background,
+        );
+        await page.mouse.move(0, 0);
+        await board
+          .locator('.ladder-round-grid')
+          .screenshot({ path: info.outputPath(`ladder-all-ranks-${theme}.png`) });
+        await board
+          .locator(`[data-ladder-round="1"][data-ladder-entrant="${selected}"]`)
+          .scrollIntoViewIfNeeded();
+        await page.screenshot({ path: info.outputPath(`ladder-route-source-${theme}.png`) });
+        await board.getByRole('button', { name: 'Clear selection' }).click();
+      }
 
       await page.getByRole('tab', { name: 'Stage 2 – Bracket' }).click();
       const picker = page.getByRole('combobox', { name: 'Choose a finals bracket' });

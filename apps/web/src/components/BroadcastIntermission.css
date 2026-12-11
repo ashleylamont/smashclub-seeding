@@ -168,10 +168,14 @@
   font-weight: 400;
 }
 .intermission-ladder-table th:first-child {
-  width: 12%;
+  width: 10%;
 }
 .intermission-ladder-table th:nth-child(2) {
-  width: 46%;
+  width: 42%;
+}
+.intermission-ladder-table th:nth-child(3),
+.intermission-ladder-table th:nth-child(4) {
+  width: 12%;
 }
 .intermission-ladder-table tbody th {
   color: var(--event-bone);
