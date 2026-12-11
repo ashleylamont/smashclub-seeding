@@ -140,7 +140,7 @@ test('forty-entrant rolling ladder rehearsal from venue QR through five publishe
     await dialog.getByRole('button', { name: `${second}: 1 game`, exact: true }).click();
     await dialog.getByRole('button', { name: 'Submit for approval', exact: true }).click();
     await expect(
-      dialog.getByRole('status').filter({ hasText: 'Thanks! A TO will review your score.' }),
+      dialog.getByRole('status').filter({ hasText: 'Your report: 2 – 1 · Awaiting TO approval' }),
     ).toBeVisible();
     const pending = await query<{ reports: { id: string; matchId: string; status: string }[] }>(
       page.request,
