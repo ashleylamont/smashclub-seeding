@@ -15,7 +15,8 @@ export function eventPlayers(
     stage?: string;
     poolIndex?: number | null;
   }[],
-  entrants: readonly { id: string; companyCode?: string }[] = [],
+  entrants: readonly { id: string; name?: string; companyCode?: string }[] = [],
+  includeUnmatched = false,
 ): PublicPlayer[] {
   const affiliations = new Map(entrants.map(({ id, companyCode }) => [id, companyCode]));
   const players = new Map<string, { name: string; pool: string | null }>();
@@ -35,6 +36,11 @@ export function eventPlayers(
         pool: pool ?? players.get(match.player2Id)?.pool ?? null,
       });
   }
+  // A rolling ladder may not have assigned a pairing for every entrant yet.
+  if (includeUnmatched)
+    for (const entrant of entrants)
+      if (!players.has(entrant.id) && entrant.name)
+        players.set(entrant.id, { name: entrant.name, pool: null });
   const sorted = [...players]
     .map(([id, player]) => ({ id, ...player, companyCode: affiliations.get(id) }))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));

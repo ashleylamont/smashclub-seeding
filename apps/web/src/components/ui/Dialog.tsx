@@ -10,6 +10,7 @@ export function Dialog({
   open,
   onOpenChange,
   onCloseAutoFocus,
+  onOpenAutoFocus,
   trigger,
   wide = false,
   className = '',
@@ -21,6 +22,7 @@ export function Dialog({
   open?: boolean;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus?: (event: Event) => void;
+  onOpenAutoFocus?: (event: Event) => void;
   trigger?: ReactNode;
   wide?: boolean;
   className?: string;
@@ -37,6 +39,7 @@ export function Dialog({
         <Primitive.Content
           className={`modal ui-dialog${wide ? ' modal-wide' : ''}${print ? ' ui-print-dialog' : ''} ${className}`}
           {...(!description ? { 'aria-describedby': undefined } : {})}
+          onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={(event) => {
             onCloseAutoFocus?.(event);
             if (trigger || event.defaultPrevented) return;

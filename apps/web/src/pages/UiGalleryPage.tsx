@@ -207,11 +207,16 @@ function ReportingExamples() {
   const [score1, setScore1] = useState<ScoreInputValue>(0);
   const [score2, setScore2] = useState<ScoreInputValue>(0);
   const [confirmed, setConfirmed] = useState(false);
+  const [scoreButtons, setScoreButtons] = useState(false);
   return (
     <div className="ui-gallery-grid">
       <article className="card ui-example">
         <h2>Report a score</h2>
         <p>Upper · Pool A · Round 2</p>
+        <label className="ui-actions">
+          <Switch checked={scoreButtons} onCheckedChange={setScoreButtons} />
+          Use game-count buttons
+        </label>
         <form
           className="ui-example"
           onSubmit={(event) => {
@@ -225,6 +230,7 @@ function ReportingExamples() {
             player2Name="Jordan"
             score1={score1}
             score2={score2}
+            controls={scoreButtons ? 'buttons' : 'inputs'}
             onScore1={(value) => {
               setScore1(value);
               setConfirmed(false);

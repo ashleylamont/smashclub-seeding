@@ -94,7 +94,13 @@ export function usePlayerEventHub(planId: string) {
   const hasAutomaticReports = data?.matches.some(
     (match) => scoreApprovalPolicy(data, match) !== 'review',
   );
-  const players = eventPlayers(data?.matches ?? [], data?.entrants);
+  const players = eventPlayers(
+    data?.matches ?? [],
+    data?.entrants,
+    data?.plan.bracketMode === 'native' &&
+      data.plan.structure === 'pipeline' &&
+      data.plan.structureOptions?.pipeline?.qualification.kind === 'ladder',
+  );
   // A linked profile supplies browsing context only, without persisting the account's player ID.
   const linkedPlayerId =
     linkedDefaultAllowed && !session && !redeeming ? claim?.playerId : undefined;

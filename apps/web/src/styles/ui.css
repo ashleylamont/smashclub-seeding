@@ -363,6 +363,22 @@
   text-align: center;
   font-size: var(--fs-lg);
 }
+.ui-score-fields .ui-score-button-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s1);
+}
+.ui-score-fields .ui-score-button-grid .btn {
+  min-width: 0;
+  min-height: var(--touch-target);
+  padding-inline: 0;
+  font: 600 var(--fs-md) var(--mono);
+}
+@media (max-width: 480px) {
+  .ui-score-fields .ui-score-button-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .ui-loading,
 .ui-actions {
   display: flex;

@@ -75,8 +75,9 @@ for (const theme of ['dark', 'light'])
       };
 
       await page.goto(`/play/${PLAN_ID}#event-pools`);
-      await expect(page.getByText('Rounds 11 and 12 of 12', { exact: true })).toBeVisible();
-      await expect(page.getByText('Standings through round 10.', { exact: true })).toBeVisible();
+      const ladder = page.getByRole('tabpanel', { name: 'Stage 1 – Ladder' });
+      await expect(ladder.getByText('Rounds 11 and 12 of 12', { exact: true })).toBeVisible();
+      await expect(ladder.getByText('Standings through round 10.', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Ladder movement', exact: true }).click();
       const picker = page.getByRole('combobox', { name: 'Follow an entrant · Live ladder' });
       await chooseOption(picker, entrant.id);
