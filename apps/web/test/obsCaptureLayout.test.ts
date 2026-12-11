@@ -42,6 +42,7 @@ describe('OBS capture layout URL', () => {
       eventProgress: true,
       recentResults: 'sidebar',
       guestQr: false,
+      ladderStandings: false,
     });
     const params = new URLSearchParams('station=stage&guestQr=0');
     const next = {
@@ -54,6 +55,15 @@ describe('OBS capture layout URL', () => {
     expect(readOverlaySidebar(params.toString())).toEqual(next);
     writeOverlaySidebar(params, readOverlaySidebar(''));
     expect(params.toString()).toBe('station=stage');
+  });
+
+  it('keeps the optional ladder sidebar local to the selected OBS source', () => {
+    const params = new URLSearchParams('station=stage&ladderStandings=1');
+    const enabled = readOverlaySidebar(params.toString());
+    expect(enabled.ladderStandings).toBe(true);
+    writeOverlaySidebar(params, { ...enabled, ladderStandings: false });
+    expect(params.toString()).toBe('station=stage');
+    expect(readOverlaySidebar('?ladderStandings=yes').ladderStandings).toBe(false);
   });
 
   it('retains legacy dimensions until a game preset replaces them', () => {

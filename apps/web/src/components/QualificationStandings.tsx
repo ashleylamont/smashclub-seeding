@@ -1,9 +1,10 @@
 import type { TournamentPipeline } from '@smashclub/shared';
-import type { PublicEventSnapshot } from '../lib/usePlayerEventHub';
+import type { LiveMatch } from '../lib/eventDisplay';
+import { ladderFinalGroups, ladderGroupBoundaries, type LadderField } from '../lib/ladderProgress';
 import { LadderMovement } from './LadderMovement';
+import { LadderRoundBoard } from './LadderRoundBoard';
+import type { NativeBracketView } from './EventNightBoard';
 import { Progress } from './ui/Progress';
-
-type Field = NonNullable<PublicEventSnapshot['qualification']>[number];
 
 export function QualificationStandings({
   fields,
@@ -11,27 +12,45 @@ export function QualificationStandings({
   ownPools,
   player,
   firstFinal,
+  pipeline,
+  matches = [],
+  brackets = [],
   panel = 'all',
+  recordedOnly = false,
 }: {
-  fields: Field[];
+  fields: LadderField[];
   entrants: { id: string; name: string }[];
   ownPools?: ReadonlySet<string>;
   player?: string;
   firstFinal?: TournamentPipeline['finals'][number];
+  pipeline?: TournamentPipeline;
+  matches?: readonly LiveMatch[];
+  brackets?: readonly NativeBracketView[];
   panel?: 'all' | 'rounds' | 'standings';
+  recordedOnly?: boolean;
 }) {
   const names = new Map(entrants.map((entry) => [entry.id, entry.name]));
   return (
-    <section className="event-pool-progress">
-      <h2>Qualification standings</h2>
-      <div className="event-results-grid">
+    <section className="event-pool-progress qualification-progress">
+      <h2>
+        {panel === 'rounds' && fields.some(({ kind }) => kind === 'ladder')
+          ? 'Ladder rounds'
+          : 'Qualification standings'}
+      </h2>
+      <div className={panel === 'all' ? 'event-results-grid' : 'qualification-fields'}>
         {fields
-          .filter((field) => !ownPools || ownPools.has(`${field.division}:${field.poolIndex}`))
+          .filter(
+            (field) =>
+              !ownPools ||
+              ownPools.has(`${field.division}:${field.poolIndex}`) ||
+              field.standings.some(({ id }) => id === player),
+          )
           .map((field) => {
             const title =
               (fields.length > 1 ? (field.division === 'upper' ? 'Upper · ' : 'Lower · ') : '') +
               (field.kind === 'swiss' ? 'Swiss' : 'Live ladder');
             const nextRound = field.activeRounds?.find((round) => round.round > field.round);
+            const showRounds = panel === 'rounds' && field.kind === 'ladder';
             return (
               <article className="event-pool" key={`${field.division}:${field.poolIndex}`}>
                 <header>
@@ -72,6 +91,17 @@ export function QualificationStandings({
                 {!field.complete && field.bye && (
                   <p>Round bye · {names.get(field.bye) ?? 'Player'}</p>
                 )}
+                {showRounds && (
+                  <LadderRoundBoard
+                    field={field}
+                    names={names}
+                    matches={matches}
+                    player={player}
+                    pipeline={pipeline}
+                    brackets={brackets}
+                    recordedOnly={recordedOnly}
+                  />
+                )}
                 {panel !== 'standings' && field.ladderHistory && (
                   <LadderMovement
                     history={field.ladderHistory}
@@ -81,40 +111,134 @@ export function QualificationStandings({
                     field={title}
                   />
                 )}
-                <div className="event-pool-table">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Place</th>
-                        <th>Entrant</th>
-                        <th>Wins</th>
-                        <th>Byes</th>
-                        <th>
-                          <abbr title="Opponents’ total points">Opp.</abbr>
-                        </th>
-                        <th>
-                          <abbr title="Game differential">+/−</abbr>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {field.standings.map((row) => (
-                        <tr key={row.id}>
-                          <td>{row.place}</td>
-                          <th scope="row">{names.get(row.id) ?? 'Player'}</th>
-                          <td>{row.wins}</td>
-                          <td>{row.byes}</td>
-                          <td>{row.opposition}</td>
-                          <td>{row.gameDifference}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                {!showRounds && (
+                  <StandingsTable
+                    field={field}
+                    names={names}
+                    player={player}
+                    pipeline={pipeline}
+                    brackets={brackets}
+                  />
+                )}
               </article>
             );
           })}
       </div>
     </section>
+  );
+}
+
+function StandingsTable({
+  field,
+  names,
+  player,
+  pipeline,
+  brackets,
+}: {
+  field: LadderField;
+  names: ReadonlyMap<string, string>;
+  player?: string;
+  pipeline?: TournamentPipeline;
+  brackets: readonly NativeBracketView[];
+}) {
+  const groups =
+    field.kind === 'ladder' && pipeline
+      ? ladderFinalGroups(
+          pipeline,
+          field.division,
+          field.standings.length,
+          field.complete ? brackets : [],
+        )
+      : [];
+  const boundaries = new Map(
+    (field.kind === 'ladder' && pipeline
+      ? ladderGroupBoundaries(groups, field.standings.length)
+      : []
+    ).map((group) => [group.start, group]),
+  );
+  return (
+    <>
+      {groups.length > 0 && (
+        <p>
+          {groups.every(({ published }) => published) ? 'Assigned brackets' : 'Projected brackets'}
+        </p>
+      )}
+      <div
+        className="event-pool-table"
+        role="region"
+        aria-label="Qualification standings table"
+        tabIndex={0}
+      >
+        <table className="qualification-standings-table">
+          <thead>
+            <tr>
+              <th>Place</th>
+              <th>Entrant</th>
+              <th>Wins</th>
+              <th>Byes</th>
+              <th>
+                <abbr title="Opponents’ total points">Opp.</abbr>
+              </th>
+              <th>
+                <abbr title="Game differential">+/−</abbr>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {field.standings.map((row) => {
+              const group = boundaries.get(row.place);
+              return (
+                <StandingRow
+                  key={row.id}
+                  row={row}
+                  name={names.get(row.id) ?? 'Player'}
+                  group={group}
+                  own={row.id === player}
+                />
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function StandingRow({
+  row,
+  name,
+  group,
+  own,
+}: {
+  row: LadderField['standings'][number];
+  name: string;
+  group?: ReturnType<typeof ladderGroupBoundaries>[number];
+  own: boolean;
+}) {
+  return (
+    <>
+      {group && (
+        <tr>
+          <th
+            colSpan={6}
+            className="qualification-group-heading"
+            data-published={group.published || undefined}
+          >
+            {group.title}
+          </th>
+        </tr>
+      )}
+      <tr data-player-selected={own || undefined}>
+        <td>{row.place}</td>
+        <th scope="row">
+          {name}
+          {row.withdrawn && <small className="qualification-withdrawn">Withdrawn</small>}
+        </th>
+        <td>{row.wins}</td>
+        <td>{row.byes}</td>
+        <td>{row.opposition}</td>
+        <td>{row.gameDifference}</td>
+      </tr>
+    </>
   );
 }

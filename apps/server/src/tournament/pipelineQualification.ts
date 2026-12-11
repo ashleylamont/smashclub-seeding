@@ -355,6 +355,49 @@ function ladderHistory(
   return history;
 }
 
+/** A pipeline draw records both assigned entrants and their rank offsets. Withdrawals
+ * after publication change availability, not the qualification that produced the draw. */
+function publishedQualification(state: TournamentState, pool: Pool) {
+  if (pool.adaptive?.kind !== 'ladder') return { drawn: false, ranks: new Map<string, number>() };
+  const brackets = state.brackets.filter(
+    (bracket) => bracket.division === pool.division && typeof bracket.rankStart === 'number',
+  );
+  const ranks = new Map(
+    brackets.flatMap((bracket) =>
+      bracket.entrantIds.map((id, index) => [id, bracket.rankStart! + index] as const),
+    ),
+  );
+  return { drawn: brackets.length > 0, ranks };
+}
+
+function qualificationStandingRows(
+  rows: ReturnType<typeof qualificationStandings>,
+  recordedOrder: string[] | null | undefined,
+  withdrawn: ReadonlySet<string>,
+  ranks: ReadonlyMap<string, number>,
+) {
+  const order = new Map(recordedOrder?.map((id, index) => [id, index]));
+  let unallocated = Math.max(0, ...ranks.values()) + 1;
+  return rows
+    .filter(({ id }) => !withdrawn.has(id) || ranks.has(id))
+    .sort((a, b) => {
+      const first = ranks.get(a.id);
+      const second = ranks.get(b.id);
+      if (first !== undefined || second !== undefined)
+        return (first ?? Infinity) - (second ?? Infinity);
+      return (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0);
+    })
+    .map((row) => ({
+      id: row.id,
+      place: ranks.get(row.id) ?? unallocated++,
+      wins: row.wins,
+      byes: row.byes,
+      opposition: row.opposition,
+      gameDifference: row.differential,
+      ...(withdrawn.has(row.id) && { withdrawn: true }),
+    }));
+}
+
 export function qualificationView(state: TournamentState, privateView = false) {
   return state.pools.flatMap((pool) => {
     const draw = pool.adaptive;
@@ -384,18 +427,24 @@ export function qualificationView(state: TournamentState, privateView = false) {
         ? rollingWaitReason(state, pool, active, matches, progress)
         : undefined;
     const current = matches.filter((match) => match.round === round);
-    const scoreboardRound = pool.order ? undefined : lastSettled;
-    const order = new Map(pool.order?.map((id, i) => [id, i]) ?? []);
-    const standings = qualificationStandings(
-      entrants,
-      scoreboardRound === undefined
-        ? results
-        : results.filter((result) => result.round <= scoreboardRound),
-      scoreboardRound === undefined
-        ? draw.byes
-        : draw.byes.filter((bye) => bye.round <= scoreboardRound),
-      draw.kind === 'ladder',
-    ).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    const { drawn, ranks } = publishedQualification(state, pool);
+    const completed = Boolean(pool.order) || drawn;
+    const scoreboardRound = completed ? undefined : lastSettled;
+    const standings = qualificationStandingRows(
+      qualificationStandings(
+        entrants,
+        scoreboardRound === undefined
+          ? results
+          : results.filter((result) => result.round <= scoreboardRound),
+        scoreboardRound === undefined
+          ? draw.byes
+          : draw.byes.filter((bye) => bye.round <= scoreboardRound),
+        draw.kind === 'ladder',
+      ),
+      pool.order,
+      withdrawn,
+      ranks,
+    );
     return [
       {
         division: pool.division,
@@ -403,7 +452,7 @@ export function qualificationView(state: TournamentState, privateView = false) {
         kind: draw.kind,
         round,
         rounds: draw.rounds,
-        complete: Boolean(pool.order),
+        complete: completed,
         played: next?.played ?? current.filter(resolved).length,
         scheduled: next?.scheduled ?? current.length,
         bye: draw.byes.find((item) => item.round === round)?.entrantId,
@@ -422,21 +471,12 @@ export function qualificationView(state: TournamentState, privateView = false) {
             input,
             draw,
             state.reports,
-            withdrawn,
-            pool.order,
+            new Set([...withdrawn].filter((id) => !ranks.has(id))),
+            completed ? standings.map(({ id }) => id) : undefined,
             lastSettled,
           ),
         }),
-        standings: standings
-          .filter((row) => !withdrawn.has(row.id))
-          .map((row, index) => ({
-            id: row.id,
-            place: index + 1,
-            wins: row.wins,
-            byes: row.byes,
-            opposition: row.opposition,
-            gameDifference: row.differential,
-          })),
+        standings,
       },
     ];
   });

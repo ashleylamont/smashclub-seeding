@@ -1404,6 +1404,44 @@
 }
 
 /* Resolved sets occupy the rail; corrections update these cards without animation. */
+.broadcast-ladder-rail {
+  flex-shrink: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.broadcast-ladder-rail p {
+  color: #5f5b51;
+  font-size: clamp(9px, 0.75vw, 14px);
+  margin: var(--s2) 0;
+}
+.broadcast-ladder-rail ol {
+  display: grid;
+  gap: var(--s2);
+  padding: 0;
+  margin: 0 0 var(--s2);
+  list-style: none;
+}
+.broadcast-ladder-rail li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s2);
+  align-items: baseline;
+  line-height: 1.15;
+  font-size: clamp(12px, 1.1vw, 22px);
+}
+.broadcast-ladder-rail li b {
+  font-family: var(--font-number);
+  color: #a82b12;
+}
+.broadcast-ladder-rail li strong {
+  font-family: var(--font-body);
+  overflow-wrap: anywhere;
+}
+@media (max-aspect-ratio: 1/1) {
+  .broadcast-ladder-rail {
+    display: none;
+  }
+}
 .broadcast-recent-sets {
   flex-shrink: 0;
   overflow: visible;

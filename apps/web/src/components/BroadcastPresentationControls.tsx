@@ -64,12 +64,14 @@ export function BroadcastSidebarControls({
   sidebar,
   recentCount,
   qrUnavailable,
+  hasLadder,
   onChange,
   onRecentCount,
 }: {
   sidebar: OverlaySidebar;
   recentCount: number;
   qrUnavailable: boolean;
+  hasLadder?: boolean;
   onChange: (sidebar: OverlaySidebar) => void;
   onRecentCount: (count: number) => void;
 }) {
@@ -115,6 +117,21 @@ export function BroadcastSidebarControls({
             <SelectItem value={2}>2 sets</SelectItem>
           </Select>
         </label>
+      )}
+      {hasLadder && (
+        <>
+          <label className="ui-actions overlay-source-switch">
+            <Switch
+              checked={sidebar.ladderStandings}
+              onCheckedChange={(ladderStandings) => onChange({ ...sidebar, ladderStandings })}
+            />
+            Show ladder standings during play
+          </label>
+          <p className="muted">
+            Top three from the latest settled round in a landscape source without a camera. Full
+            standings rotate during intermission.
+          </p>
+        </>
       )}
       <label className="ui-actions overlay-source-switch">
         <Switch

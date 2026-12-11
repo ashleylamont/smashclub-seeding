@@ -27,6 +27,9 @@ export function EventBracketLane({
   cardWidth = 250,
   canPreviewMatchPlayer,
   profileMemberNames,
+  sideLabels,
+  seedByEntrant,
+  highlightEntrants,
 }: {
   matches: LiveMatch[];
   lane: EliminationLane;
@@ -39,6 +42,10 @@ export function EventBracketLane({
   cardWidth?: number;
   canPreviewMatchPlayer?: MatchPlayerPreview;
   profileMemberNames?: Readonly<Record<string, string>>;
+  /** Read-only symbolic preview; these labels never establish entrant identity. */
+  sideLabels?: ReadonlyMap<string, [string, string]>;
+  seedByEntrant?: ReadonlyMap<string, number>;
+  highlightEntrants?: ReadonlySet<string>;
 }) {
   const canvas = useRef<HTMLDivElement>(null);
   const [measurements, setMeasurements] = useState<
@@ -178,7 +185,7 @@ export function EventBracketLane({
             </section>
           ))}
           {layout.nodes.map(({ match, x, y }) => {
-            const status = liveBracketStatus(match, recordedOnly);
+            const status = sideLabels ? 'Projected draw' : liveBracketStatus(match, recordedOnly);
             const { showScores } = matchPresentation(match, recordedOnly);
             const scores = showScores ? [match.score1, match.score2] : [null, null];
             return (
@@ -202,14 +209,21 @@ export function EventBracketLane({
                       className={liveBracketWinner(match, id) ? 'is-winner' : ''}
                       key={side}
                       data-entrant-id={id ?? undefined}
+                      data-selected-entrant={Boolean(id && highlightEntrants?.has(id)) || undefined}
                     >
                       <span>
+                        {id && seedByEntrant?.has(id) && (
+                          <small className="bracket-seed">Seed {seedByEntrant.get(id)} · </small>
+                        )}
                         <EventEntrantName
                           entrantId={id}
                           singlesPreview={canPreviewMatchPlayer?.(match, side)}
                           memberIds={memberIds}
                           memberNames={profileMemberNames}
-                          name={liveBracketSide(match, side, labels)}
+                          name={
+                            sideLabels?.get(match.id)?.[side] ??
+                            liveBracketSide(match, side, labels)
+                          }
                         />
                         <CharacterIcons slugs={id ? (characters ?? []) : []} />
                       </span>
