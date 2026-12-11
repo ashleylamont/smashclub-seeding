@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.30.1
+
+### Patch Changes
+
+- 11 December 2026 · **Fix** · Keep early ladder calls from leaving the rest of the field with avoidably difficult pairings. The queue waits when it cannot establish a suitable draw and continues when the earlier round settles. [#694](https://github.com/ashleylamont/smashclub-seeding/pull/694) · [build 8d16d86](https://github.com/ashleylamont/smashclub-seeding/commit/8d16d867773f466a7b7dd311a9ecdb2aefe8df83)
+
 ## 0.30.0
 
 ### Minor Changes
