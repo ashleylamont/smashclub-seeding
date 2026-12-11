@@ -55,6 +55,7 @@ export type OverlaySidebar = {
   eventProgress: boolean;
   recentResults: 'sidebar' | 'ticker' | 'hidden';
   guestQr: boolean;
+  ladderStandings: boolean;
 };
 
 export function readOverlaySidebar(search: string): OverlaySidebar {
@@ -66,6 +67,7 @@ export function readOverlaySidebar(search: string): OverlaySidebar {
     recentResults:
       recentResults === 'ticker' || recentResults === 'hidden' ? recentResults : 'sidebar',
     guestQr: params.get('guestQr') !== '0',
+    ladderStandings: params.get('ladderStandings') === '1',
   };
 }
 
@@ -76,4 +78,6 @@ export function writeOverlaySidebar(params: URLSearchParams, sidebar: OverlaySid
   }
   if (sidebar.recentResults === 'sidebar') params.delete('recentResults');
   else params.set('recentResults', sidebar.recentResults);
+  if (sidebar.ladderStandings) params.set('ladderStandings', '1');
+  else params.delete('ladderStandings');
 }

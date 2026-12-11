@@ -12,6 +12,7 @@ import { linkedFinalCaption } from '../lib/linkedFinalCaption';
 import { poolTitle } from '../lib/poolFlow';
 import { matchParticipantName, matchPresentation } from '../lib/matchPresentation';
 import { finalsFieldLabel, qualifierDetail } from '../lib/qualification';
+import { BroadcastLadderStandings } from './BroadcastLadderStandings';
 import { EventBracketLane } from './EventBracketLane';
 import { IntermissionRecentResults } from './IntermissionRecentResults';
 import { NemesisMark } from './NemesisMark';
@@ -144,6 +145,12 @@ export function BroadcastIntermission({
               />
             ))}
           </div>
+        ) : page.kind === 'ladder' ? (
+          <BroadcastLadderStandings
+            page={page}
+            names={entrantNames}
+            split={data.qualification?.length !== 1}
+          />
         ) : page.kind === 'round-robin-results' ? (
           <RoundRobinResultsPage page={page} entrants={data.entrants} />
         ) : page.kind === 'linked' ? (

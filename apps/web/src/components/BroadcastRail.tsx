@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import type { ResultMatch } from '../lib/broadcastResults';
 import type { OverlaySidebar } from '../lib/obsCaptureLayout';
+import { broadcastLadderLabel, type BroadcastLadderField } from '../lib/broadcastProgress';
 import { BroadcastRecentSets } from './BroadcastRecentSets';
 import { NemesisMark } from './NemesisMark';
 import { Progress } from './ui/Progress';
@@ -13,6 +14,7 @@ export function BroadcastRail({
   progress,
   reportingQr,
   showCameraOpening,
+  ladder,
 }: {
   eventName: string;
   sidebar: OverlaySidebar;
@@ -21,6 +23,7 @@ export function BroadcastRail({
   progress: { label: string; complete: number; total: number };
   reportingQr: ReactNode;
   showCameraOpening: boolean;
+  ladder?: { field: BroadcastLadderField; names: ReadonlyMap<string, string> };
 }) {
   const [compactRail, setCompactRail] = useState(false);
   const observeRail = useCallback(
@@ -84,8 +87,12 @@ export function BroadcastRail({
       ) : (
         <h1 className="visually-hidden">{eventName}</h1>
       )}
-      {sidebar.recentResults === 'sidebar' && (
-        <BroadcastRecentSets matches={matches} count={recentCount} />
+      {ladder ? (
+        <BroadcastLadderRail {...ladder} />
+      ) : (
+        sidebar.recentResults === 'sidebar' && (
+          <BroadcastRecentSets matches={matches} count={recentCount} />
+        )
       )}
       {sidebar.eventProgress && (
         <div className="broadcast-progress">
@@ -117,5 +124,28 @@ export function BroadcastRail({
         </div>
       )}
     </aside>
+  );
+}
+
+function BroadcastLadderRail({
+  field,
+  names,
+}: {
+  field: BroadcastLadderField;
+  names: ReadonlyMap<string, string>;
+}) {
+  return (
+    <section className="broadcast-ladder-rail" aria-label="Current ladder standings">
+      <div className="broadcast-rail-rule">LADDER · TOP 3</div>
+      <p>{broadcastLadderLabel(field)}</p>
+      <ol>
+        {field.standings.slice(0, 3).map((row) => (
+          <li key={row.id}>
+            <b>{row.place}</b>
+            <strong>{names.get(row.id) ?? 'Player'}</strong>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

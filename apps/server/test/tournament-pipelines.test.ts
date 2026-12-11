@@ -388,6 +388,85 @@ describe('custom tournament pipelines through shipped APIs', () => {
     ]);
   }, 120_000);
 
+  it('keeps assigned ladder places after finals withdrawals without assigning a pre-draw withdrawal or an unallocated entrant', async () => {
+    const planId = await draft(10, 'pipeline', {
+      pipeline: {
+        divisions: 1,
+        qualification: { kind: 'ladder', rounds: 1, roundScheduling: 'rolling' },
+        finals: [
+          { name: 'Championship', kind: 'single_elimination', entrants: 4 },
+          { name: 'Placement', kind: 'single_elimination', entrants: 4 },
+        ],
+        repeatLast: false,
+      },
+    });
+    await scoreReady(planId);
+    const before = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
+    const withdrawByAttendance = async (playerId: string) => {
+      const input = { planId, action: 'withdraw' as const, playerId, reason: 'Left the venue' };
+      const attendance = await caller().eventOps.previewAttendance(input);
+      expect(attendance.allowed, attendance.issues.join(' ')).toBe(true);
+      await caller().eventOps.applyAttendance({
+        ...input,
+        revisionToken: attendance.revisionToken,
+      });
+    };
+    const preDrawWithdrawal = before.standings[0]!.id;
+    await withdrawByAttendance(preDrawWithdrawal);
+    const preview = await caller().eventOps.native.preview({ planId });
+    expect(preview.allowed, preview.issues.join(' ')).toBe(true);
+    await caller().eventOps.native.generate({ planId, revisionToken: preview.revisionToken });
+    const drawn = await caller(null).eventOps.snapshot({ planId });
+    const field = drawn.qualification![0]!;
+    const assignments = drawn.nativeBrackets.flatMap((bracket) =>
+      bracket.entrantIds.map((id, index) => ({ id, place: bracket.rankStart! + index })),
+    );
+    expect(assignments).toHaveLength(8);
+    expect(field.standings).toHaveLength(9);
+    expect(field.standings.map(({ id }) => id)).not.toContain(preDrawWithdrawal);
+    const unallocated = field.standings[8]!.id;
+    const entrant = (await runtime.state(planId)).entrants.find(
+      ({ playerId }) => playerId === assignments[0]!.id,
+    )!;
+    await caller().eventOps.live.command({
+      planId,
+      requestId: crypto.randomUUID(),
+      command: {
+        kind: 'availability',
+        playerId: entrant.playerId,
+        expectedRevision: entrant.revision,
+        availability: 'withdrawn',
+        reason: 'Left the venue',
+      },
+    });
+    await withdrawByAttendance(assignments[4]!.id);
+    const withUnallocated = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
+    expect(withUnallocated.standings.slice(0, 8).map(({ id, place }) => ({ id, place }))).toEqual(
+      assignments,
+    );
+    expect(withUnallocated.standings[8]).toMatchObject({ id: unallocated, place: 9 });
+    await withdrawByAttendance(unallocated);
+    const withdrawn = await caller(null).eventOps.snapshot({ planId });
+    expect(
+      withdrawn.nativeBrackets.map(({ rankStart, entrantIds }) => [rankStart, entrantIds]),
+    ).toEqual(drawn.nativeBrackets.map(({ rankStart, entrantIds }) => [rankStart, entrantIds]));
+    const finalField = withdrawn.qualification![0]!;
+    expect(finalField.complete).toBe(true);
+    expect(finalField.standings.map(({ id, place }) => ({ id, place }))).toEqual(assignments);
+    expect(finalField.ladderHistory?.at(-1)?.order).toEqual(assignments.map(({ id }) => id));
+    expect(finalField.ladderHistory?.[0]?.order).toEqual(
+      expect.arrayContaining(assignments.map(({ id }) => id)),
+    );
+    expect(finalField.ladderHistory?.[0]?.order).not.toContain(preDrawWithdrawal);
+    expect(finalField.ladderHistory?.[0]?.order).not.toContain(unallocated);
+    expect(finalField.standings.filter((row) => row.withdrawn).map(({ id }) => id)).toEqual([
+      assignments[0]!.id,
+      assignments[4]!.id,
+    ]);
+    expect((await runtime.state(planId)).pools[0]!.order).not.toBeNull();
+    expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
+  }, 120_000);
+
   it('rehearses a 40-entrant rolling ladder into five eight-entrant finals brackets', async () => {
     const planId = await draft(
       40,

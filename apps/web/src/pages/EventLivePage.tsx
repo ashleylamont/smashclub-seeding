@@ -4,6 +4,7 @@ import {
   BroadcastSidebarControls,
 } from '../components/BroadcastPresentationControls';
 import { broadcastPresentation, progressContent, progressInterval } from '../lib/broadcastProgress';
+import { broadcastLadderScene } from '../lib/broadcastLadderScene';
 import { PlayerEventAlias } from './GuestEventPage';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { eventUnavailable } from '../lib/eventErrors';
@@ -210,25 +211,26 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
   const displayPlayers = broadcastPlayers(data, onStream);
   const stationName =
     broadcastStation?.name ?? data.stations.find((item) => item.id === onStream?.stationId)?.name;
-  const setLabel = closed
-    ? 'NO ACTIVE SET'
-    : onStream?.stage === 'group'
-      ? 'ROUND ROBIN'
-      : onStream?.stage?.toUpperCase();
   const effectivePresentation =
     presentation === 'event' ? (data.broadcastPresentationMode ?? 'auto') : presentation;
   const intermission =
     effectivePresentation === 'progress' || (effectivePresentation === 'auto' && !onStream);
   const showCameraOpening = layout.camera && !intermission;
+  const { setLabel, ladder, recentResults, hasLadder } = broadcastLadderScene({
+    data,
+    onStream,
+    sidebar,
+    closed,
+    showCameraOpening,
+    poolScope: selectedPool ?? undefined,
+  });
   if (overlay)
     return (
       <div
         className={`event-display event-overlay${intermission ? ' is-intermission' : ''}`}
         data-capture-layout={usesCaptureLayout && !intermission ? '' : undefined}
         data-camera={showCameraOpening ? layout.cameraSize : undefined}
-        data-recent-results={
-          sidebar.recentResults === 'sidebar' ? undefined : sidebar.recentResults
-        }
+        data-recent-results={recentResults === 'sidebar' ? undefined : recentResults}
         style={variables}
       >
         <BroadcastRail
@@ -243,6 +245,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
           }}
           reportingQr={intermission ? null : reportingQr}
           showCameraOpening={showCameraOpening}
+          ladder={ladder}
         />
         <header className={`broadcast-topline${twitch ? ' has-twitch-link' : ''}`}>
           <span>
@@ -290,6 +293,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
               sidebar={sidebar}
               recentCount={recentCount}
               qrUnavailable={!availableInvitation && !guestInvitation.isPending}
+              hasLadder={hasLadder}
               onChange={changeSidebar}
               onRecentCount={changeRecentCount}
             />
@@ -320,7 +324,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
             matches={data.matches}
             announcement={announcement?.message ?? ''}
             recentScope={
-              usesCaptureLayout || sidebar.recentResults === 'ticker'
+              usesCaptureLayout || recentResults === 'ticker'
                 ? { matches: visibleMatches, limit: recentCount }
                 : undefined
             }

@@ -221,8 +221,11 @@ export function EventBrackets({
   graphicContext,
   canPreviewMatchPlayer,
   profileMemberNames,
+  showSeeds = false,
+  highlightEntrants,
+  singleBracketTitle,
 }: {
-  title?: string;
+  title?: string | null;
   brackets: NativeBracketView[];
   matches: LiveMatch[];
   entrants: { id: string; name: string }[];
@@ -231,13 +234,19 @@ export function EventBrackets({
   graphicContext?: Omit<BracketGraphicContext, 'scope'> & { structure?: string };
   canPreviewMatchPlayer?: MatchPlayerPreview;
   profileMemberNames?: Readonly<Record<string, string>>;
+  showSeeds?: boolean;
+  highlightEntrants?: ReadonlySet<string>;
+  singleBracketTitle?: string;
 }) {
   if (!brackets.length && !linked.some((item) => item.slug)) return null;
   const names = new Map(entrants.map((player) => [player.id, player.name]));
   const labels = new Map(matches.map((match) => [match.id, match.label]));
   return (
-    <section className="event-brackets live-event-brackets">
-      <h2>{title}</h2>
+    <section
+      className="event-brackets live-event-brackets"
+      data-single-bracket={Boolean(singleBracketTitle) || undefined}
+    >
+      {title && <h2>{title}</h2>}
       {brackets.map((bracket) => {
         const games = matches.filter((match) => match.nativeBracketId === bracket.id);
         const open =
@@ -250,7 +259,7 @@ export function EventBrackets({
         return (
           <article className="event-bracket" key={bracket.id}>
             <header>
-              <h3>{bracket.title ?? `${division} · ${stage}`}</h3>
+              <h3>{singleBracketTitle ?? bracket.title ?? `${division} · ${stage}`}</h3>
               {graphicContext && hasExportableBracket(games) && (
                 <BracketGraphic context={{ ...graphicContext, scope }} matches={games} />
               )}
@@ -300,6 +309,19 @@ export function EventBrackets({
                 recordedOnly={recordedOnly}
                 canPreviewMatchPlayer={canPreviewMatchPlayer}
                 profileMemberNames={profileMemberNames}
+                seedByEntrant={
+                  showSeeds
+                    ? new Map(bracket.entrantIds.map((id, index) => [id, index + 1]))
+                    : undefined
+                }
+                highlightEntrants={highlightEntrants}
+                roundTitles={
+                  showSeeds &&
+                  !lane.title &&
+                  new Set(games.map((game) => game.nativeRound)).size === 3
+                    ? ['Quarter-finals', 'Semi-finals', 'Final']
+                    : undefined
+                }
               />
             ))}
             {bracket.complete && bracket.standings.length > 0 && (

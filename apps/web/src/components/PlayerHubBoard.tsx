@@ -2,6 +2,7 @@ import { QualificationStandings } from './QualificationStandings';
 import '../styles/event-board.css';
 import { EventPools, EventBrackets } from './EventNightBoard';
 import { PendingFinals } from './PendingFinals';
+import { LadderFinalsBoard } from './LadderFinalsBoard';
 import { MatchCard } from './EventMatchCard';
 import { CrowdMatchPicksLink } from './PublicCrowdPicks';
 import { ResultGraphic } from './ResultGraphic';
@@ -47,6 +48,7 @@ function PlayerHubBoardPanel({ panel, ...props }: PlayerHubBoardProps & { panel:
   const { data, player, selectedPool } = props;
   const board = playerHubView(data, player, selectedPool);
   const { showPlayerPreviews, ...previews } = publicEventProfilePreviews(data, board.closed);
+  const pipeline = data.plan.structureOptions?.pipeline;
   const poolProps = {
     data,
     board,
@@ -55,6 +57,24 @@ function PlayerHubBoardPanel({ panel, ...props }: PlayerHubBoardProps & { panel:
     profileMemberNames: previews.profileMemberNames,
   };
   if (panel === 'ladder') return <PlayerHubPools {...poolProps} panel="rounds" />;
+  if (panel === 'brackets' && pipeline?.qualification.kind === 'ladder') {
+    return (
+      <section
+        id="event-brackets"
+        aria-label="Brackets"
+        className="app-event-board player-event-board-section"
+      >
+        <LadderFinalsBoard
+          data={data}
+          pipeline={pipeline}
+          identities={board.identities}
+          player={player}
+          recordedOnly={board.closed}
+          {...previews}
+        />
+      </section>
+    );
+  }
   if (panel === 'standings' && data.qualification?.length) {
     return (
       <>
@@ -307,7 +327,11 @@ function PlayerHubPools({
           ownPools={player ? board.ownPools : undefined}
           player={player || undefined}
           firstFinal={data.plan.structureOptions?.pipeline?.finals[0]}
+          pipeline={data.plan.structureOptions?.pipeline}
+          matches={data.matches}
+          brackets={data.nativeBrackets}
           panel={panel}
+          recordedOnly={board.closed}
         />
       ) : (
         <EventPools

@@ -265,4 +265,90 @@ describe('OBS intermission source choices and bounded pages', () => {
         broadcastProgressPages({ ...data, plan, matches: bracketFixture(8, false) })[0]?.kind,
       ).toBe('bracket');
   });
+
+  it('rotates all forty ladder entrants in the published order, not the match-list order', () => {
+    const data = fixture(8, false);
+    const order = Array.from({ length: 40 }, (_, index) => `ladder-${40 - index}`);
+    data.entrants = order.toReversed().map((id) => ({ id, name: `Name ${id}` }));
+    data.qualification = [
+      {
+        division: 'upper',
+        poolIndex: 0,
+        kind: 'ladder',
+        round: 3,
+        rounds: 5,
+        complete: false,
+        played: 11,
+        scheduled: 20,
+        standingsThroughRound: 2,
+        standings: order.map((id, index) => ({
+          id,
+          place: index + 1,
+          wins: 2,
+          byes: 0,
+          opposition: 5,
+          gameDifference: 1,
+        })),
+      },
+    ];
+    const pages = broadcastProgressPages(data, false, undefined, 'standings');
+    const ladder = pages.filter((page) => page.kind === 'ladder');
+    expect(ladder.flatMap((page) => page.rows.map(({ id }) => id))).toEqual(order);
+    expect(
+      ladder.every((page) => page.rows.length <= 6 && page.field.standingsThroughRound === 2),
+    ).toBe(true);
+    expect(pages.some((page) => page.kind === 'bracket')).toBe(true);
+  });
+
+  it('keeps published ranks including a withdrawn finalist and labels unallocated places truthfully', () => {
+    const data = fixture(2, false);
+    data.plan.structureOptions = {
+      roundRobinMeetings: 1,
+      pipeline: {
+        divisions: 1,
+        qualification: { kind: 'ladder', rounds: 3 },
+        finals: [{ name: 'Championship', kind: 'single_elimination', entrants: 2 }],
+        repeatLast: false,
+      },
+    };
+    Object.assign(data.nativeBrackets[0]!, { rankStart: 1, title: 'Championship' });
+    data.qualification = [
+      {
+        division: 'upper',
+        poolIndex: 0,
+        kind: 'ladder',
+        round: 3,
+        rounds: 3,
+        complete: true,
+        played: 2,
+        scheduled: 2,
+        standings: Array.from({ length: 4 }, (_, i) => ({
+          id: `entrant-${i}`,
+          place: i + 1,
+          wins: 1,
+          byes: 0,
+          opposition: 2,
+          gameDifference: 0,
+          ...(i === 0 && { withdrawn: true }),
+        })),
+      },
+    ];
+    const pages = broadcastProgressPages(data, false, undefined, 'standings').filter(
+      (page) => page.kind === 'ladder',
+    );
+    expect(pages[0]).toMatchObject({
+      group: { title: 'Championship', start: 1, end: 2, published: true },
+      rows: [
+        { id: 'entrant-0', place: 1, withdrawn: true },
+        { id: 'entrant-1', place: 2 },
+      ],
+    });
+    expect(pages[1]).toMatchObject({
+      unallocated: true,
+      rows: [
+        { id: 'entrant-2', place: 3 },
+        { id: 'entrant-3', place: 4 },
+      ],
+    });
+  });
 });

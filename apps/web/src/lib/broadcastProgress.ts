@@ -1,4 +1,4 @@
-import type { BroadcastPresentationMode } from '@smashclub/shared';
+import type { BroadcastPresentationMode, StructureOptions } from '@smashclub/shared';
 import {
   isNativeRoundRobin,
   liveBracketFeeds,
@@ -12,6 +12,7 @@ import type { LiveMatch, PoolQualifierSlot } from './eventDisplay';
 import type { PublicFinalsField } from './qualification';
 import type { trpc } from './trpc';
 import type { NativeBracketView } from '../components/EventNightBoard';
+import { ladderFinalGroups, type LadderFinalGroup } from './ladderProgress';
 
 export type BroadcastPresentation = BroadcastPresentationMode | 'event';
 export type ProgressContent = 'all' | 'standings' | 'recent';
@@ -46,7 +47,14 @@ type Placement = {
 
 export type ProgressData = {
   publicCode?: number;
-  plan: { id: string; name: string; status: string; bracketMode?: string; structure?: string };
+  plan: {
+    id: string;
+    name: string;
+    status: string;
+    bracketMode?: string;
+    structure?: string;
+    structureOptions?: StructureOptions | null;
+  };
   matches: LiveMatch[];
   nativeBrackets: NativeBracketView[];
   linkedBrackets?: LinkedBracket[];
@@ -54,6 +62,7 @@ export type ProgressData = {
   poolScope?: string;
   poolOrders?: PoolOrder[];
   placements?: Placement[];
+  qualification?: PublicSnapshot['qualification'];
   withdrawals?: { playerId: string }[];
   entrants: { id: string; name: string }[];
 };
@@ -75,6 +84,8 @@ export type PoolPanel = {
   qualifications: PoolQualification[];
 };
 type Bracket = ProgressData['nativeBrackets'][number];
+export type BroadcastLadderField = NonNullable<ProgressData['qualification']>[number];
+type LadderRow = BroadcastLadderField['standings'][number];
 type LinkedBracket = {
   division: 'upper' | 'lower';
   stage: 'main' | 'consolation';
@@ -82,6 +93,14 @@ type LinkedBracket = {
 };
 export type ProgressPage =
   | { kind: 'pool'; key: string; panels: PoolPanel[] }
+  | {
+      kind: 'ladder';
+      key: string;
+      field: BroadcastLadderField;
+      rows: LadderRow[];
+      group?: LadderFinalGroup;
+      unallocated?: boolean;
+    }
   | {
       kind: 'round-robin-results';
       key: string;
@@ -110,6 +129,21 @@ const chunks = <T>(items: T[], count: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / count) }, (_, i) =>
     items.slice(i * count, (i + 1) * count),
   );
+
+/** The native snapshot owns ranking and its settled-round boundary. Never rank by the sets visible to OBS. */
+export function broadcastLadderFields(data: Pick<ProgressData, 'qualification' | 'poolScope'>) {
+  return (data.qualification ?? []).filter(
+    (field) =>
+      field.kind === 'ladder' &&
+      (!data.poolScope || data.poolScope === `${field.division}:${field.poolIndex}`),
+  );
+}
+
+export function broadcastLadderLabel(field: BroadcastLadderField) {
+  if (field.complete) return 'Final qualification standings';
+  const settled = field.standingsThroughRound ?? field.round - 1;
+  return settled > 0 ? `Standings through round ${settled}` : 'Starting order';
+}
 
 export function broadcastPageDensity(width: number) {
   return {
@@ -283,7 +317,49 @@ export function broadcastProgressPages(
       });
     });
   } else {
-    for (const panels of chunks(poolPanels(data), poolsPerPage)) {
+    const ladderFields = broadcastLadderFields(data);
+    const ladderKeys = new Set(
+      ladderFields.map(({ division, poolIndex }) => `${division}:${poolIndex}`),
+    );
+    for (const field of ladderFields) {
+      const pipeline = data.plan.structureOptions?.pipeline;
+      const groups = pipeline
+        ? ladderFinalGroups(
+            pipeline,
+            field.division,
+            field.standings.length,
+            field.complete ? data.nativeBrackets : [],
+          )
+        : [];
+      const rowsByGroup = groups.map((group) => ({
+        group,
+        rows: field.standings.filter(({ place }) => place >= group.start && place <= group.end),
+      }));
+      const other = field.standings.filter(
+        ({ place }) => !groups.some((group) => place >= group.start && place <= group.end),
+      );
+      const panels = [...rowsByGroup, { group: undefined, rows: other }];
+      const names = new Map(data.entrants.map(({ id, name }) => [id, name]));
+      let index = 0;
+      for (const { group, rows } of panels)
+        for (const pageRows of chunks(
+          rows,
+          rows.some(({ id }) => (names.get(id)?.length ?? 0) > 80) ? 4 : 6,
+        )) {
+          pages.push({
+            kind: 'ladder',
+            key: `ladder:${field.division}:${field.poolIndex}:${index++}`,
+            field,
+            rows: pageRows,
+            group,
+            ...(pipeline && !group ? { unallocated: true } : {}),
+          });
+        }
+    }
+    const otherPools = poolPanels(data).filter(
+      ({ pool }) => !ladderKeys.has(`${pool.division}:${pool.poolIndex}`),
+    );
+    for (const panels of chunks(otherPools, poolsPerPage)) {
       pages.push({ kind: 'pool', key: `pool:${panels[0]!.key}`, panels });
     }
   }

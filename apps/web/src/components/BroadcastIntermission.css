@@ -146,6 +146,46 @@
 .intermission-standings .intermission-official-winner {
   color: var(--event-orange);
 }
+.intermission-ladder-table caption {
+  text-align: left;
+  color: var(--event-muted);
+  padding-bottom: var(--s2);
+  font-size: 0.85em;
+}
+.intermission-ladder-group {
+  border-bottom: 1px solid var(--event-rule);
+  color: var(--event-orange);
+  margin: 0 0 var(--s2);
+  padding-bottom: var(--s1);
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.intermission-ladder-group[data-projected] {
+  border-bottom-style: dotted;
+}
+.intermission-ladder-group span {
+  color: var(--event-muted);
+  font-weight: 400;
+}
+.intermission-ladder-table th:first-child {
+  width: 12%;
+}
+.intermission-ladder-table th:nth-child(2) {
+  width: 46%;
+}
+.intermission-ladder-table tbody th {
+  color: var(--event-bone);
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+.intermission-ladder-table .intermission-withdrawn {
+  color: var(--event-muted);
+  font-weight: 400;
+  font-size: 0.8em;
+}
+.intermission-ladder-table td {
+  font-family: var(--font-number);
+}
 .intermission-round-robin th:first-child {
   width: 18%;
 }
