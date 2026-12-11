@@ -380,3 +380,94 @@ test('a pairing removed while the report dialog is open never silently switches 
   expect(fixture.submissions).toEqual([]);
   expect(fixture.unexpected).toEqual([]);
 });
+
+test('ladder Results name the recorded winner and distinguish a forfeit from a played score', async ({
+  page,
+}) => {
+  const fixture = await mockEvent(page, { role: 'player' });
+  const { ownPrevious } = ladderEvent(fixture);
+  const forfeited = fixture.snapshot.matches.find(
+    (match) => match.id !== ownPrevious.id && match.status === 'complete' && match.player2Id,
+  )!;
+  Object.assign(forfeited, {
+    outcome: 'forfeit',
+    winnerId: forfeited.player2Id,
+    score1: null,
+    score2: null,
+  });
+  const winner =
+    ownPrevious.winnerId === ownPrevious.player1Id
+      ? ownPrevious.player1Name
+      : ownPrevious.player2Name;
+  await page.goto(`/play/${PLAN_ID}`);
+  await page
+    .getByRole('tablist', { name: 'Event Night sections' })
+    .getByRole('tab', { name: 'Matches', exact: true })
+    .click();
+  await page
+    .getByRole('tablist', { name: 'Match views' })
+    .getByRole('tab', { name: 'Results', exact: true })
+    .click();
+  const region = page.getByRole('region', { name: 'Event matches' });
+  const playedCard = region.locator(`[data-player-match-id="${ownPrevious.id}"]`);
+  const forfeitCard = region.locator(`[data-player-match-id="${forfeited.id}"]`);
+  await expect(playedCard).toContainText(`Winner: ${winner}`);
+  await expect(playedCard).toContainText(
+    `Confirmed result: ${ownPrevious.score1} – ${ownPrevious.score2}`,
+  );
+  await expect(forfeitCard).toContainText(
+    `${forfeited.player2Name} advances · ${forfeited.player1Name} forfeits.`,
+  );
+  await expect(forfeitCard).not.toContainText('Confirmed result:');
+  expect(fixture.unexpected).toEqual([]);
+});
+
+for (const mode of ['to_review', 'approve_unless_disputed'] as const)
+  test(`mobile inline form displays the actual ${mode} submission receipt`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    const fixture = await mockEvent(page, { role: 'player' });
+    const { match } = ladderEvent(fixture);
+    fixture.snapshot.settings.scoreReportingMode = mode;
+    const submissions: Record<string, unknown>[] = [];
+    fixture.mutationResponses.set('eventOps.reportScore', (input) => {
+      submissions.push(input as Record<string, unknown>);
+      if (mode === 'approve_unless_disputed') {
+        Object.assign(match, {
+          status: 'complete',
+          outcome: 'played',
+          winnerId: match.player1Id,
+          score1: 2,
+          score2: 1,
+          revision: match.revision + 1,
+        });
+        return { id: 'fixture-inline-approved', status: 'approved', isDispute: false };
+      }
+      return { id: 'fixture-inline-pending', status: 'pending', isDispute: false };
+    });
+    await page.goto(`/play/${PLAN_ID}`);
+    const personal = page.getByRole('region', { name: 'Your next match' });
+    await chooseOption(
+      personal.getByRole('combobox', { name: 'Find your matches' }),
+      match.player1Id!,
+    );
+    await personal.getByRole('button', { name: 'Report score' }).click();
+    await personal.getByRole('button', { name: `${match.player1Name}: 2 games` }).click();
+    await personal.getByRole('button', { name: `${match.player2Name}: 1 game` }).click();
+    await personal.getByRole('button', { name: 'Submit result' }).click();
+    if (mode === 'approve_unless_disputed') {
+      await expect(personal).toContainText(
+        `Result confirmed: ${match.player1Name} 2–1 ${match.player2Name}`,
+      );
+      await expect(personal.getByRole('heading', { name: `vs ${match.player2Name}` })).toHaveCount(
+        0,
+      );
+      await expect(personal).toContainText('Previous matches');
+    } else {
+      await expect(personal).toContainText('Score submitted for TO approval');
+      await expect(personal).toContainText('Awaiting organiser review');
+    }
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]).toMatchObject({ matchId: match.id, score1: 2, score2: 1 });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(fixture.unexpected).toEqual([]);
+  });

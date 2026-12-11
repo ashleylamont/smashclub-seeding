@@ -6,6 +6,7 @@ import { Progress } from './ui/Progress';
 import { Select, SelectItem } from './ui/Select';
 import { Tab, TabList, TabPanel, Tabs } from './ui/Tabs';
 import { EventScoreCard } from './EventScoreCard';
+import type { ResultSubmission, ResultSubmissionReceipt } from './CompletedScoreReport';
 import { PlayedCharacterReport } from './PlayedCharacterReport';
 import { PlayerCallAlerts } from './PlayerCallAlerts';
 import { PoolFilter, PoolStationQueue } from './PoolStationQueue';
@@ -151,6 +152,13 @@ function PreviousMatches({ hub, matches }: { hub: PlayerEventHub; matches: Match
 }
 
 export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
+  const [inlineConfirmation, setInlineConfirmation] = useState<{
+    scope: string;
+    matchId: string;
+    score1: number;
+    score2: number;
+  }>();
+  const confirmationScope = JSON.stringify([hub.reportingIdentity, hub.player]);
   const currentId =
     hub.journey?.state === 'withdrawn' ? undefined : (hub.nextMatch ?? hub.waitingMatch)?.id;
   const current = hub.playerMatches.find(({ id }) => id === currentId);
@@ -165,6 +173,20 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
           (report) => report.matchId === match.id && report.status === 'pending',
         )),
   );
+  // The current match card may disappear as soon as its approved result advances
+  // the queue. Retain that receipt against the actual published score, not a
+  // predicted opponent or a stale result after an organiser's correction.
+  const confirmedMatch =
+    inlineConfirmation?.scope === confirmationScope &&
+    past.find(
+      (match) =>
+        match.id === inlineConfirmation.matchId &&
+        match.outcome === 'played' &&
+        match.status === 'complete' &&
+        !matchNeedsReview(hub, match) &&
+        match.score1 === inlineConfirmation.score1 &&
+        match.score2 === inlineConfirmation.score2,
+    );
   return (
     <section
       id="my-matches"
@@ -177,7 +199,10 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
         label="Find your matches"
         players={hub.players}
         player={hub.player}
-        onChange={hub.setSelectedPlayer}
+        onChange={(id) => {
+          setInlineConfirmation(undefined);
+          hub.setSelectedPlayer(id);
+        }}
       />
       <p className="muted">
         Your selected name is saved on this device. It does not verify your reporting identity.
@@ -224,7 +249,24 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
                       className="ladder-inline-report"
                       mountWhenClosed={false}
                     >
-                      <LadderScoreCard hub={hub} data={data} match={current} edit />
+                      <LadderScoreCard
+                        hub={hub}
+                        data={data}
+                        match={current}
+                        edit
+                        onReceipt={(input, receipt) => {
+                          setInlineConfirmation(
+                            receipt.status === 'approved'
+                              ? {
+                                  scope: confirmationScope,
+                                  matchId: current.id,
+                                  score1: input.score1,
+                                  score2: input.score2,
+                                }
+                              : undefined,
+                          );
+                        }}
+                      />
                     </Disclosure>
                     <Button
                       className="ladder-desktop-report"
@@ -260,6 +302,12 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
                 ))}
               </dl>
             ) : null}
+            {confirmedMatch && (
+              <Notice tone="success">
+                Result confirmed: {confirmedMatch.player1Name} {confirmedMatch.score1}–
+                {confirmedMatch.score2} {confirmedMatch.player2Name}.
+              </Notice>
+            )}
             <PreviousMatches hub={hub} matches={past} />
           </>
         )}
@@ -274,14 +322,26 @@ export function LadderScoreCard({
   match,
   edit = false,
   onReport,
+  showResultWinner = false,
+  onReceipt,
 }: {
   hub: PlayerEventHub;
   data: PublicEventSnapshot;
   match: Match;
   edit?: boolean;
   onReport?: (matchId: string) => void;
+  showResultWinner?: boolean;
+  onReceipt?: (input: ResultSubmission, receipt: ResultSubmissionReceipt) => void;
 }) {
   const pending = matchNeedsReview(hub, match);
+  const winner =
+    showResultWinner && match.status === 'complete' && matchPresentation(match).kind === 'played'
+      ? match.winnerId === match.player1Id
+        ? match.player1Name
+        : match.winnerId === match.player2Id
+          ? match.player2Name
+          : null
+      : null;
   return (
     <EventScoreCard
       reportingIdentity={hub.reportingIdentity}
@@ -297,17 +357,28 @@ export function LadderScoreCard({
           ? 'Score submitted for TO approval. An organiser can correct or reject it if needed.'
           : 'Thanks! A TO will review your score.'
       }
-      onSubmit={(input) => hub.submitScore(match.id, input)}
+      onSubmit={async (input) => {
+        const receipt = await hub.submitScore(match.id, input);
+        onReceipt?.(input, receipt);
+        return receipt;
+      }}
       approvalPolicy={!hub.closed && hub.playOpen ? scoreApprovalPolicy(data, match) : 'review'}
       match={match}
       {...publicEventProfilePreviews(data, hub.closed)}
       scoreControls="buttons"
       action={
-        !edit && onReport && canReport(hub, data, match) ? (
-          <Button onClick={() => onReport(match.id)}>
-            {match.status === 'complete' ? 'Confirm or report result' : 'Report score'}
-          </Button>
-        ) : undefined
+        <>
+          {winner && (
+            <p>
+              <strong>Winner: {winner}</strong>
+            </p>
+          )}
+          {!edit && onReport && canReport(hub, data, match) && (
+            <Button onClick={() => onReport(match.id)}>
+              {match.status === 'complete' ? 'Confirm or report result' : 'Report score'}
+            </Button>
+          )}
+        </>
       }
       memberNames={data.memberNames}
       playedCharacters={data.charactersPlayed?.[match.id]}
@@ -418,6 +489,7 @@ export function LadderMatches({ hub, data, onReport }: AttendeeProps) {
                         data={data}
                         match={match}
                         onReport={onReport}
+                        showResultWinner={key === 'results'}
                       />
                     ))}
                   </div>
