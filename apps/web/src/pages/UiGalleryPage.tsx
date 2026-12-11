@@ -7,6 +7,7 @@ import { EmptyState, LoadingState, Notice } from '../components/ui/Feedback';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Tab, TabList, TabPanel, Tabs } from '../components/ui/Tabs';
 import { ScoreFields, type ScoreInputValue } from '../components/ScoreFields';
+import { outsideButtonScoreRange } from '../lib/scoreReportScores';
 import { InfoTip } from '../components/InfoTip';
 import { Checkbox } from '../components/ui/Checkbox';
 import { Switch } from '../components/ui/Switch';
@@ -208,6 +209,11 @@ function ReportingExamples() {
   const [score2, setScore2] = useState<ScoreInputValue>(0);
   const [confirmed, setConfirmed] = useState(false);
   const [scoreButtons, setScoreButtons] = useState(false);
+  const blocked =
+    score1 === '' ||
+    score2 === '' ||
+    score1 === score2 ||
+    (scoreButtons && (outsideButtonScoreRange(score1) || outsideButtonScoreRange(score2)));
   return (
     <div className="ui-gallery-grid">
       <article className="card ui-example">
@@ -221,7 +227,7 @@ function ReportingExamples() {
           className="ui-example"
           onSubmit={(event) => {
             event.preventDefault();
-            if (score1 === '' || score2 === '') return;
+            if (blocked) return;
             setConfirmed(true);
           }}
         >
@@ -240,11 +246,7 @@ function ReportingExamples() {
               setConfirmed(false);
             }}
           />
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={score1 === '' || score2 === '' || score1 === score2}
-          >
+          <Button type="submit" variant="primary" disabled={blocked}>
             Confirm result
           </Button>
           <p className="ui-field-hint">A different score goes to TO review.</p>

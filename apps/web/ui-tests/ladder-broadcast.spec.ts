@@ -36,6 +36,7 @@ for (const [width, theme] of [
         id,
         place: index + 1,
         wins: 2,
+        losses: 0,
         byes: 0,
         opposition: 5,
         gameDifference: 1,
@@ -107,9 +108,8 @@ for (const [width, theme] of [
     await page.keyboard.press('Escape');
     const rail = page.getByRole('region', { name: 'Current ladder standings' });
     await expect(rail).toContainText('Standings through round 2');
-    await expect(rail.getByRole('listitem')).toHaveCount(3);
+    await expect.poll(() => rail.getByRole('listitem').count()).toBeGreaterThan(3);
     await expect(rail).toContainText(longAlias);
-    await expect(rail).not.toContainText('Entrant 4');
     await expect(page.getByRole('region', { name: 'Transparent game capture area' })).toBeVisible();
     await ready(page);
     expect(await rail.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(
@@ -117,12 +117,115 @@ for (const [width, theme] of [
     );
     await page.screenshot({ path: info.outputPath('ladder-gameplay.png') });
     await page.reload();
-    await expect(rail.getByRole('listitem')).toHaveCount(3);
-    await page.goto(`/overlay/${PLAN_ID}?presentation=gameplay&camera=1&ladderStandings=1`);
-    await expect(
-      page.getByRole('region', { name: 'Transparent camera capture area' }),
-    ).toBeVisible();
-    await expect(rail).toHaveCount(0);
+    await expect.poll(() => rail.getByRole('listitem').count()).toBeGreaterThan(3);
+    fixture.responses['eventOps.guests.overlayInvitation'] = {
+      token: 'fixture-ladder-qr',
+      expiresAt: null,
+    };
+    await page.goto(
+      `/overlay/${PLAN_ID}?presentation=gameplay&camera=1&gameAspect=16:9&ladderStandings=1`,
+    );
+    const camera = page.getByRole('region', { name: 'Transparent camera capture area' });
+    await expect(camera).toBeVisible();
+    const qr = page.locator('.broadcast-guest-pass');
+    await expect(qr).toBeVisible();
+    await ready(page);
+    const cameraBounds = (await camera.boundingBox())!;
+    const qrBounds = (await qr.boundingBox())!;
+    expect(cameraBounds.y).toBeGreaterThanOrEqual(qrBounds.y + qrBounds.height - 1);
+    await expect.poll(() => rail.getByRole('listitem').count()).toBeGreaterThan(0);
+    const visibleCount = await rail.getByRole('listitem').count();
+    await expect(rail.locator('.broadcast-rail-rule')).toHaveText(`LADDER · TOP ${visibleCount}`);
+    const onlyWholeRowsFit = () =>
+      rail.locator('ol').evaluate((list) => {
+        const bottom = list.getBoundingClientRect().top + list.clientHeight;
+        return Array.from(list.children).every((row) => {
+          const fits = row.getBoundingClientRect().bottom <= bottom + 0.5;
+          return fits === !row.hasAttribute('data-overflow');
+        });
+      });
+    await expect.poll(onlyWholeRowsFit).toBe(true);
+    for (const row of await rail.getByRole('listitem').all()) {
+      const bounds = (await row.boundingBox())!;
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(qrBounds.y + 1);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(cameraBounds.y + 1);
+    }
+    await page.screenshot({
+      path: info.outputPath('ladder-gameplay-camera-qr.png'),
+      omitBackground: true,
+    });
+    // OBS may resize the same browser source; no reload should be needed to refit the rail.
+    const alternateWidth = width === 1920 ? 1280 : 1920;
+    await page.setViewportSize({ width: alternateWidth, height: (alternateWidth * 9) / 16 });
+    if (width === 1920) {
+      await expect.poll(() => rail.getByRole('listitem').count()).toBeLessThan(visibleCount);
+    } else {
+      await expect.poll(() => rail.getByRole('listitem').count()).toBeGreaterThan(visibleCount);
+    }
+    await page.setViewportSize({ width, height: (width * 9) / 16 });
+    // The existing rail can remain compact after a crowded resize; it should still fill its
+    // available space, rather than restoring an earlier hard-coded row count.
+    await expect
+      .poll(() => rail.getByRole('listitem').count())
+      .toBeGreaterThanOrEqual(visibleCount);
+    await expect.poll(onlyWholeRowsFit).toBe(true);
+    // A compact source with a tall camera may have no whole rows available. The rail
+    // must remain opaque outside the actual camera and gameplay apertures.
+    await page.setViewportSize({ width: 854, height: 480 });
+    await page.goto(
+      `/overlay/${PLAN_ID}?presentation=gameplay&camera=1&cameraAspect=9%3A16&gameAspect=16:9&ladderStandings=1`,
+    );
+    await expect(camera).toBeVisible();
+    await expect(qr).toBeVisible();
+    await ready(page);
+    await expect(rail.getByRole('listitem')).toHaveCount(0);
+    const emptyRail = (await page.locator('.broadcast-ladder-rail').boundingBox())!;
+    const compactCamera = (await camera.boundingBox())!;
+    const compactQr = (await qr.boundingBox())!;
+    expect(compactCamera.y).toBeGreaterThanOrEqual(compactQr.y + compactQr.height - 1);
+    expect(compactCamera.y + compactCamera.height).toBeLessThanOrEqual(480);
+    const screenshot = await page.screenshot({
+      path: info.outputPath('ladder-gameplay-compact-camera-qr.png'),
+      omitBackground: true,
+    });
+    const samples = [
+      [compactCamera.x + compactCamera.width / 2, compactCamera.y + compactCamera.height / 2],
+      ...(emptyRail.height > 2 ? [[emptyRail.x + 2, emptyRail.y + emptyRail.height / 2]] : []),
+    ];
+    expect(
+      await page.evaluate(
+        async ({ png, samples }) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${png}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const context = canvas.getContext('2d')!;
+          context.drawImage(image, 0, 0);
+          return samples.map(([x, y]) => context.getImageData(x!, y!, 1, 1).data[3]);
+        },
+        { png: screenshot.toString('base64'), samples },
+      ),
+    ).toEqual(emptyRail.height > 2 ? [0, 255] : [0]);
+    await page.setViewportSize({ width, height: (width * 9) / 16 });
+    const plan = (fixture.responses['eventOps.snapshot'] as { plan: { name: string } }).plan;
+    const eventName = plan.name;
+    plan.name = 'Harbour Western Sydney Annual Regional Tournament Championship · December edition';
+    await page.reload();
+    await expect(camera).toBeVisible();
+    await expect(qr).toBeVisible();
+    await ready(page);
+    const tallCamera = (await camera.boundingBox())!;
+    const tallQr = (await qr.boundingBox())!;
+    expect(tallCamera.y).toBeGreaterThanOrEqual(tallQr.y + tallQr.height - 1);
+    expect(tallCamera.y + tallCamera.height).toBeLessThanOrEqual((width * 9) / 16);
+    expect(tallCamera.height).toBeGreaterThan(90);
+    await page.screenshot({
+      path: info.outputPath('ladder-gameplay-tall-camera-long-event.png'),
+      omitBackground: true,
+    });
+    plan.name = eventName;
     field.complete = true;
     field.standings[0]!.withdrawn = true;
     Object.assign(fixture.responses['eventOps.snapshot'] as object, {

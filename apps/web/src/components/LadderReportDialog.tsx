@@ -142,7 +142,7 @@ export function LadderReportDialog({
           </div>
         </div>
       ) : (
-        <>
+        <div className="ladder-report-body">
           <div className="ladder-report-selection">
             <strong ref={selectedHeading} tabIndex={-1}>
               {selectedName}
@@ -183,7 +183,7 @@ export function LadderReportDialog({
               ))}
             </div>
           )}
-        </>
+        </div>
       )}
     </Dialog>
   );

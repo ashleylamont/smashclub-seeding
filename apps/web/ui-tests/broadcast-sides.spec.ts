@@ -40,8 +40,8 @@ for (const [width, height] of [
     await expect(right.locator('b')).toHaveText('1');
     await expect(left.getByRole('img', { name: 'Mains Link' })).toBeVisible();
     await expect(right.getByRole('img', { name: 'Mains Mario' })).toBeVisible();
-    await expect(left.locator('.broadcast-side')).toHaveText('LEFT');
-    await expect(right.locator('.broadcast-side')).toHaveText('RIGHT');
+    await expect(left.locator('.broadcast-side')).toHaveCount(0);
+    await expect(right.locator('.broadcast-side')).toHaveCount(0);
     await page.reload();
     await expect(left.locator('strong')).toHaveText(match.player2Name!);
     await expect(page).toHaveURL(/recent=1&controls=0/);

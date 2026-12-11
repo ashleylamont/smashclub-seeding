@@ -128,7 +128,7 @@ export function BroadcastSidebarControls({
             Show ladder standings during play
           </label>
           <p className="muted">
-            Top three from the latest settled round in a landscape source without a camera. Full
+            Show the latest settled ladder standings in the available landscape sidebar space. Full
             standings rotate during intermission.
           </p>
         </>

@@ -563,6 +563,8 @@
   padding-right: max(2vw, calc(1vw + 6.5rem));
 }
 .broadcast-matchup {
+  --matchup-content-height: calc(8.5vh - 1.4vh);
+  --fighter-content-height: max(1px, calc(var(--matchup-content-height) - 4px));
   position: absolute;
   left: 20vw;
   right: 0;
@@ -571,6 +573,7 @@
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 3.2vw minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
   padding: 0 2vw 1.4vh 0;
   background: var(--event-ink);
@@ -580,6 +583,7 @@
   align-items: center;
   gap: 1vw;
   min-width: 0;
+  min-height: 0;
   background: var(--event-bone);
   color: var(--event-ink);
   border-top: 4px solid var(--event-red);
@@ -589,16 +593,23 @@
 }
 .broadcast-fighter strong {
   font-family: 'Oswald', Impact, sans-serif;
-  font-size: clamp(15px, 2.1vw, 44px);
+  font-size: min(clamp(15px, 2.1vw, 44px), var(--fighter-content-height));
   text-transform: uppercase;
   line-height: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: 1;
+  min-width: 0;
+}
+.broadcast-fighter-one strong {
+  padding-inline-start: clamp(var(--s1), 0.7vw, var(--s3));
 }
 .broadcast-fighter-two strong {
   text-align: right;
+}
+.broadcast-fighter-two {
+  padding-inline-end: clamp(var(--s1), 0.7vw, var(--s3));
 }
 .broadcast-fighter b {
   align-self: stretch;
@@ -608,28 +619,20 @@
   justify-content: center;
   background: var(--event-red);
   font-family: 'Oswald', Impact, sans-serif;
-  font-size: clamp(22px, 3.3vw, 68px);
+  font-size: min(clamp(16px, min(3.3vw, 6vh), 68px), var(--fighter-content-height));
+  line-height: 1;
   font-weight: 600;
 }
 .broadcast-fighter-two b {
   background: var(--event-orange);
-}
-.broadcast-side {
-  font-size: clamp(6px, 0.5vw, 11px);
-  writing-mode: vertical-rl;
-  letter-spacing: 0.12em;
-  margin-left: 0.7vw;
-}
-.broadcast-fighter-two .broadcast-side {
-  margin-left: 0;
-  margin-right: 0.7vw;
 }
 .broadcast-match-versus {
   align-self: center;
   text-align: center;
   color: var(--event-red);
   font-family: 'Oswald', Impact, sans-serif;
-  font-size: clamp(12px, 1.3vw, 28px);
+  font-size: min(clamp(12px, 1.3vw, 28px), var(--matchup-content-height));
+  line-height: 1;
   font-style: italic;
 }
 .event-capture {
@@ -644,21 +647,22 @@
 }
 .capture-corner {
   position: absolute;
-  width: 26px;
-  height: 26px;
+  width: clamp(12px, 1.35vw, 26px);
+  height: clamp(12px, 1.35vw, 26px);
+  box-sizing: border-box;
   border-color: var(--event-red);
   border-style: solid;
   pointer-events: none;
 }
 .capture-corner-tl {
-  top: -5px;
-  left: -5px;
-  border-width: 5px 0 0 5px;
+  top: 0;
+  left: 0;
+  border-width: clamp(2px, 0.26vw, 5px) 0 0 clamp(2px, 0.26vw, 5px);
 }
 .capture-corner-br {
-  bottom: -5px;
-  right: -5px;
-  border-width: 0 5px 5px 0;
+  bottom: 0;
+  right: 0;
+  border-width: 0 clamp(2px, 0.26vw, 5px) clamp(2px, 0.26vw, 5px) 0;
 }
 .broadcast-footer {
   position: absolute;
@@ -1020,8 +1024,8 @@
   gap: 0.25vw;
 }
 .broadcast-fighter .character-icon {
-  width: 1.4vw;
-  height: 1.4vw;
+  width: min(1.4vw, var(--fighter-content-height));
+  height: min(1.4vw, var(--fighter-content-height));
   font-size: 0.5vw;
 }
 .broadcast-fighter-two .character-icons {
@@ -1405,9 +1409,14 @@
 
 /* Resolved sets occupy the rail; corrections update these cards without animation. */
 .broadcast-ladder-rail {
-  flex-shrink: 1;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
+}
+.broadcast-ladder-rail[data-empty] > * {
+  visibility: hidden;
 }
 .broadcast-ladder-rail p {
   color: #5f5b51;
@@ -1416,10 +1425,18 @@
 }
 .broadcast-ladder-rail ol {
   display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
   gap: var(--s2);
   padding: 0;
   margin: 0 0 var(--s2);
   list-style: none;
+}
+.broadcast-ladder-rail li[data-overflow] {
+  visibility: hidden;
 }
 .broadcast-ladder-rail li {
   display: grid;

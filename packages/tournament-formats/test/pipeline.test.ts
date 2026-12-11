@@ -40,6 +40,41 @@ describe('tournament pipeline', () => {
     expect(pairQualificationRound(entrants, results, [], true, 2).pairs[0]).toEqual(['jules', 'b']);
   });
 
+  it('counts losses from decided sets without treating byes or no contests as sets lost', () => {
+    const entrants = ['a', 'b', 'c', 'd', 'e'].map((id, index) => ({
+      id,
+      seed: index + 1,
+      rating: 1300,
+    }));
+    const rows = qualificationStandings(
+      entrants,
+      [
+        { round: 1, first: 'a', second: 'b', winner: 'a', score: [2, 1] },
+        { round: 2, first: 'c', second: 'b', winner: 'b', score: null },
+        { round: 3, first: 'c', second: 'a', winner: null, score: null },
+      ],
+      [{ round: 1, entrantId: 'd' }],
+      true,
+    );
+    expect(
+      rows.map(({ id, wins, losses, byes, differential }) => ({
+        id,
+        wins,
+        losses,
+        byes,
+        differential,
+      })),
+    ).toEqual(
+      expect.arrayContaining([
+        { id: 'a', wins: 1, losses: 0, byes: 0, differential: 1 },
+        { id: 'b', wins: 1, losses: 1, byes: 0, differential: -1 },
+        { id: 'c', wins: 0, losses: 1, byes: 0, differential: 0 },
+        { id: 'd', wins: 0, losses: 0, byes: 1, differential: 0 },
+        { id: 'e', wins: 0, losses: 0, byes: 0, differential: 0 },
+      ]),
+    );
+  });
+
   it('applies a flat update rate to rated and unrated entrants and uses it for the next draw', () => {
     const entrants = [
       { id: 'jules', seed: 1, rating: 1300, unrated: true },

@@ -391,6 +391,7 @@ function qualificationStandingRows(
       id: row.id,
       place: ranks.get(row.id) ?? unallocated++,
       wins: row.wins,
+      losses: row.losses,
       byes: row.byes,
       opposition: row.opposition,
       gameDifference: row.differential,

@@ -138,8 +138,10 @@ test('forty-entrant rolling ladder rehearsal from venue QR through five publishe
     await phone.keyboard.press('Enter');
     await dialog.getByRole('button', { name: `${first}: 2 games`, exact: true }).click();
     await dialog.getByRole('button', { name: `${second}: 1 game`, exact: true }).click();
-    await dialog.getByRole('button', { name: 'Submit result', exact: true }).click();
-    await expect(dialog).toContainText(/approval|review/i);
+    await dialog.getByRole('button', { name: 'Submit for approval', exact: true }).click();
+    await expect(
+      dialog.getByRole('status').filter({ hasText: 'Thanks! A TO will review your score.' }),
+    ).toBeVisible();
     const pending = await query<{ reports: { id: string; matchId: string; status: string }[] }>(
       page.request,
       'eventOps.overview',
