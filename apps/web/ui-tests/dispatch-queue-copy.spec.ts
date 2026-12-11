@@ -52,6 +52,96 @@ async function fixture(page: Page) {
   return { desk, overview, readyMatch: readyMatch!, unexpected, submissions, starts };
 }
 
+for (const theme of ['dark', 'light'] as const) {
+  for (const width of [390, 1440]) {
+    test(`rolling ladder explains unassigned early pairings at ${width}px in ${theme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
+      const { desk: model, overview, unexpected } = await fixture(page);
+      Object.assign(overview.plan, {
+        structure: 'pipeline',
+        structureOptions: {
+          roundRobinMeetings: 1,
+          pipeline: {
+            divisions: 1,
+            qualification: { kind: 'ladder', rounds: 4, roundScheduling: 'rolling' },
+            finals: [{ name: 'Championship', kind: 'single_elimination', entrants: 'remaining' }],
+          },
+        },
+      });
+      for (const [index, pairing] of model.queue.entries()) {
+        Object.assign(
+          overview.matches.find(({ id }) => id === pairing.matchId)!,
+          {
+            division: 'upper',
+            poolIndex: 0,
+            label: `Ladder round 1 · Set ${index + 1}`,
+          },
+        );
+      }
+      const field = {
+        division: 'upper',
+        poolIndex: 0,
+        kind: 'ladder',
+        round: 1,
+        rounds: 4,
+        complete: false,
+        played: 2,
+        scheduled: 5,
+        standingsThroughRound: 0,
+        standings: [],
+        waitReason: 'Round 2: waiting for a suitable early pairing to protect the remaining draw.',
+      };
+      Object.assign(overview, { qualification: [field] });
+      await page.goto(`/operate/${PLAN_ID}?view=run`);
+      const desk = page.getByRole('region', { name: 'TO match queue' });
+      const notice = desk.getByRole('status').filter({ hasText: 'protect the remaining draw' });
+      await expect(notice).toBeVisible();
+      await expect(desk.getByRole('heading', { name: new RegExp(longAlias) })).toBeVisible();
+      await ready(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.ops-page')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      await page.screenshot({
+        path: testInfo.outputPath('rolling-ladder-queue.png'),
+        fullPage: true,
+      });
+      await desk.getByRole('button', { name: 'Capacity and named stations' }).press('Enter');
+      await desk
+        .getByRole('button', { name: 'Held matches and unresolved opponents' })
+        .press('Enter');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await page.evaluate(() => scrollTo(0, 0));
+      await ready(page);
+      await page.screenshot({
+        path: testInfo.outputPath('rolling-ladder-queue-expanded.png'),
+        fullPage: true,
+      });
+      const call = desk.getByRole('button', { name: 'Call ordinary match' });
+      await call.focus();
+      field.waitReason = 'Round 2: waiting for score review.';
+      await expect(
+        desk.getByRole('status').filter({ hasText: 'waiting for score review' }),
+      ).toBeVisible();
+      await expect(call).toBeFocused();
+      Object.assign(overview, {
+        qualification: [{ ...field, complete: true, waitReason: undefined }],
+      });
+      await expect(desk.getByText('Round 2: waiting for score review.')).toHaveCount(0);
+      await expect(call).toBeFocused();
+      expect(unexpected).toEqual([]);
+    });
+  }
+}
+
 async function callFixture(page: Page, { applyOnSuccess = true } = {}) {
   const { desk, overview, readyMatch, unexpected } = await fixture(page);
   const pairing = desk.queue[0]!;

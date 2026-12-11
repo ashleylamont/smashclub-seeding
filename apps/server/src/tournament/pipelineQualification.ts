@@ -187,6 +187,61 @@ function rollingCallBudget(state: TournamentState, context: ReturnType<typeof di
   return Math.max(0, slots - ready);
 }
 
+function rollingCandidates(
+  active: TournamentState['entrants'],
+  evidence: ReturnType<typeof rollingEvidence>,
+  round: number,
+  missingIds: ReadonlySet<string>,
+  context: ReturnType<typeof dispatchContext>,
+) {
+  const priorRounds = evidence.slice(0, round - 1);
+  const confirmed = active.filter(
+    (entry) =>
+      missingIds.has(entry.playerId) &&
+      priorRounds.every(({ confirmed }) => confirmed.has(entry.playerId)),
+  );
+  const ready = new Set(
+    confirmed
+      .filter((entry) => available(entry) && memberIds(entry).every((id) => !context.busy.has(id)))
+      .map((entry) => entry.playerId),
+  );
+  return { confirmed, ready };
+}
+
+/** Explain unassigned rounds from the same settled/available evidence as the
+ * scheduler. Do not run speculative draw searches on every desk refresh. */
+function rollingWaitReason(
+  state: TournamentState,
+  pool: Pool,
+  active: TournamentState['entrants'],
+  matches: Match[],
+  evidence: ReturnType<typeof rollingEvidence>,
+) {
+  if (state.lifecycle !== 'locked' || pool.order || active.length < 2) return;
+  const incomplete = evidence.find((round) => !round.settled);
+  const pending = evidence.find((round) => round.missing.length > 0);
+  if (!incomplete || !pending || pending.round === incomplete.round) return;
+  const prefix = `Round ${pending.round}: `;
+  if (!pool.active) return `${prefix}ladder draw is on hold.`;
+  if (pending.round > incomplete.round + 1)
+    return `${prefix}waiting for round ${incomplete.round} to settle (one-round overlap limit).`;
+  const context = dispatchContext(state);
+  if (!rollingCallBudget(state, context)) return `${prefix}waiting for station capacity.`;
+  const missing = new Set(pending.missing);
+  const { confirmed, ready } = rollingCandidates(active, evidence, pending.round, missing, context);
+  if (confirmed.length < 2) {
+    const review = matches.some(
+      (match) =>
+        match.round < pending.round &&
+        (missing.has(match.player1Id!) || missing.has(match.player2Id!)) &&
+        context.pendingReports.has(match.id),
+    );
+    return `${prefix}${review ? 'waiting for score review.' : 'waiting for earlier results to settle.'}`;
+  }
+  if (ready.size < 2) return `${prefix}waiting for available entrants.`;
+  return `${prefix}waiting for a suitable early pairing to protect the remaining draw.`;
+}
+
 function advanceRollingLadder(
   state: TournamentState,
   pool: Pool,
@@ -221,6 +276,9 @@ function advanceRollingLadder(
   const missingIds = new Set(missing);
   const priorResults = results.filter((result) => result.round < round);
   const priorByes = draw.byes.filter((bye) => bye.round < round);
+  // Only settled evidence influences the provisional rating comparison.
+  // Ratings may change when other scores settle. Re-evaluate on the next
+  // command rather than guessing those scores or revising already drawn sets.
   const field = qualificationStandings(entrants, priorResults, priorByes, true).filter((row) =>
     missingIds.has(row.id),
   );
@@ -238,16 +296,7 @@ function advanceRollingLadder(
     return;
   }
 
-  const ready = new Set(
-    active
-      .filter(
-        (entry) =>
-          available(entry) &&
-          memberIds(entry).every((id) => !context.busy.has(id)) &&
-          evidence.slice(0, round - 1).every(({ confirmed }) => confirmed.has(entry.playerId)),
-      )
-      .map((entry) => entry.playerId),
-  );
+  const { ready } = rollingCandidates(active, evidence, round, missingIds, context);
   let remaining = field;
   const pairs: [string, string][] = [];
   for (let index = 0; index < budget; index++) {
@@ -306,7 +355,7 @@ function ladderHistory(
   return history;
 }
 
-export function qualificationView(state: TournamentState) {
+export function qualificationView(state: TournamentState, privateView = false) {
   return state.pools.flatMap((pool) => {
     const draw = pool.adaptive;
     if (!draw) return [];
@@ -330,6 +379,10 @@ export function qualificationView(state: TournamentState) {
       (round) => round.round >= (next?.round ?? draw.rounds) && round.round <= draw.currentRound,
     );
     const round = next?.round ?? draw.currentRound;
+    const waitReason =
+      privateView && progress
+        ? rollingWaitReason(state, pool, active, matches, progress)
+        : undefined;
     const current = matches.filter((match) => match.round === round);
     const scoreboardRound = pool.order ? undefined : lastSettled;
     const order = new Map(pool.order?.map((id, i) => [id, i]) ?? []);
@@ -354,6 +407,7 @@ export function qualificationView(state: TournamentState) {
         played: next?.played ?? current.filter(resolved).length,
         scheduled: next?.scheduled ?? current.length,
         bye: draw.byes.find((item) => item.round === round)?.entrantId,
+        ...(waitReason && { waitReason }),
         ...(activeRounds && {
           activeRounds: activeRounds.map(({ round, played, scheduled }) => ({
             round,
@@ -363,6 +417,7 @@ export function qualificationView(state: TournamentState) {
           standingsThroughRound: lastSettled,
         }),
         ...(draw.kind === 'ladder' && {
+          ladderByes: draw.byes.map(({ round, entrantId }) => ({ round, entrantId })),
           ladderHistory: ladderHistory(
             input,
             draw,

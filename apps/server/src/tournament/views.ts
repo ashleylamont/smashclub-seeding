@@ -53,7 +53,7 @@ type SqlSnapshot = Awaited<ReturnType<typeof sqlSnapshot>>;
 type MatchViewFields = Pick<
   Match,
   'player1Qualifier' | 'player2Qualifier' | 'qualificationBlocks' | 'callSequence'
-> & { labelFromStructure?: true };
+> & { labelFromStructure?: true; scoreReviewPending?: boolean };
 export type EventSnapshot = Omit<
   SqlSnapshot,
   | 'placements'
@@ -279,7 +279,9 @@ export async function eventView(
         ? eventMemberViews(state.entrants, names)
         : undefined,
     nativeBrackets: bracketViews(state),
-    ...(state.pools.some((p) => p.adaptive) && { qualification: qualificationView(state) }),
+    ...(state.pools.some((p) => p.adaptive) && {
+      qualification: qualificationView(state, privateView),
+    }),
     pendingFinals: pendingStrengthFinals(state),
     plan: {
       id: planId,
@@ -314,6 +316,7 @@ export async function eventView(
       started: state.matches.find((row) => row.id === m.id)!.started,
       score1: m.status === 'playing' ? (m.liveScore1 ?? m.score1) : m.score1,
       score2: m.status === 'playing' ? (m.liveScore2 ?? m.score2) : m.score2,
+      ...(pendingReviewIds.has(m.id) && { scoreReviewPending: true }),
       pendingDisputeCount: state.reports.filter(
         (r) => r.matchId === m.id && r.status === 'pending' && r.isDispute,
       ).length,

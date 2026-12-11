@@ -107,6 +107,7 @@ export function DispatchDesk({
       ) : (
         <DispatchSetup desk={desk} run={run} disabled={busy} />
       )}
+      <LadderWaits data={data} />
       {shared && (
         <>
           <OrdinaryCapacitySummary desk={desk} />
@@ -323,6 +324,18 @@ export function DispatchDesk({
       )}
     </section>
   );
+}
+
+function LadderWaits({ data }: { data: Overview }) {
+  const qualification = 'qualification' in data ? (data.qualification ?? []) : [];
+  return qualification
+    .filter((field) => field.waitReason)
+    .map((field) => (
+      <Notice key={`${field.division}:${field.poolIndex}`}>
+        {qualification.length > 1 && `${field.division === 'upper' ? 'Upper' : 'Lower'} · `}
+        {field.waitReason}
+      </Notice>
+    ));
 }
 
 function OrdinaryCapacitySummary({ desk }: { desk: Desk }) {

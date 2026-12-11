@@ -27,6 +27,7 @@ export interface LiveMatch {
   player2MemberIds?: string[];
   score1: number | null;
   score2: number | null;
+  scoreReviewPending?: boolean;
   winnerId: string | null;
   status: string;
   stationId: string | null;
