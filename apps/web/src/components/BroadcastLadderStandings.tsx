@@ -10,7 +10,7 @@ export function BroadcastLadderStandings({
   names: ReadonlyMap<string, string>;
   split: boolean;
 }) {
-  const { field, rows, columns } = page;
+  const { field, rows, columns, scores } = page;
   const caption = useId();
   const perColumn = Math.ceil(rows.length / columns);
   const active = field.activeRounds?.map(({ round }) => round).join(' and ') || field.round;
@@ -36,15 +36,23 @@ export function BroadcastLadderStandings({
       >
         {Array.from({ length: columns }, (_, index) => (
           <ol key={index} aria-labelledby={caption} start={rows[index * perColumn]?.place}>
-            {rows.slice(index * perColumn, (index + 1) * perColumn).map((row) => (
-              <li key={row.id}>
-                <b>{row.place}</b>
-                <span>
-                  {names.get(row.id) ?? 'Player'}
-                  {row.withdrawn && <small> · Withdrawn</small>}
-                </span>
-              </li>
-            ))}
+            {rows.slice(index * perColumn, (index + 1) * perColumn).map((row) => {
+              const score = scores.get(row.id);
+              return (
+                <li key={row.id}>
+                  <b>{row.place}</b>
+                  <span className="intermission-ladder-name">
+                    {names.get(row.id) ?? 'Player'}
+                    {row.withdrawn && <small> · Withdrawn</small>}
+                  </span>
+                  {score && (
+                    <span className="intermission-ladder-score" data-result={score.state}>
+                      {score.result}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         ))}
       </div>

@@ -8,6 +8,7 @@ import {
 } from './eventBracket';
 import { poolStandings } from './eventQueue';
 import { intermissionRecentResults } from './broadcastResults';
+import { latestLadderScores } from './ladderProgress';
 import type { LiveMatch, PoolQualifierSlot } from './eventDisplay';
 import type { PublicFinalsField } from './qualification';
 import type { trpc } from './trpc';
@@ -98,6 +99,7 @@ export type ProgressPage =
       field: BroadcastLadderField;
       rows: LadderRow[];
       columns: number;
+      scores: ReturnType<typeof latestLadderScores>;
     }
   | {
       kind: 'round-robin-results';
@@ -334,12 +336,14 @@ export function broadcastProgressPages(
     );
     for (const field of ladderFields) {
       const standings = field.standings.toSorted((a, b) => a.place - b.place);
+      const scores = latestLadderScores(field, data.matches);
       chunks(standings, ladderColumns * ladderRows).forEach((rows, index) => {
         pages.push({
           kind: 'ladder',
           key: `ladder:${field.division}:${field.poolIndex}:${index}`,
           field,
           rows,
+          scores,
           columns: Math.min(
             ladderColumns,
             Math.max(rows.length > 6 ? 2 : 1, Math.ceil(rows.length / ladderRows)),

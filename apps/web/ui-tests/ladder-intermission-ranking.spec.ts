@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { BroadcastLadderField } from '../src/lib/broadcastProgress';
-import { mockEvent, PLAN_ID, ready } from './fixtures';
+import { ladderResult, mockEvent, PLAN_ID, ready } from './fixtures';
 
 for (const width of [1280, 1920]) {
   for (const theme of ['dark', 'light'] as const) {
@@ -41,6 +41,17 @@ for (const width of [1280, 1920]) {
       fixture.responses['eventOps.snapshot'] = {
         ...fixture.snapshot,
         entrants,
+        matches: [
+          ladderResult(4, entrants[0]!, entrants[1]!, [1, 2]),
+          ladderResult(3, entrants[0]!, entrants[1]!, [2, 0]),
+          { ...ladderResult(5, entrants[0]!, entrants[1]!, [3, 0]), stage: 'main' },
+          { ...ladderResult(5, entrants[1]!, entrants[2]!, [2, 0]), poolIndex: 1 },
+          { ...ladderResult(5, entrants[1]!, entrants[2]!, [2, 0]), status: 'playing' },
+          { ...ladderResult(5, entrants[2]!, entrants[3]!, [2, 0]), outcome: 'forfeit' },
+          ...Array.from({ length: 4 }, (_, index) =>
+            ladderResult(3, entrants[4 + index * 2]!, entrants[5 + index * 2]!, [2, index % 2]),
+          ),
+        ],
         qualification: [field],
         plan: {
           ...fixture.snapshot.plan,
@@ -65,7 +76,14 @@ for (const width of [1280, 1920]) {
       await expect(columns).toHaveCount(2);
       await expect(columns.first().locator('li > b')).toHaveText(['1', '2', '3', '4', '5', '6']);
       await expect(columns.last().locator('li > b')).toHaveText(['7', '8', '9', '10', '11', '12']);
-      await expect(columns.locator('li > span')).toHaveText(entrants.map(({ name }) => name));
+      await expect(columns.locator('.intermission-ladder-name')).toHaveText(
+        entrants.map(({ name }) => name),
+      );
+      const rows = columns.getByRole('listitem');
+      await expect(rows.nth(0).locator('.intermission-ladder-score')).toHaveText('L 1–2');
+      await expect(rows.nth(1).locator('.intermission-ladder-score')).toHaveText('W 2–1');
+      await expect(rows.nth(2).locator('.intermission-ladder-score')).toHaveCount(0);
+      await expect(rows.nth(3).locator('.intermission-ladder-score')).toHaveCount(0);
       await expect(page.getByText('Game differential')).toHaveCount(0);
       await ready(page);
       expect(

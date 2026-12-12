@@ -154,6 +154,29 @@ function recordedPerspective(match: LiveMatch, id: string): Pick<LadderRow, 'res
   return { result: 'No contest', state: 'neutral' };
 }
 
+export function latestLadderScores(field: LadderField, matches: readonly LiveMatch[]) {
+  const scored = matches
+    .filter(
+      (match) =>
+        match.stage === 'group' &&
+        match.division === field.division &&
+        match.poolIndex === field.poolIndex &&
+        (match.nativeRound ?? 0) > 0 &&
+        match.status === 'complete' &&
+        match.outcome === 'played' &&
+        match.score1 != null &&
+        match.score2 != null,
+    )
+    .sort((a, b) => (b.nativeRound ?? 0) - (a.nativeRound ?? 0));
+  const scores = new Map<string, ReturnType<typeof recordedPerspective>>();
+  for (const match of scored) {
+    for (const id of [match.player1Id, match.player2Id]) {
+      if (id && !scores.has(id)) scores.set(id, recordedPerspective(match, id));
+    }
+  }
+  return scores;
+}
+
 /** Round N starts in the recorded order following N−1, not a locally re-ranked estimate. */
 export function ladderRoundColumns(
   field: LadderField,

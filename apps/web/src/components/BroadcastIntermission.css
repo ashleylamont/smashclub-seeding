@@ -163,7 +163,7 @@
 }
 .intermission-ladder-grid li {
   display: grid;
-  grid-template-columns: 3ch minmax(0, 1fr);
+  grid-template-columns: 2.5ch minmax(0, 1fr) auto;
   align-items: baseline;
   gap: var(--s2);
   padding: clamp(2px, 0.6vh, var(--s2)) var(--s2);
@@ -177,12 +177,26 @@
   color: var(--event-orange);
   font-family: var(--font-number);
 }
-.intermission-ladder-grid li > span {
+.intermission-ladder-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
+}
+.intermission-ladder-score {
+  grid-column: 3;
+  color: var(--event-muted);
+  font-family: var(--font-number);
+  font-size: max(var(--fs-xs), 0.86em);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.intermission-ladder-score[data-result='win'] {
+  color: color-mix(in srgb, var(--good) 60%, var(--event-bone));
+}
+.intermission-ladder-score[data-result='loss'] {
+  color: color-mix(in srgb, var(--bad) 60%, var(--event-bone));
 }
 .intermission-ladder-grid small {
   color: var(--event-muted);

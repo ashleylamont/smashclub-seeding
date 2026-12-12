@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { BroadcastLadderField } from '../src/lib/broadcastProgress';
-import { mockEvent, PLAN_ID, ready } from './fixtures';
+import { ladderResult, mockEvent, PLAN_ID, ready } from './fixtures';
 
 for (const [width, theme] of [
   [1280, 'dark'],
@@ -45,9 +45,14 @@ for (const [width, theme] of [
     fixture.responses['eventOps.snapshot'] = {
       ...fixture.snapshot,
       entrants: order,
-      matches: fixture.snapshot.matches.filter(
-        ({ division, poolIndex }) => division === 'upper' && poolIndex === 0,
-      ),
+      matches: [
+        ...fixture.snapshot.matches.filter(
+          ({ division, poolIndex }) => division === 'upper' && poolIndex === 0,
+        ),
+        ...Array.from({ length: 20 }, (_, index) =>
+          ladderResult(2, order[index * 2]!, order[index * 2 + 1]!, [2, index % 2]),
+        ),
+      ],
       qualification: [field],
       plan: {
         ...fixture.snapshot.plan,
@@ -71,12 +76,15 @@ for (const [width, theme] of [
     const ranking = page.locator('.intermission-ladder-grid');
     await expect(ranking.getByRole('list')).toHaveCount(4);
     await expect(ranking.getByRole('listitem')).toHaveCount(40);
-    await expect(ranking.locator('li > span')).toHaveText(order.map(({ name }) => name));
+    await expect(ranking.locator('.intermission-ladder-name')).toHaveText(
+      order.map(({ name }) => name),
+    );
+    await expect(ranking.locator('.intermission-ladder-score')).toHaveCount(40);
     await expect(page.getByText('Rounds 3 and 4 / 5')).toBeVisible();
     await ready(page);
     const row = ranking.getByRole('listitem').first();
     const minimumFontSize = width === 1280 ? 17 : 25;
-    for (const text of await row.locator('b, span').all()) {
+    for (const text of await row.locator('b, .intermission-ladder-name').all()) {
       expect(
         await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
       ).toBeGreaterThanOrEqual(minimumFontSize);
@@ -254,7 +262,9 @@ for (const [width, theme] of [
     });
     await page.goto(`/overlay/${PLAN_ID}?presentation=progress&progressContent=standings`);
     await expect(page.getByText('Final qualification standings')).toBeVisible();
-    await expect(ranking.getByRole('listitem').first()).toContainText(`${longAlias} · Withdrawn`);
+    await expect(ranking.locator('.intermission-ladder-name').first()).toHaveText(
+      `${longAlias} · Withdrawn`,
+    );
     await expect(ranking.locator('li > b').first()).toHaveText('1');
     await ready(page);
     await page.screenshot({ path: info.outputPath('ladder-confirmed-withdrawal.png') });
