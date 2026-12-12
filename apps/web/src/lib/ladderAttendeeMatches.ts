@@ -1,3 +1,4 @@
+import { displayEventMatchLabel } from '@smashclub/shared';
 import { matchPresentation } from './matchPresentation';
 import { scoreApprovalPolicy } from './poolFlow';
 import type { PlayerEventHub, PublicEventSnapshot } from './usePlayerEventHub';
@@ -22,4 +23,9 @@ export function latestFirst(matches: Match[]) {
           (Date.parse(a.match.resultUpdatedAt ?? '') || 0) || b.index - a.index,
     )
     .map(({ match }) => match);
+}
+
+export function ladderAttendeeCaption(match: Pick<Match, 'stage' | 'nativeRound' | 'label'>) {
+  if (match.stage !== 'group') return displayEventMatchLabel(match.label);
+  return match.nativeRound ? `Ladder round ${match.nativeRound}` : 'Stage 1 · Ladder';
 }

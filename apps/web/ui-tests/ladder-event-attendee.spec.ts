@@ -116,6 +116,10 @@ for (const theme of ['dark', 'light'] as const)
       await expect(personal).toContainText(match.player2Name!);
       await expect(personal).toContainText('Previous matches');
       await expect(personal).toContainText('W 2–1');
+      await expect(
+        personal.getByRole('progressbar', { name: 'Your Stage 1 matches completed' }),
+      ).toBeVisible();
+      await expect(personal).not.toContainText(/\d+ v \d+|verify your reporting identity/);
       await ready(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: info.outputPath('ladder-attendee.png') });
@@ -152,6 +156,7 @@ for (const theme of ['dark', 'light'] as const)
       await search.press('ArrowDown');
       await page.keyboard.press('Enter');
       await expectAttendeeScoreFields(dialog, match.player1Name!, match.player2Name!);
+      await expect(dialog).not.toContainText(/\d+ v \d+|proof of identity/);
       const two = dialog.getByRole('button', { name: `${match.player1Name}: 2 games` });
       if (width === 390) await expect(two).toHaveAttribute('aria-pressed', 'true');
       else await two.click();

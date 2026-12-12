@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ResultMatch } from '../lib/broadcastResults';
 import type { OverlaySidebar } from '../lib/obsCaptureLayout';
 import { broadcastLadderLabel, type BroadcastLadderField } from '../lib/broadcastProgress';
@@ -15,6 +15,7 @@ export function BroadcastRail({
   reportingQr,
   showCameraOpening,
   ladder,
+  ladderSeconds,
 }: {
   eventName: string;
   sidebar: OverlaySidebar;
@@ -24,6 +25,7 @@ export function BroadcastRail({
   reportingQr: ReactNode;
   showCameraOpening: boolean;
   ladder?: { field: BroadcastLadderField; names: ReadonlyMap<string, string> };
+  ladderSeconds: number;
 }) {
   const [crowdedRail, setCrowdedRail] = useState(false);
   // Standings share the rail with both fixed-size openings: use the existing compact
@@ -92,7 +94,11 @@ export function BroadcastRail({
         <h1 className="visually-hidden">{eventName}</h1>
       )}
       {ladder ? (
-        <BroadcastLadderRail {...ladder} />
+        <BroadcastLadderRail
+          key={`${ladder.field.division}:${ladder.field.poolIndex}`}
+          {...ladder}
+          seconds={ladderSeconds}
+        />
       ) : (
         sidebar.recentResults === 'sidebar' && (
           <BroadcastRecentSets matches={matches} count={recentCount} />
@@ -134,12 +140,25 @@ export function BroadcastRail({
 function BroadcastLadderRail({
   field,
   names,
+  seconds,
 }: {
+  seconds: number;
   field: BroadcastLadderField;
   names: ReadonlyMap<string, string>;
 }) {
   const list = useRef<HTMLOListElement>(null);
   const [visibleCount, setVisibleCount] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const start = offset < field.standings.length ? offset : 0;
+  const total = field.standings.length;
+  useEffect(() => {
+    if (visibleCount === 0 || visibleCount >= total) return;
+    const timer = window.setTimeout(
+      () => setOffset(start + visibleCount >= total ? 0 : start + visibleCount),
+      seconds * 1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [seconds, start, total, visibleCount]);
   const measurementKey = field.standings.map(({ id }) => `${id}:${names.get(id)}`).join('|');
   useLayoutEffect(() => {
     const node = list.current;
@@ -156,7 +175,7 @@ function BroadcastLadderRail({
     Array.from(node.children).forEach((row) => resize.observe(row));
     measure();
     return () => resize.disconnect();
-  }, [measurementKey]);
+  }, [measurementKey, start]);
   return (
     <section
       className="broadcast-ladder-rail"
@@ -164,10 +183,10 @@ function BroadcastLadderRail({
       aria-hidden={visibleCount === 0 || undefined}
       data-empty={visibleCount === 0 || undefined}
     >
-      <div className="broadcast-rail-rule">LADDER · TOP {visibleCount}</div>
+      <div className="broadcast-rail-rule">LADDER</div>
       <p>{broadcastLadderLabel(field)}</p>
       <ol ref={list}>
-        {field.standings.map((row, index) => (
+        {field.standings.slice(start).map((row, index) => (
           <li
             key={row.id}
             aria-hidden={index >= visibleCount || undefined}

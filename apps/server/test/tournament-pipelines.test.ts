@@ -239,6 +239,13 @@ describe('custom tournament pipelines through shipped APIs', () => {
     const board = await caller(null).eventOps.snapshot({ planId });
     expect(board.nativeBrackets.map((b) => b.title)).toEqual(live.brackets.map((b) => b.title));
     expect(board.nativeBrackets[1]!.standings.map((s) => s.place)).toEqual([5, 6, 7, 8]);
+    expect(board.matches.find(({ placement }) => placement)).toMatchObject({
+      label: 'Placement · Placement set 1',
+      placement: true,
+      parent1Outcome: 'loser',
+      parent2Outcome: 'loser',
+      status: 'complete',
+    });
     await caller().eventOps.native.finalize({ planId });
     const state = await runtime.state(planId);
     const publication = await publishNativeResult(db, state.result!);

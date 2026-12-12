@@ -45,6 +45,9 @@ for (const [width, theme] of [
     fixture.responses['eventOps.snapshot'] = {
       ...fixture.snapshot,
       entrants: order,
+      matches: fixture.snapshot.matches.filter(
+        ({ division, poolIndex }) => division === 'upper' && poolIndex === 0,
+      ),
       qualification: [field],
       plan: {
         ...fixture.snapshot.plan,
@@ -65,11 +68,10 @@ for (const [width, theme] of [
     };
 
     await page.goto(`/overlay/${PLAN_ID}?presentation=progress&progressContent=standings`);
-    const table = page.getByRole('table', { name: 'Standings through round 2' });
-    await expect(table).toBeVisible();
-    await expect(table).toContainText(longAlias);
-    await expect(page.getByText('Championship (places 1–8) · Projected bracket')).toBeVisible();
-    await expect(table).not.toContainText('Entrant 7');
+    const ranking = page.locator('.intermission-ladder-grid');
+    await expect(ranking.getByRole('list')).toHaveCount(4);
+    await expect(ranking.getByRole('listitem')).toHaveCount(40);
+    await expect(ranking.locator('li > span')).toHaveText(order.map(({ name }) => name));
     await expect(page.getByText('Rounds 3 and 4 / 5')).toBeVisible();
     await ready(page);
     expect(
@@ -90,13 +92,7 @@ for (const [width, theme] of [
       ).violations,
     ).toEqual([]);
     await page.screenshot({ path: info.outputPath('ladder-intermission.png') });
-    const names: string[] = [];
-    for (let index = 0; index < 10; index++) {
-      names.push(...(await table.locator('tbody th').allTextContents()));
-      if (index < 9) await page.keyboard.press('ArrowRight');
-    }
-    expect(names).toEqual(order.map(({ name }) => name));
-
+    await page.clock.install();
     await page.goto(`/overlay/${PLAN_ID}?presentation=gameplay`);
     await expect(page.locator('.broadcast-topline')).toContainText('LADDER');
     await expect(page.getByRole('region', { name: 'Current ladder standings' })).toHaveCount(0);
@@ -116,6 +112,11 @@ for (const [width, theme] of [
       true,
     );
     await page.screenshot({ path: info.outputPath('ladder-gameplay.png') });
+    await expect(page.locator('.broadcast-fighter b')).toHaveText(['0', '0']);
+    const firstPageCount = await rail.getByRole('listitem').count();
+    await page.clock.fastForward(10_100);
+    await expect(rail.getByRole('listitem').first()).toContainText(order[firstPageCount]!.name);
+    expect(firstPageCount).toBeGreaterThan(3);
     await page.reload();
     await expect.poll(() => rail.getByRole('listitem').count()).toBeGreaterThan(3);
     fixture.responses['eventOps.guests.overlayInvitation'] = {
@@ -135,7 +136,10 @@ for (const [width, theme] of [
     expect(cameraBounds.y).toBeGreaterThanOrEqual(qrBounds.y + qrBounds.height - 1);
     await expect.poll(() => rail.getByRole('listitem').count()).toBeGreaterThan(0);
     const visibleCount = await rail.getByRole('listitem').count();
-    await expect(rail.locator('.broadcast-rail-rule')).toHaveText(`LADDER · TOP ${visibleCount}`);
+    await expect(rail.locator('.broadcast-rail-rule')).toHaveText('LADDER');
+    await expect(qr).toContainText('NO LOGIN REQUIRED');
+    const railBounds = (await page.locator('.broadcast-rail').boundingBox())!;
+    expect(cameraBounds.width).toBeGreaterThan(railBounds.width * 0.88);
     const onlyWholeRowsFit = () =>
       rail.locator('ol').evaluate((list) => {
         const bottom = list.getBoundingClientRect().top + list.clientHeight;
@@ -242,10 +246,9 @@ for (const [width, theme] of [
       })),
     });
     await page.goto(`/overlay/${PLAN_ID}?presentation=progress&progressContent=standings`);
-    await expect(page.getByText('Championship (places 1–8) · Confirmed bracket')).toBeVisible();
-    const finalTable = page.getByRole('table', { name: 'Final qualification standings' });
-    await expect(finalTable).toContainText(`${longAlias} · Withdrawn`);
-    await expect(finalTable.locator('tbody tr').first()).toContainText('1');
+    await expect(page.getByText('Final qualification standings')).toBeVisible();
+    await expect(ranking.getByRole('listitem').first()).toContainText(`${longAlias} · Withdrawn`);
+    await expect(ranking.locator('li > b').first()).toHaveText('1');
     await ready(page);
     await page.screenshot({ path: info.outputPath('ladder-confirmed-withdrawal.png') });
     expect(fixture.unexpected).toEqual([]);

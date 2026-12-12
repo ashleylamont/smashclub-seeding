@@ -128,8 +128,7 @@ export function BroadcastSidebarControls({
             Show ladder standings during play
           </label>
           <p className="muted">
-            Show the latest settled ladder standings in the available landscape sidebar space. Full
-            standings rotate during intermission.
+            Cycle through the latest settled ladder standings in the landscape sidebar.
           </p>
         </>
       )}

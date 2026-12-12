@@ -1,5 +1,10 @@
 import { qualificationView } from './pipelineQualification';
-import { isSplitStructure, publicPlayerName, type SetCharacterPick } from '@smashclub/shared';
+import {
+  displayEventMatchLabel,
+  isSplitStructure,
+  publicPlayerName,
+  type SetCharacterPick,
+} from '@smashclub/shared';
 import { legacyQualifierSlots } from './legacyFinalQualifiers';
 import { projectMatchLabels } from './matchNames';
 import { poolOrderRevisionToken, poolOrderStatus, poolPlacementSource } from './poolOrders';
@@ -52,7 +57,15 @@ import type { publicCrowdPick } from './crowdPicks';
 type SqlSnapshot = Awaited<ReturnType<typeof sqlSnapshot>>;
 type MatchViewFields = Pick<
   Match,
-  'player1Qualifier' | 'player2Qualifier' | 'qualificationBlocks' | 'callSequence'
+  | 'player1Qualifier'
+  | 'player2Qualifier'
+  | 'qualificationBlocks'
+  | 'callSequence'
+  | 'placement'
+  | 'parent1Outcome'
+  | 'parent2Outcome'
+  | 'bracketLane'
+  | 'bracketRound'
 > & { labelFromStructure?: true; scoreReviewPending?: boolean };
 export type EventSnapshot = Omit<
   SqlSnapshot,
@@ -87,10 +100,6 @@ export type EventSnapshot = Omit<
 };
 export function matchRows(state: TournamentState): (typeof eventMatches.$inferSelect &
   MatchViewFields & {
-    parent1Outcome?: 'winner' | 'loser';
-    parent2Outcome?: 'winner' | 'loser';
-    bracketLane?: string;
-    bracketRound?: number;
     called: boolean;
     callLocation: string | null;
     player1MemberIds?: string[];
@@ -107,7 +116,7 @@ export function matchRows(state: TournamentState): (typeof eventMatches.$inferSe
       division: m.division,
       stage: m.stage,
       poolIndex: state.pools.find((p) => p.id === m.poolId)?.index ?? null,
-      label: m.label,
+      label: m.stage === 'group' ? displayEventMatchLabel(m.label) : m.label,
       ...labels.get(m.id),
       player1Id: m.player1Id,
       ...(m.player1Qualifier ? { player1Qualifier: m.player1Qualifier } : {}),
@@ -137,6 +146,7 @@ export function matchRows(state: TournamentState): (typeof eventMatches.$inferSe
       nativeBracketId: m.bracketId,
       nativeRound: m.round || null,
       nativeSlot: m.round ? m.slot : null,
+      ...(m.placement && { placement: m.placement }),
       parent1Outcome: m.parent1Outcome,
       parent2Outcome: m.parent2Outcome,
       bracketLane: m.bracketLane,

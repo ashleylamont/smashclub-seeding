@@ -170,7 +170,7 @@ test('forty-entrant rolling ladder rehearsal from venue QR through five publishe
     const obs = await broadcast.newPage();
     await obs.goto(`/overlay/${planId}?presentation=progress&progressContent=standings`);
     await expect(obs.getByRole('heading', { name: 'Ladder standings', exact: true })).toBeVisible();
-    await expect(obs.getByText('Championship (places 1–8) · Projected bracket')).toBeVisible();
+    await expect(obs.getByText('Starting order', { exact: true })).toBeVisible();
     await obs.screenshot({ path: info.outputPath('obs-round-one.png') });
     // Advance the actual native engine as a TO. Each ready set is recorded once, with its own revision.
     const playReady = async () => {
@@ -215,7 +215,7 @@ test('forty-entrant rolling ladder rehearsal from venue QR through five publishe
     ]);
     expect(new Set(finals.nativeBrackets.flatMap(({ entrantIds }) => entrantIds)).size).toBe(40);
     await obs.reload();
-    await expect(obs.getByText('Championship (places 1–8) · Confirmed bracket')).toBeVisible();
+    await expect(obs.getByText('Final qualification standings', { exact: true })).toBeVisible();
     await phone.reload();
     await expect(phone.getByRole('tab', { name: 'Stage 2 – Bracket' })).toHaveAttribute(
       'aria-selected',

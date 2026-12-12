@@ -223,11 +223,12 @@ export function previewLadderBracket(group: LadderFinalGroup) {
     })),
     group.kind,
   );
+  const placementOrder = tree.filter((match) => match.placement).map(({ id }) => id);
   const labels = new Map(
     tree.map((m) => [
       m.id,
       m.placement
-        ? `Placement set ${m.slot + 1}`
+        ? `Placement set ${placementOrder.indexOf(m.id) + 1}`
         : (knockoutMatchName(m, size) ?? `Round ${m.round} · Set ${m.slot + 1}`),
     ]),
   );
@@ -266,6 +267,7 @@ export function previewLadderBracket(group: LadderFinalGroup) {
     stationId: null,
     nativeRound: m.round,
     nativeSlot: m.slot,
+    ...(m.placement && { placement: true as const }),
     bracketLane: m.bracketLane,
     bracketRound: m.bracketRound,
     parent1MatchId: parent(m.sides[0]),

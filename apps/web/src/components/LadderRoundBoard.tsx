@@ -51,7 +51,7 @@ export function LadderRoundBoard({
   const current = field.complete ? field.rounds + 1 : field.round;
   const currentLabel = field.complete ? undefined : recordedOnly ? 'Last active' : 'Current';
   const [browse, setBrowse] = useState<number>();
-  const [pin, setPin] = useState<Pin>();
+  const [manualPin, setManualPin] = useState<Pin>();
   const [opponentMovement, setOpponentMovement] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const groupSizing = useRef<HTMLDivElement>(null);
@@ -84,6 +84,12 @@ export function LadderRoundBoard({
     )
     .join(';');
   const activeColumn = columns.find(({ round }) => round === mobileRound);
+  const ownRound = columns.findLast(
+    (column) => column.round <= current && column.rows.some(({ id }) => id === player),
+  )?.round;
+  const pinId = manualPin?.id ?? player;
+  const pinRound = manualPin?.round ?? ownRound;
+  const pin = pinId && pinRound !== undefined ? { id: pinId, round: pinRound } : undefined;
   const pinned = columns
     .find(({ round }) => round === pin?.round)
     ?.rows.find(({ id }) => id && id === pin?.id);
@@ -109,7 +115,7 @@ export function LadderRoundBoard({
   // Re-measure on live updates, viewport changes or when the hidden tab opens.
   useLayoutEffect(() => {
     const root = grid.current;
-    if (!root || !pin) {
+    if (!root || !pinId || pinRound === undefined) {
       setRoutes((prev) => (prev.length ? [] : prev));
       return;
     }
@@ -136,10 +142,10 @@ export function LadderRoundBoard({
           opponent,
         });
       };
-      for (let round = 1; round <= field.rounds; round++) connect(pin.id, round, round + 1, false);
+      for (let round = 1; round <= field.rounds; round++) connect(pinId, round, round + 1, false);
       if (opponentMovement && pinned?.opponentId) {
-        connect(pinned.opponentId, pin.round - 1, pin.round, true);
-        connect(pinned.opponentId, pin.round, pin.round + 1, true);
+        connect(pinned.opponentId, pinRound - 1, pinRound, true);
+        connect(pinned.opponentId, pinRound, pinRound + 1, true);
       }
       setRoutes((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     };
@@ -148,7 +154,7 @@ export function LadderRoundBoard({
     observer.observe(root);
     root.querySelectorAll('[data-ladder-entrant]').forEach((row) => observer.observe(row));
     return () => observer.disconnect();
-  }, [layoutKey, pin, opponentMovement, pinned?.opponentId, field.rounds]);
+  }, [layoutKey, pinId, pinRound, opponentMovement, pinned?.opponentId, field.rounds]);
 
   const title = (column: LadderColumn) =>
     column.final ? 'Final standings' : `Round ${column.round}`;
@@ -178,11 +184,11 @@ export function LadderRoundBoard({
             <p>Select any entrant to follow their ladder positions and match.</p>
           )}
         </div>
-        {pin && (
+        {manualPin && (
           <Button
             size="small"
             onClick={() => {
-              setPin(undefined);
+              setManualPin(undefined);
               setOpponentMovement(false);
             }}
           >
@@ -279,7 +285,11 @@ export function LadderRoundBoard({
                         Boolean(row.id)
                       }
                       onPin={(id) =>
-                        setPin(pin?.id === id ? undefined : { id, round: column.round })
+                        setManualPin(
+                          manualPin?.id === id && manualPin.round === column.round
+                            ? undefined
+                            : { id, round: column.round },
+                        )
                       }
                     />
                   ))}

@@ -5,13 +5,13 @@ import { mockEvent, PLAN_ID, ready } from './fixtures';
 
 for (const width of [1280, 1920]) {
   for (const theme of ['dark', 'light'] as const) {
-    test(`OBS ladder metrics are self-explanatory and fit at ${width} ${theme}`, async ({
+    test(`OBS ladder ranking shows all twelve places at ${width} ${theme}`, async ({
       page,
     }, info) => {
       await page.setViewportSize({ width, height: (width * 9) / 16 });
       await page.emulateMedia({ colorScheme: theme });
       const fixture = await mockEvent(page);
-      const entrants = Array.from({ length: 8 }, (_, index) => ({
+      const entrants = Array.from({ length: 12 }, (_, index) => ({
         id: `ladder-${index + 1}`,
         name:
           index === 0
@@ -28,20 +28,15 @@ for (const width of [1280, 1920]) {
         played: 2,
         scheduled: 4,
         standingsThroughRound: 3,
-        standings: entrants.map(({ id }, index) => {
-          // One undefeated and one winless entrant; the others have 2–1 or 1–2 records.
-          const wins = [3, 2, 2, 2, 1, 1, 1, 0][index]!;
-          const gameDifference = [5, 2, 1, 0, -1, -1, -2, -4][index]!;
-          return {
-            id,
-            place: index + 1,
-            wins,
-            losses: 3 - wins,
-            byes: 0,
-            opposition: 5,
-            gameDifference,
-          };
-        }),
+        standings: entrants.map(({ id }, index) => ({
+          id,
+          place: index + 1,
+          wins: 2,
+          losses: 1,
+          byes: 0,
+          opposition: 5,
+          gameDifference: 1,
+        })),
       };
       fixture.responses['eventOps.snapshot'] = {
         ...fixture.snapshot,
@@ -66,30 +61,13 @@ for (const width of [1280, 1920]) {
       };
 
       await page.goto(`/overlay/${PLAN_ID}?presentation=progress&progressContent=standings`);
-      const table = page.getByRole('table', { name: 'Standings through round 3' });
-      await expect(table).toBeVisible();
+      const columns = page.getByRole('list', { name: 'Standings through round 3' });
+      await expect(columns).toHaveCount(2);
+      await expect(columns.first().locator('li > b')).toHaveText(['1', '2', '3', '4', '5', '6']);
+      await expect(columns.last().locator('li > b')).toHaveText(['7', '8', '9', '10', '11', '12']);
+      await expect(columns.locator('li > span')).toHaveText(entrants.map(({ name }) => name));
+      await expect(page.getByText('Game differential')).toHaveCount(0);
       await ready(page);
-      await expect(table.getByRole('columnheader')).toHaveText([
-        'Place',
-        'Entrant',
-        'Wins',
-        'Losses',
-        'Game differential',
-      ]);
-      await expect(table.locator('tbody tr').first().getByRole('cell')).toHaveText([
-        '1',
-        '3',
-        '0',
-        '+5',
-      ]);
-      await expect(table.locator('tbody tr').nth(4).getByRole('cell')).toHaveText([
-        '5',
-        '1',
-        '2',
-        '-1',
-      ]);
-      await expect(page.locator('.broadcast-intermission abbr')).toHaveCount(0);
-      await expect(table.getByRole('rowheader').first()).toHaveText(entrants[0]!.name);
       expect(
         await page.locator('.intermission-content').evaluate((element) => {
           return (

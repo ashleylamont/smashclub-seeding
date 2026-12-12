@@ -12,7 +12,6 @@ import type { LiveMatch, PoolQualifierSlot } from './eventDisplay';
 import type { PublicFinalsField } from './qualification';
 import type { trpc } from './trpc';
 import type { NativeBracketView } from '../components/EventNightBoard';
-import { ladderFinalGroups, type LadderFinalGroup } from './ladderProgress';
 
 export type BroadcastPresentation = BroadcastPresentationMode | 'event';
 export type ProgressContent = 'all' | 'standings' | 'recent';
@@ -98,8 +97,7 @@ export type ProgressPage =
       key: string;
       field: BroadcastLadderField;
       rows: LadderRow[];
-      group?: LadderFinalGroup;
-      unallocated?: boolean;
+      columns: number;
     }
   | {
       kind: 'round-robin-results';
@@ -116,6 +114,7 @@ export type ProgressPage =
       matches: LiveMatch[];
       roundTitles: string[];
     }
+  | { kind: 'placement'; key: string; bracket: Bracket; matches: LiveMatch[] }
   | {
       kind: 'linked';
       key: string;
@@ -145,8 +144,10 @@ export function broadcastLadderLabel(field: BroadcastLadderField) {
   return settled > 0 ? `Standings through round ${settled}` : 'Starting order';
 }
 
-export function broadcastPageDensity(width: number) {
+export function broadcastPageDensity(width: number, height = 720) {
   return {
+    ladderColumns: width >= 1100 ? 4 : width >= 650 ? 2 : 1,
+    ladderRows: height >= 900 ? 12 : height >= 650 ? 10 : height >= 460 ? 7 : 4,
     poolsPerPage: width < 1000 ? 1 : 2,
     bracketColumns: width < 650 ? 1 : width < 1100 ? 2 : 3,
   };
@@ -290,7 +291,17 @@ function poolPanels(data: ProgressData) {
 export function broadcastProgressPages(
   data: ProgressData,
   preferRecent = false,
-  { poolsPerPage, bracketColumns } = broadcastPageDensity(1280),
+  {
+    poolsPerPage,
+    bracketColumns,
+    ladderColumns = 4,
+    ladderRows = 10,
+  }: {
+    poolsPerPage: number;
+    bracketColumns: number;
+    ladderColumns?: number;
+    ladderRows?: number;
+  } = broadcastPageDensity(1280),
   content: ProgressContent = 'all',
 ): ProgressPage[] {
   const pages: ProgressPage[] = [];
@@ -322,39 +333,19 @@ export function broadcastProgressPages(
       ladderFields.map(({ division, poolIndex }) => `${division}:${poolIndex}`),
     );
     for (const field of ladderFields) {
-      const pipeline = data.plan.structureOptions?.pipeline;
-      const groups = pipeline
-        ? ladderFinalGroups(
-            pipeline,
-            field.division,
-            field.standings.length,
-            field.complete ? data.nativeBrackets : [],
-          )
-        : [];
-      const rowsByGroup = groups.map((group) => ({
-        group,
-        rows: field.standings.filter(({ place }) => place >= group.start && place <= group.end),
-      }));
-      const other = field.standings.filter(
-        ({ place }) => !groups.some((group) => place >= group.start && place <= group.end),
-      );
-      const panels = [...rowsByGroup, { group: undefined, rows: other }];
-      const names = new Map(data.entrants.map(({ id, name }) => [id, name]));
-      let index = 0;
-      for (const { group, rows } of panels)
-        for (const pageRows of chunks(
+      const standings = field.standings.toSorted((a, b) => a.place - b.place);
+      chunks(standings, ladderColumns * ladderRows).forEach((rows, index) => {
+        pages.push({
+          kind: 'ladder',
+          key: `ladder:${field.division}:${field.poolIndex}:${index}`,
+          field,
           rows,
-          rows.some(({ id }) => (names.get(id)?.length ?? 0) > 80) ? 4 : 6,
-        )) {
-          pages.push({
-            kind: 'ladder',
-            key: `ladder:${field.division}:${field.poolIndex}:${index++}`,
-            field,
-            rows: pageRows,
-            group,
-            ...(pipeline && !group ? { unallocated: true } : {}),
-          });
-        }
+          columns: Math.min(
+            ladderColumns,
+            Math.max(rows.length > 6 ? 2 : 1, Math.ceil(rows.length / ladderRows)),
+          ),
+        });
+      });
     }
     const otherPools = poolPanels(data).filter(
       ({ pool }) => !ladderKeys.has(`${pool.division}:${pool.poolIndex}`),
@@ -364,7 +355,8 @@ export function broadcastProgressPages(
     }
   }
   for (const bracket of roundRobin || data.poolScope ? [] : data.nativeBrackets) {
-    const lanes = liveBracketLanes(data.matches.filter((m) => m.nativeBracketId === bracket.id));
+    const matches = data.matches.filter((m) => m.nativeBracketId === bracket.id);
+    const lanes = liveBracketLanes(matches.filter((match) => !match.placement));
     for (const lane of lanes) {
       const windows = laneWindows(lane, bracketColumns);
       windows.forEach((matches, index) => {
@@ -385,6 +377,12 @@ export function broadcastProgressPages(
         });
       });
     }
+    chunks(
+      matches.filter((match) => match.placement),
+      bracketColumns * 2,
+    ).forEach((matches, index) => {
+      pages.push({ kind: 'placement', key: `placement:${bracket.id}:${index}`, bracket, matches });
+    });
   }
   for (const bracket of data.poolScope ? [] : (data.linkedBrackets ?? [])) {
     if (!bracket.slug) continue;

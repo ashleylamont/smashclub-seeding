@@ -68,8 +68,18 @@ export function projectMatchLabels(draw: Draw): Map<string, ProjectedMatchLabel>
       ]
         .filter(Boolean)
         .join(' · ');
+    const placementMatches = matches
+      .filter((match) => match.placement)
+      .toSorted((a, b) => a.round - b.round || a.slot - b.slot);
+    for (const [index, match] of placementMatches.entries()) {
+      labels.set(match.id, {
+        label: `${context ? `${context} · ` : ''}Placement set ${index + 1}`,
+        labelFromStructure: true,
+      });
+    }
     for (const match of matches) {
-      const name = match.placement ? undefined : knockoutMatchName(match, entrants);
+      if (match.placement) continue;
+      const name = knockoutMatchName(match, entrants);
       labels.set(match.id, {
         label:
           name === undefined && bracket.title

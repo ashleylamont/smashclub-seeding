@@ -93,6 +93,7 @@ export function QualificationStandings({
                 )}
                 {showRounds && (
                   <LadderRoundBoard
+                    key={player ?? 'everyone'}
                     field={field}
                     names={names}
                     matches={matches}
@@ -102,7 +103,7 @@ export function QualificationStandings({
                     recordedOnly={recordedOnly}
                   />
                 )}
-                {panel !== 'standings' && field.ladderHistory && (
+                {panel === 'all' && field.ladderHistory && (
                   <LadderMovement
                     history={field.ladderHistory}
                     names={names}

@@ -13,7 +13,7 @@ import { poolTitle } from '../lib/poolFlow';
 import { matchParticipantName, matchPresentation } from '../lib/matchPresentation';
 import { finalsFieldLabel, qualifierDetail } from '../lib/qualification';
 import { BroadcastLadderStandings } from './BroadcastLadderStandings';
-import { EventBracketLane } from './EventBracketLane';
+import { EventBracketLane, EventPlacementMatches } from './EventBracketLane';
 import { IntermissionRecentResults } from './IntermissionRecentResults';
 import { NemesisMark } from './NemesisMark';
 import { OverlayTwitchLink } from './OverlayTwitch';
@@ -54,16 +54,25 @@ export function BroadcastIntermission({
   reportingQr: ReactNode;
 }) {
   const [current, setCurrent] = useState('');
-  const [viewportWidth, setViewportWidth] = useState(() => innerWidth);
+  const [{ width: viewportWidth, height: viewportHeight }, setViewport] = useState(() => ({
+    width: innerWidth,
+    height: innerHeight,
+  }));
   useEffect(() => {
-    const resize = () => setViewportWidth(innerWidth);
+    const resize = () => setViewport({ width: innerWidth, height: innerHeight });
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
   }, []);
-  const density = broadcastPageDensity(viewportWidth);
+  const density = broadcastPageDensity(viewportWidth, viewportHeight);
   const pages = useMemo(
-    () => broadcastProgressPages(data, preferRecent, broadcastPageDensity(viewportWidth), content),
-    [data, preferRecent, viewportWidth, content],
+    () =>
+      broadcastProgressPages(
+        data,
+        preferRecent,
+        broadcastPageDensity(viewportWidth, viewportHeight),
+        content,
+      ),
+    [data, preferRecent, viewportWidth, viewportHeight, content],
   );
   const [paused, setPaused] = useState(false);
   const reduced = useReducedMotion();
@@ -157,6 +166,13 @@ export function BroadcastIntermission({
           <LinkedBracketPage page={page} closed={closed} />
         ) : page.kind === 'recent-results' ? (
           <IntermissionRecentResults matches={page.matches} />
+        ) : page.kind === 'placement' ? (
+          <>
+            <div className="intermission-section-heading">
+              <h2>{page.bracket.title ?? 'Finals'}</h2>
+            </div>
+            <EventPlacementMatches matches={page.matches} labels={labels} recordedOnly={closed} />
+          </>
         ) : page.kind === 'bracket' ? (
           <>
             <div className="intermission-section-heading">

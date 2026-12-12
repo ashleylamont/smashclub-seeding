@@ -151,11 +151,12 @@ function publishedFinals(template: Match, ids: string[]) {
     buildPipelineBracket(
       bracket.id,
       bracket.entrantIds.map((entrantId): TournamentSlot => ({ kind: 'entrant', entrantId })),
-      'single_elimination',
+      'placement',
     ).map((m): Match => ({
       ...template,
       id: m.id,
-      label: knockoutMatchName(m, 8)!,
+      label: m.placement ? `Placement set ${m.slot - 1}` : knockoutMatchName(m, 8)!,
+      ...(m.placement && { placement: true as const }),
       division: bracket.division,
       stage: bracket.stage,
       poolIndex: null,
@@ -166,8 +167,10 @@ function publishedFinals(template: Match, ids: string[]) {
       player2Id: m.sides[1].kind === 'entrant' ? m.sides[1].entrantId : null,
       player1Name: name(m.sides[0].kind === 'entrant' ? m.sides[0].entrantId : null),
       player2Name: name(m.sides[1].kind === 'entrant' ? m.sides[1].entrantId : null),
-      parent1MatchId: m.sides[0].kind === 'winner' ? m.sides[0].matchId : null,
-      parent2MatchId: m.sides[1].kind === 'winner' ? m.sides[1].matchId : null,
+      parent1MatchId: 'matchId' in m.sides[0] ? m.sides[0].matchId : null,
+      parent2MatchId: 'matchId' in m.sides[1] ? m.sides[1].matchId : null,
+      parent1Outcome: m.sides[0].kind === 'loser' ? 'loser' : 'winner',
+      parent2Outcome: m.sides[1].kind === 'loser' ? 'loser' : 'winner',
       status: m.round === 1 ? 'ready' : 'blocked',
       outcome: null,
       winnerId: null,
@@ -249,8 +252,8 @@ for (const theme of ['light', 'dark'])
               divisions: 1,
               qualification: { kind: 'ladder', rounds: 2, roundScheduling: 'rolling' },
               finals: [
-                { name: 'Championship', kind: 'single_elimination', entrants: 8 },
-                { name: 'Placement', kind: 'single_elimination', entrants: 8 },
+                { name: 'Championship', kind: 'placement', entrants: 8 },
+                { name: 'Placement', kind: 'placement', entrants: 8 },
               ],
               repeatLast: true,
             },
@@ -326,6 +329,8 @@ for (const theme of ['light', 'dark'])
         ).toContainText('Awaiting prior round standings');
         await board.getByRole('button', { name: 'Back to current round' }).click();
       } else {
+        await expect(own).toHaveAttribute('aria-pressed', 'true');
+        await expect(board.locator('.ladder-round-routes > path').first()).toBeVisible();
         await own.focus();
         await page.keyboard.press('Enter');
         await expect(own).toHaveAttribute('aria-pressed', 'true');
@@ -424,6 +429,9 @@ for (const theme of ['light', 'dark'])
       const draw = page.locator('#event-brackets');
       await expect(draw.locator('.event-bracket-feed')).toHaveCount(6);
       await expect(
+        draw.getByRole('region', { name: 'Placement matches' }).getByRole('article'),
+      ).toHaveCount(2);
+      await expect(
         draw.getByRole('heading', { name: 'Quarter-finals', exact: true }),
       ).toBeVisible();
       await ready(page);
@@ -479,6 +487,10 @@ for (const theme of ['light', 'dark'])
       await expect(picker).toHaveAttribute('data-value', 'upper:17');
       await expect(draw.locator('[data-selected-entrant=true]')).toContainText(name(selected));
       await expect(draw.locator('[data-selected-entrant=true]')).toContainText('Seed 1');
+      const placement = draw.getByRole('region', { name: 'Placement matches' });
+      await expect(placement.getByRole('article')).toHaveCount(2);
+      await expect(placement.getByText('Loser of Quarter-final 1', { exact: true })).toBeVisible();
+      await expect(placement.locator('svg path')).toHaveCount(0);
       await expect(draw.locator('.event-bracket-feed')).toHaveCount(6);
       expect(
         (
@@ -490,6 +502,10 @@ for (const theme of ['light', 'dark'])
       ).toEqual([]);
       await ready(page);
       await page.screenshot({ path: info.outputPath(`published-${width}-${theme}.png`) });
+      const roundsBounds = (await draw.locator('.event-bracket-rounds').boundingBox())!;
+      const placementBounds = (await placement.boundingBox())!;
+      expect(placementBounds.y).toBeGreaterThanOrEqual(roundsBounds.y + roundsBounds.height);
+      await placement.screenshot({ path: info.outputPath(`placements-${width}-${theme}.png`) });
       // A published entrant can withdraw without changing their qualification place or bracket membership.
       field.standings = field.standings.map((row) =>
         row.place === 1 ? { ...row, withdrawn: true } : row,

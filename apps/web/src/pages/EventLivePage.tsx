@@ -245,6 +245,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
           reportingQr={intermission ? null : reportingQr}
           showCameraOpening={showCameraOpening}
           ladder={ladder}
+          ladderSeconds={cycleSeconds}
         />
         <header className={`broadcast-topline${twitch ? ' has-twitch-link' : ''}`}>
           <span>
@@ -265,11 +266,11 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
                   {displayPlayers ? displayPlayers.left.name || 'AWAITING MATCH' : null}
                 </strong>
                 <CharacterIcons slugs={displayPlayers?.left.characters ?? []} />
-                <b>{displayPlayers?.left.score ?? '—'}</b>
+                <b>{displayPlayers ? (displayPlayers.left.score ?? 0) : '—'}</b>
               </div>
               <span className="broadcast-match-versus">VS</span>
               <div className="broadcast-fighter broadcast-fighter-two">
-                <b>{displayPlayers?.right.score ?? '—'}</b>
+                <b>{displayPlayers ? (displayPlayers.right.score ?? 0) : '—'}</b>
                 <strong>
                   {displayPlayers ? displayPlayers.right.name || 'AWAITING MATCH' : null}
                 </strong>

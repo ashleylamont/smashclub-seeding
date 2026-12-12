@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { LiveMatch } from '../lib/eventDisplay';
 import type { MatchPlayerPreview } from '../lib/playerHubView';
 import { eliminationLaneLayout, type EliminationLane } from '../lib/eliminationLayout';
@@ -184,60 +184,107 @@ export function EventBracketLane({
               </h4>
             </section>
           ))}
-          {layout.nodes.map(({ match, x, y }) => {
-            const status = sideLabels ? 'Projected draw' : liveBracketStatus(match, recordedOnly);
-            const { showScores } = matchPresentation(match, recordedOnly);
-            const scores = showScores ? [match.score1, match.score2] : [null, null];
-            return (
-              <article
-                className={`event-bracket-match${!recordedOnly && match.status === 'playing' ? ' is-playing' : ''}`}
-                key={match.id}
-                data-match-id={match.id}
-                aria-label={`${match.label}: ${status}`}
-                style={{ left: x, top: y, width: geometry.width }}
-              >
-                <small>
-                  {match.label} · {status}
-                </small>
-                {([0, 1] as const).map((side) => {
-                  const id = side === 0 ? match.player1Id : match.player2Id;
-                  const memberIds = side === 0 ? match.player1MemberIds : match.player2MemberIds;
-                  const score = scores[side];
-                  const characters = side === 0 ? match.player1Characters : match.player2Characters;
-                  return (
-                    <div
-                      className={liveBracketWinner(match, id) ? 'is-winner' : ''}
-                      key={side}
-                      data-entrant-id={id ?? undefined}
-                      data-selected-entrant={Boolean(id && highlightEntrants?.has(id)) || undefined}
-                    >
-                      <span>
-                        {id && seedByEntrant?.has(id) && (
-                          <small className="bracket-seed">Seed {seedByEntrant.get(id)} · </small>
-                        )}
-                        <EventEntrantName
-                          entrantId={id}
-                          singlesPreview={canPreviewMatchPlayer?.(match, side)}
-                          memberIds={memberIds}
-                          memberNames={profileMemberNames}
-                          name={
-                            sideLabels?.get(match.id)?.[side] ??
-                            liveBracketSide(match, side, labels)
-                          }
-                        />
-                        <CharacterIcons slugs={id ? (characters ?? []) : []} />
-                      </span>
-                      <b aria-label={score === null ? 'No score' : `Score ${score}`}>
-                        {score ?? '–'}
-                      </b>
-                    </div>
-                  );
-                })}
-              </article>
-            );
-          })}
+          {layout.nodes.map(({ match, x, y }) => (
+            <BracketMatch
+              key={match.id}
+              match={match}
+              style={{ left: x, top: y, width: geometry.width }}
+              labels={labels}
+              recordedOnly={recordedOnly}
+              canPreviewMatchPlayer={canPreviewMatchPlayer}
+              profileMemberNames={profileMemberNames}
+              sideLabels={sideLabels}
+              seedByEntrant={seedByEntrant}
+              highlightEntrants={highlightEntrants}
+            />
+          ))}
         </div>
       </div>
     </section>
+  );
+}
+
+type MatchCardProps = Pick<
+  Parameters<typeof EventBracketLane>[0],
+  | 'labels'
+  | 'recordedOnly'
+  | 'canPreviewMatchPlayer'
+  | 'profileMemberNames'
+  | 'sideLabels'
+  | 'seedByEntrant'
+  | 'highlightEntrants'
+>;
+
+export function EventPlacementMatches({
+  matches,
+  ...card
+}: MatchCardProps & { matches: LiveMatch[] }) {
+  if (!matches.length) return null;
+  return (
+    <section className="event-placement-matches" aria-label="Placement matches">
+      <h4>Placement matches</h4>
+      <div className="event-placement-grid">
+        {matches.map((match) => (
+          <BracketMatch key={match.id} match={match} {...card} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function BracketMatch({
+  match,
+  style,
+  labels,
+  recordedOnly,
+  canPreviewMatchPlayer,
+  profileMemberNames,
+  sideLabels,
+  seedByEntrant,
+  highlightEntrants,
+}: MatchCardProps & { match: LiveMatch; style?: CSSProperties }) {
+  const status = sideLabels ? 'Projected draw' : liveBracketStatus(match, recordedOnly);
+  const { showScores } = matchPresentation(match, recordedOnly);
+  const scores = showScores ? [match.score1, match.score2] : [null, null];
+  return (
+    <article
+      className={`event-bracket-match${!recordedOnly && match.status === 'playing' ? ' is-playing' : ''}`}
+      data-match-id={match.id}
+      aria-label={`${match.label}: ${status}`}
+      style={style}
+    >
+      <small>
+        {match.label} · {status}
+      </small>
+      {([0, 1] as const).map((side) => {
+        const id = side === 0 ? match.player1Id : match.player2Id;
+        const memberIds = side === 0 ? match.player1MemberIds : match.player2MemberIds;
+        const score = scores[side];
+        const characters = side === 0 ? match.player1Characters : match.player2Characters;
+        return (
+          <div
+            className={liveBracketWinner(match, id) ? 'is-winner' : ''}
+            key={side}
+            data-entrant-id={id ?? undefined}
+            data-selected-entrant={Boolean(id && highlightEntrants?.has(id)) || undefined}
+          >
+            <span>
+              {id && seedByEntrant?.has(id) && (
+                <small className="bracket-seed">Seed {seedByEntrant.get(id)} · </small>
+              )}
+              <EventEntrantName
+                entrantId={id}
+                singlesPreview={canPreviewMatchPlayer?.(match, side)}
+                memberIds={memberIds}
+                memberNames={profileMemberNames}
+                name={sideLabels?.get(match.id)?.[side] ?? liveBracketSide(match, side, labels)}
+              />
+              <CharacterIcons slugs={id ? (characters ?? []) : []} />
+            </span>
+            <b aria-label={score === null ? 'No score' : `Score ${score}`}>{score ?? '–'}</b>
+          </div>
+        );
+      })}
+    </article>
   );
 }

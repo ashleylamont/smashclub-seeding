@@ -41,6 +41,7 @@ type EventScoreCardProps = {
   report?: GuestData['reports'][number];
   status: string;
   station?: string;
+  caption?: string;
   approvalPolicy: ScoreApprovalPolicy;
   nextMatch?: LiveMatch;
   memberNames?: Readonly<Record<string, string>>;
@@ -122,6 +123,7 @@ function ScoreCard({
   report,
   status,
   station,
+  caption,
   approvalPolicy,
   nextMatch,
   memberNames,
@@ -179,7 +181,7 @@ function ScoreCard({
       {!inline && (
         <>
           <div className="ops-match-meta">
-            <span>{scoreCardCaption(match)}</span>
+            <span>{caption ?? scoreCardCaption(match)}</span>
             <span className="chip">
               {presentation.status ?? status}
               {station ? ` · ${station}` : ''}

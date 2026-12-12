@@ -5,7 +5,7 @@ import { ladderFinalGroups, ladderGroupTitle, previewLadderBracket } from '../li
 import { liveBracketLanes } from '../lib/eventBracket';
 import { formatDate } from '../lib/format';
 import { EventBrackets } from './EventNightBoard';
-import { EventBracketLane } from './EventBracketLane';
+import { EventBracketLane, EventPlacementMatches } from './EventBracketLane';
 import { Select, SelectItem } from './ui/Select';
 import type { MatchPlayerPreview } from '../lib/playerHubView';
 import './LadderRoundBoard.css';
@@ -120,23 +120,30 @@ export function LadderFinalsBoard({
                     One projected entrant; the organiser's published draw determines advancement.
                   </p>
                 )}
-                {liveBracketLanes(preview.matches).map((lane) => (
-                  <EventBracketLane
-                    key={`${selected.key}:${lane.key}`}
-                    matches={lane.matches}
-                    lane={lane.key}
-                    title={lane.title}
-                    label={`${ladderGroupTitle(selected)} ${lane.title || 'bracket rounds'}`}
-                    labels={preview.labels}
-                    sideLabels={preview.sideLabels}
-                    roundTitles={
-                      !lane.title &&
-                      new Set(lane.matches.map((match) => match.nativeRound)).size === 3
-                        ? ['Quarter-finals', 'Semi-finals', 'Final']
-                        : undefined
-                    }
-                  />
-                ))}
+                {liveBracketLanes(preview.matches.filter((match) => !match.placement)).map(
+                  (lane) => (
+                    <EventBracketLane
+                      key={`${selected.key}:${lane.key}`}
+                      matches={lane.matches}
+                      lane={lane.key}
+                      title={lane.title}
+                      label={`${ladderGroupTitle(selected)} ${lane.title || 'bracket rounds'}`}
+                      labels={preview.labels}
+                      sideLabels={preview.sideLabels}
+                      roundTitles={
+                        !lane.title &&
+                        new Set(lane.matches.map((match) => match.nativeRound)).size === 3
+                          ? ['Quarter-finals', 'Semi-finals', 'Final']
+                          : undefined
+                      }
+                    />
+                  ),
+                )}
+                <EventPlacementMatches
+                  matches={preview.matches.filter((match) => match.placement)}
+                  labels={preview.labels}
+                  sideLabels={preview.sideLabels}
+                />
               </section>
             )
           )}

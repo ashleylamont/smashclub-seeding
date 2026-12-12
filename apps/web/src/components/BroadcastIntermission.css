@@ -64,7 +64,7 @@
 .intermission-heading .broadcast-guest-heading strong {
   color: var(--event-orange);
 }
-.intermission-heading .broadcast-guest-pass :is(p, .broadcast-guest-heading > span) {
+.intermission-heading .broadcast-guest-heading > span {
   display: none;
 }
 .intermission-content {
@@ -146,49 +146,45 @@
 .intermission-standings .intermission-official-winner {
   color: var(--event-orange);
 }
-.intermission-ladder-table caption {
-  text-align: left;
+.intermission-ladder-caption {
+  margin: 0 0 var(--s3);
   color: var(--event-muted);
-  padding-bottom: var(--s2);
-  font-size: 0.85em;
-}
-.intermission-ladder-group {
-  border-bottom: 1px solid var(--event-rule);
-  color: var(--event-orange);
-  margin: 0 0 var(--s2);
-  padding-bottom: var(--s1);
-  font-size: 0.85em;
-  font-weight: 700;
-}
-.intermission-ladder-group[data-projected] {
-  border-bottom-style: dotted;
-}
-.intermission-ladder-group span {
-  color: var(--event-muted);
-  font-weight: 400;
-}
-.intermission-ladder-table th:first-child {
-  width: 10%;
-}
-.intermission-ladder-table th:nth-child(2) {
-  width: 42%;
-}
-.intermission-ladder-table th:nth-child(3),
-.intermission-ladder-table th:nth-child(4) {
-  width: 12%;
-}
-.intermission-ladder-table tbody th {
-  color: var(--event-bone);
-  font-size: inherit;
-  overflow-wrap: anywhere;
-}
-.intermission-ladder-table .intermission-withdrawn {
-  color: var(--event-muted);
-  font-weight: 400;
   font-size: 0.8em;
 }
-.intermission-ladder-table td {
+.intermission-ladder-grid {
+  display: grid;
+  gap: clamp(var(--s2), 1.5vw, var(--s5));
+}
+.intermission-ladder-grid ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--event-rule);
+}
+.intermission-ladder-grid li {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s2);
+  padding: clamp(2px, 0.6vh, var(--s2)) var(--s2);
+  font-size: clamp(var(--fs-xs), min(1.4vw, 2.05vh), 24px);
+}
+.intermission-ladder-grid li:nth-child(odd) {
+  background: color-mix(in srgb, var(--event-bone) 5%, var(--event-ink));
+}
+.intermission-ladder-grid b {
+  color: var(--event-orange);
   font-family: var(--font-number);
+}
+.intermission-ladder-grid li > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.intermission-ladder-grid small {
+  color: var(--event-muted);
 }
 .intermission-round-robin th:first-child {
   width: 18%;

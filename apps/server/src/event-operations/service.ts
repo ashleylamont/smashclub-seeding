@@ -37,7 +37,7 @@ import {
   tournaments,
   type Db,
 } from '@smashclub/db';
-import { publicPlayerName } from '@smashclub/shared';
+import { displayEventMatchLabel, publicPlayerName } from '@smashclub/shared';
 import { sameSetCharacterPicks } from '../players/setCharacterPicks';
 import type { ResultGraphicIdentity } from '../events/participantNames';
 import type { SessionUser } from '../auth';
@@ -140,6 +140,7 @@ export async function snapshot(db: Db, planId: string, privateView = false) {
     );
   const matches = rows.map((m) => ({
     ...m,
+    label: m.stage === 'group' ? displayEventMatchLabel(m.label) : m.label,
     ...({} as { player1MemberIds?: string[]; player2MemberIds?: string[] } & Pick<
       NativeMatch,
       'player1Qualifier' | 'player2Qualifier' | 'qualificationBlocks'
