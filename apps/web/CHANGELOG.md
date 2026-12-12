@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.31.2
+
+### Patch Changes
+
+- 12 December 2026 · **Maintenance** · Open the sandbox's **Practice Ladder · In progress** halfway through round three, then finish the ladder and draw single-elimination finals with placement sets. The sandbox also accepts a public origin for sign-in and event links when run behind a reverse proxy. [#705](https://github.com/ashleylamont/smashclub-seeding/pull/705) · [build b1c3e90](https://github.com/ashleylamont/smashclub-seeding/commit/b1c3e90cf05f5f65f25d5128dd4bfc7aa50dd4a6)
+
 ## 0.31.1
 
 ### Patch Changes
