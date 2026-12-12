@@ -215,3 +215,7 @@ The focused browser run passed 116 cases and the browsing and administration flo
 Checked the home page on port 5173 at 390 and 1440 pixels in light and dark mode. Compared the hat brim’s bounding box before hover and after the tilt finished. The resting coordinates match. The test repeats the comparison under reduced motion and checks that twinkling stops. The score entry fixture also checks for a static strand.
 
 Opened all twelve crackers at each size in both themes, checked for dialog overflow and reviewed all three paper colours. The mobile screenshot rehearsal now follows the actual top-ranked row instead of a stats link inside a closed disclosure. All four viewport and theme runs passed. The signed-in transport retry rehearsal now waits for the second lost response before checking the committed score. Both repeated runs passed.
+
+### Pulling a cracker
+
+On port 5173, inspected the closed and open crackers, the repaired light and the profile parcel in both themes on phone and desktop. A Chromium touch swipe exposed a missed reveal when the browser suppressed click. The pull now completes on horizontal pointer release. The regression checks keyboard activation, dragging past the edge with a mouse and revealing one joke per swipe or tap. The motion check covers the repair switch and the parcel dropped by the sleigh.

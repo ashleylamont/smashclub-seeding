@@ -1,3 +1,4 @@
+import { SmashmasGift } from '../components/Smashmas';
 import { Select, SelectItem } from '../components/ui/Select';
 import { Button } from '../components/ui/Button';
 import { Disclosure } from '../components/ui/Disclosure';
@@ -71,6 +72,7 @@ function PlayerHeader({
               <CharacterIcons slugs={player.characters} size="lg" />
             </div>
           )}
+          <SmashmasGift key={player.id} playerId={player.id} />
         </div>
         {(player.companyName || player.companyCode || rating) && (
           <p className="muted profile-company">

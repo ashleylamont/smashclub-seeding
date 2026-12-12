@@ -519,10 +519,20 @@ for (const theme of ['dark', 'light'] as const)
       const present = page.getByRole('button', { name: 'Unwrap a Smashmas present' });
       await present.press('Enter');
       const dialog = page.getByRole('dialog');
-      await expect(dialog).toContainText('last stock');
+      await expect(dialog).toContainText('snowman scared of pools');
+      await expect(dialog).not.toContainText('his dad');
+      await dialog.getByRole('button', { name: 'Pull the cracker' }).press('Enter');
+      await expect(dialog).toContainText('his dad ended up');
       await ready(page);
       await page.screenshot({ path: info.outputPath('cracker.png') });
       await dialog.getByText('Pull another cracker').click();
+      await expect(dialog).not.toContainText('snow drift');
+      const pull = dialog.getByRole('button', { name: 'Pull the cracker' });
+      const end = (await pull.boundingBox())!;
+      await page.mouse.move(end.x + 38, end.y + 36);
+      await page.mouse.down();
+      await page.mouse.move(end.x - 10, end.y + 36, { steps: 4 });
+      await page.mouse.up();
       await expect(dialog).toContainText('snow drift');
       await page.keyboard.press('Escape');
       await expect(present).toBeFocused();
@@ -556,6 +566,11 @@ test('Smashmas follows local December boundaries and the logo calls in a sleigh'
   await page.reload();
   await expect(lights).toBeVisible();
   const logo = page.getByRole('link', { name: 'Smash Club', exact: true });
+  await page.getByRole('button', { name: 'Fix the fairy light' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Dim the fairy light' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   const brim = logo.locator('.smashmas-hat rect');
   const resting = await brim.boundingBox();
   await logo.hover();
@@ -578,6 +593,7 @@ test('Smashmas follows local December boundaries and the logo calls in a sleigh'
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (let i = 0; i < 5; i++) await logo.press('Enter');
   await expect(page.locator('.smashmas-sleigh')).toBeVisible();
+  await expect(page.locator('.sleigh-parcel')).toBeVisible();
   await expect(page.locator('.smashmas-sleigh')).toHaveCount(0);
 });
 
@@ -599,4 +615,30 @@ test('phone standings keep a player in reach on a live Smashmas night', async ({
   await expect(page.locator('.identity-sortkey').last()).toHaveText('2 missed');
   await expect(page.locator('.board-count')).toHaveRole('status');
   await page.screenshot({ path: info.outputPath('live-attendance.png') });
+});
+
+test.describe('touch cracker', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('a swipe without a synthetic click reveals just one punchline', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('nemesis.smashmas', 'on'));
+    await openRankings(page);
+    await page.getByRole('button', { name: 'Unwrap a Smashmas present' }).tap();
+    const dialog = page.getByRole('dialog');
+    const pull = dialog.getByRole('button', { name: 'Pull the cracker' });
+    const box = (await pull.boundingBox())!;
+    const session = await page.context().newCDPSession(page);
+    for (const offset of [45, 30, 10, -10]) {
+      await session.send('Input.dispatchTouchEvent', {
+        type: offset === 45 ? 'touchStart' : 'touchMove',
+        touchPoints: [{ x: box.x + offset, y: box.y + 38 }],
+      });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(dialog).toContainText('his dad ended up');
+    await dialog.getByRole('button', { name: 'Pull another cracker' }).tap();
+    await expect(dialog).toContainText('Joy-Con');
+    await expect(dialog).not.toContainText('snow drift');
+    await pull.tap();
+    await expect(dialog).toContainText('snow drift');
+  });
 });

@@ -6,7 +6,7 @@ import {
   Smashmas,
   useSmashmas,
 } from '../lib/smashmas';
-import { SmashmasSettings, Snow } from './Smashmas';
+import { LooseBulb, SmashmasSettings, Snow } from './Smashmas';
 import { useState, useEffect, useRef } from 'react';
 import { Link, Outlet, useMatch, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -235,7 +235,9 @@ export function Layout() {
         </div>
       </nav>
       {festive && (
-        <span className="smashmas-lights" data-twinkle={motion || undefined} aria-hidden="true" />
+        <span className="smashmas-lights" data-twinkle={motion || undefined}>
+          {motion && <LooseBulb />}
+        </span>
       )}
 
       <main className="app-main" id="main" tabIndex={-1}>

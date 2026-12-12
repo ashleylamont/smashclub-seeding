@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { seasonalMode, Smashmas, type SeasonalMode } from '../lib/smashmas';
 import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';
@@ -60,30 +60,132 @@ export function Holly() {
 }
 
 const crackers = [
-  ['Why does Santa panic on his last stock?', 'He only respawns once a year.'],
-  ['How do you know it’s Christmas on a Joy-Con?', 'The stick gets a little snow drift.'],
-  ['Why did the TO hang mistletoe over the setup?', 'So someone would finally approach.'],
   ['Why was the snowman scared of pools?', 'That’s where his dad ended up.'],
+  ['How do you know it’s Christmas on a Joy-Con?', 'The stick gets a little snow drift.'],
   [
     'What’s the difference between Santa and my doubles partner?',
-    'Santa only carries me once a year.',
+    'Santa only has to carry this much once a year.',
   ],
   ['What am I getting for Christmas?', 'Grabbed, probably. I keep holding shield.'],
+  ['What did I get my little brother for Christmas?', 'The controller I said was fine.'],
   ['What’s a TO’s favourite carol?', 'Silent Night. Everyone reported their own scores.'],
-  ['Why did the gingerbread man miss his tech?', 'He crumbled under pressure.'],
-  ['What did Santa say when I asked for a better recovery?', '“Have you tried saving your jump?”'],
-  ['Why did the elf ask for a receipt?', 'He wanted to return to neutral.'],
-  ['Why does Santa check his list twice?', 'Someone always enters under two different tags.'],
-  ['What’s a Smashmas miracle?', 'Eight setups. Eight HDMI cables.'],
+  ['Santa asked if I’d been good this year.', '“Locally or on Wi-Fi?”'],
+  ['Why did Santa get DQ’d?', 'He’d been “one stop away” for an hour.'],
+  ['I told Nan I made top eight at Smashmas.', '“That’s lovely, dear. How many entered?”'],
+  ['Why is Santa so easy to juggle?', 'He comes down the same way every time.'],
 ];
+
+function Cracker({ index, next }: { index: number; next: () => void }) {
+  const [pulled, setPulled] = useState(false);
+  const start = useRef<number | null>(null);
+  const dragged = useRef(false);
+  const [question, answer] = crackers[index]!;
+  return (
+    <>
+      <div className="cracker-slip" data-pulled={pulled || undefined}>
+        <strong aria-live="polite">{question}</strong>
+        <Button
+          variant="plain"
+          className="link-button cracker-pull"
+          aria-label={pulled ? 'Open the next cracker' : 'Pull the cracker'}
+          onPointerDown={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            dragged.current = false;
+            if (pulled) return;
+            start.current = event.clientX;
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (start.current === null || !event.currentTarget.hasPointerCapture(event.pointerId))
+              return;
+            const distance = Math.abs(event.clientX - start.current);
+            event.currentTarget.style.setProperty(
+              '--stretch',
+              String(1 + Math.min(distance, 50) / 420),
+            );
+          }}
+          onPointerUp={(event) => {
+            // Touch browsers can suppress click after a swipe. Mouse drags
+            // deliver both events, so consume that click exactly once.
+            if (
+              event.isPrimary &&
+              start.current !== null &&
+              Math.abs(event.clientX - start.current) >= 12
+            ) {
+              dragged.current = true;
+              setPulled(true);
+            }
+          }}
+          onLostPointerCapture={(event) => {
+            start.current = null;
+            event.currentTarget.style.removeProperty('--stretch');
+          }}
+          onClick={(event) => {
+            if (dragged.current && event.detail > 0) return;
+            if (pulled) next();
+            setPulled(!pulled);
+          }}
+        >
+          <svg key={index} data-wrap={index % 3} viewBox="-28 -10 296 90" aria-hidden="true">
+            {[false, true].map((right) => (
+              <g key={String(right)} transform={right ? 'translate(240 0) scale(-1 1)' : undefined}>
+                <g className="cracker-half">
+                  <path
+                    fill="var(--cracker-shadow)"
+                    d="M14 13l32 14 15-13H120l-4 7 8 7-8 7 8 7-8 7 4 7H61L46 43 14 57l6-22Z"
+                  />
+                  <path fill="var(--cracker-paper)" d="M61 14H120l-4 7 8 7-8 7 8 7-5 4H61z" />
+                  <path fill="#ffcf68" d="M43 24h6v22h-6zM66 14h7v42h-7z" />
+                  <path fill="#fff6dc" d="M95 18l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" />
+                </g>
+              </g>
+            ))}
+            {!pulled && (
+              <g>
+                <path fill="var(--cracker-shadow)" d="M115 14h10v42h-10z" />
+                <path fill="var(--cracker-paper)" d="M115 14h10v32h-10z" />
+              </g>
+            )}
+            {pulled && (
+              <g className="cracker-sparks">
+                <path fill="#ffcd55" d="M120 8l5 19 15 5-15 5-5 20-5-20-15-5 15-5Z" />
+                <path
+                  stroke="var(--highlight)"
+                  strokeWidth="3"
+                  d="M99 17l-5-10m44 11 7-10M102 49l-6 10m42-9 5 9"
+                />
+                <path stroke="var(--action)" strokeWidth="4" d="M111 5l3 4m18 52 3 4" />
+              </g>
+            )}
+          </svg>
+        </Button>
+        <p aria-live="polite">{pulled ? answer : 'Tap or drag the cracker to pull'}</p>
+      </div>
+      <div className="cracker-actions">
+        <span className="num">
+          {index + 1} / {crackers.length}
+        </span>
+        <Button
+          size="small"
+          variant={pulled ? 'primary' : 'default'}
+          onClick={() => {
+            setPulled(false);
+            next();
+          }}
+        >
+          {pulled ? 'Pull another cracker' : 'Skip this one'}
+        </Button>
+      </div>
+    </>
+  );
+}
 
 export function SmashmasTree() {
   const active = useContext(Smashmas);
-  const [open, setOpen] = useState(false);
-  const [index, setIndex] = useState(0);
+
   const [lit, setLit] = useState(false);
   if (!active) return null;
-  const [question, answer] = crackers[index]!;
+
   return (
     <div className="smashmas-tree">
       <Button
@@ -124,70 +226,77 @@ export function SmashmasTree() {
           </g>
         </svg>
       </Button>
-      <Dialog
-        title="Smashmas cracker"
-        open={open}
-        onOpenChange={(value) => {
-          setOpen(value);
-          if (!value) setIndex((index + 1) % crackers.length);
-        }}
-        trigger={
-          <Button variant="plain" className="link-button" aria-label="Unwrap a Smashmas present">
-            <svg viewBox="0 0 48 48" aria-hidden="true">
-              <path
-                stroke="#edac38"
-                strokeWidth="4"
-                fill="none"
-                d="M24 16Q5 11 12 5Q18 0 24 16Q30 0 36 5Q43 11 24 16Z"
-              />
-              <path fill="#bf2143" d="M6 17h36v27H6z" />
-              <path fill="#f53e56" d="M3 14h42v9H3zM6 25h24v19H6z" />
-              <path fill="#ffdb72" d="M19 14h9v30h-9z" />
-            </svg>
-          </Button>
-        }
-      >
-        <div className="cracker-slip" aria-live="polite">
-          <svg key={index} data-wrap={index % 3} viewBox="0 0 240 70" aria-hidden="true">
-            <path
-              fill="var(--cracker-shadow)"
-              d="M14 13l32 14 15-13h118l15 13 32-14-6 22 6 22-32-14-15 13H61L46 43 14 57l6-22Z"
-            />
-            <path fill="var(--cracker-paper)" d="M61 14h118v32H61z" />
-            <path
-              fill="#ffcf68"
-              d="M43 24h6v22h-6zM191 24h6v22h-6zM66 14h7v42h-7zM167 14h7v42h-7z"
-            />
-            <path
-              fill="#fff6dc"
-              d="M120 18l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1zM88 26l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM152 26l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"
-            />
-            <g className="cracker-sparks">
-              <path
-                stroke="var(--highlight)"
-                strokeWidth="3"
-                d="M47 14l-4-9m10 9 5-8M6 29l-4-6m4 17-4 7m191 9 4 9m-10-9-5 8m52-35 4-6m-4 17 4 7"
-              />
-              <path
-                stroke="var(--action)"
-                strokeWidth="4"
-                d="M78 5l7 2m-48 51-6 5m167-49 5-7m-48 55 6 3"
-              />
-            </g>
-          </svg>
-          <strong>{question}</strong>
-          <p>{answer}</p>
-        </div>
-        <div className="cracker-actions">
-          <span className="num">
-            {index + 1} / {crackers.length}
-          </span>
-          <Button variant="primary" onClick={() => setIndex((index + 1) % crackers.length)}>
-            Pull another cracker
-          </Button>
-        </div>
-      </Dialog>
+      <SmashmasGift />
     </div>
+  );
+}
+
+export function SmashmasGift({ playerId }: { playerId?: string }) {
+  const active = useContext(Smashmas);
+  const [open, setOpen] = useState(false);
+  const [index, setIndex] = useState(() =>
+    playerId ? [...playerId].reduce((n, c) => n + c.charCodeAt(0), 0) % crackers.length : 0,
+  );
+  if (!active) return null;
+  return (
+    <Dialog
+      title="Smashmas cracker"
+      open={open}
+      onOpenChange={(value) => {
+        setOpen(value);
+        if (!value) setIndex((index + 1) % crackers.length);
+      }}
+      trigger={
+        <Button
+          variant="plain"
+          className="link-button smashmas-gift"
+          aria-label="Unwrap a Smashmas present"
+        >
+          <Parcel />
+        </Button>
+      }
+    >
+      <Cracker index={index} next={() => setIndex((index + 1) % crackers.length)} />
+    </Dialog>
+  );
+}
+
+function Parcel() {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path
+        stroke="#edac38"
+        strokeWidth="4"
+        fill="none"
+        d="M24 16Q5 11 12 5Q18 0 24 16Q30 0 36 5Q43 11 24 16Z"
+      />
+      <path fill="#bf2143" d="M6 17h36v27H6z" />
+      <path fill="#f53e56" d="M3 14h42v9H3zM6 25h24v19H6z" />
+      <path fill="#ffdb72" d="M19 14h9v30h-9z" />
+    </svg>
+  );
+}
+
+export function LooseBulb() {
+  const [fixed, setFixed] = useState(false);
+  return (
+    <Button
+      variant="plain"
+      className="link-button loose-bulb"
+      aria-label={fixed ? 'Dim the fairy light' : 'Fix the fairy light'}
+      aria-pressed={fixed}
+      onClick={() => setFixed(!fixed)}
+    >
+      <svg viewBox="0 0 40 28" aria-hidden="true">
+        <path stroke="#357460" strokeWidth="2" d="M20 2v8" />
+        <path fill="#357460" d="M16 8h8v5h-8z" />
+        <rect x="15" y="12" rx="5" width="10" height="14" fill={fixed ? '#ffc64e' : '#697580'} />
+        <path stroke="#fff" strokeWidth="1.4" strokeLinecap="round" d="M18 16v3" />
+        {fixed && (
+          <path stroke="#f5b630" strokeWidth="2" d="M10 13l-4-3m4 11-5 2m25-10 4-3m-4 11 5 2" />
+        )}
+      </svg>
+    </Button>
   );
 }
 
@@ -212,6 +321,11 @@ export function Snow({ burst = false }: { burst?: boolean }) {
           />
           <path fill="#ffebbc" d="M34 22l2 5h6l-5 3 2 5-5-3-5 3 2-5-5-3h6z" />
         </svg>
+      )}
+      {burst && (
+        <span className="sleigh-parcel">
+          <Parcel />
+        </span>
       )}
       {Array.from({ length: burst ? 84 : 40 }, (_, i) => (
         <i
