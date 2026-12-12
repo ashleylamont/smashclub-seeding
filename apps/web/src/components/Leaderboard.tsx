@@ -9,7 +9,7 @@ import { Sparkline } from './Sparkline';
 import { CharacterIcons } from './CharacterIcons';
 import { BoardLegend } from './BoardLegend';
 import { PlayerProfilePreview } from './PlayerProfilePreview';
-import { formatDate, tierClass } from '../lib/format';
+import { formatDate, leagueLabel } from '../lib/format';
 import './Leaderboard.css';
 
 /**
@@ -98,7 +98,7 @@ const COLUMNS: {
   },
   {
     key: 'certainty',
-    label: 'Conf',
+    label: 'Confidence',
     field: 'certainty',
     name: 'confidence',
     title: 'How well established the rating is',
@@ -165,19 +165,6 @@ function lastSeenChip(row: LeaderboardRow): { text: string; className: string; t
   };
 }
 
-/**
- * Bar length encodes *confidence*, not doubt: a full bar means the rating is
- * well established, a stub means we have barely seen this player. Encoding it
- * the other way round reads backwards — a long bar looks like "more/better"
- * whatever the label says.
- *
- * The server computes `sampleConfidence` against the active model's own
- * WHR prior scale, so the meter uses the server's confidence value.
- */
-function confidenceWidth(sampleConfidence: number): number {
-  return Math.max(4, Math.min(100, sampleConfidence * 100));
-}
-
 /** "▲2" / "▼1" / "–" — the movement column, spelled out for a screen reader. */
 function movementLabel(delta: number | null): string {
   if (delta === null) return 'no movement recorded';
@@ -195,7 +182,7 @@ function formLabel(form: boolean[]): string {
  * The figure the board is currently ordered by, when the narrow layout does not
  * already draw it.
  *
- * The confidence meter and the event count are both dropped below the
+ * The confidence percentage and the event count are both dropped below the
  * fold-point, so sorting on either of them reordered the board into what looked
  * like no order at all — the same complaint the header row exists to answer.
  * Stating the sorted value in the row makes the order self-evident again.
@@ -205,7 +192,7 @@ function sortKeyNote(row: LeaderboardRow, field: SortField): string | null {
     case 'lastSeen':
       return lastSeenChip(row).text;
     case 'certainty':
-      return `${Math.round(confidenceWidth(row.sampleConfidence))}% conf`;
+      return `${Math.round(row.sampleConfidence * 100)}% conf`;
     case 'eventCount':
       return `${row.eventCount} event${row.eventCount === 1 ? '' : 's'}`;
     default:
@@ -435,10 +422,7 @@ export function Leaderboard({
           const seen = lastSeenChip(row);
           const sortNote = sortKeyNote(row, sortField);
           return (
-            <li
-              key={row.playerId}
-              className={`board-row ${tierClass(row.league)}${podium ? ' is-podium' : ''}`}
-            >
+            <li key={row.playerId} className={`board-row${podium ? ' is-podium' : ''}`}>
               <Link
                 to="/players/$playerId"
                 params={{ playerId: row.playerId }}
@@ -455,15 +439,12 @@ export function Leaderboard({
                   `Skill estimate ${Math.round(row.skillRating)} ± ${Math.round(row.skillSd)}`,
                   `${row.eventCount} event${row.eventCount === 1 ? '' : 's'}`,
                   seen.text,
-                  ...(sortField === 'certainty'
-                    ? [`${Math.round(row.sampleConfidence * 100)}% confidence`]
-                    : []),
+                  `${Math.round(row.sampleConfidence * 100)}% confidence`,
                 ].join(', ')}
                 aria-label={[
                   `${row.name}, ${rankLabel.toLowerCase()} ${row.rank}`,
                   `${row.league}`,
                   `club rating ${Math.round(row.clubRating)}`,
-                  ...(row.isProvisional ? ['provisional rating'] : []),
                   ...(row.activityPenalty > 0
                     ? [
                         `${Math.round(row.activityPenalty)} docked for ${row.missedEvents} missed club nights`,
@@ -498,18 +479,10 @@ export function Leaderboard({
                         </span>
                       )}
                     </span>
-                    {row.isProvisional && (
-                      <span className="provisional" title="Provisional rating" aria-hidden="true">
-                        P
-                      </span>
-                    )}
                   </span>
                   <span className="identity-meta">
                     {row.companyCode ?? 'IND'}
-                    {/* The dot beside the name shows the league. A phone
-                        has no hover and the legend is a scroll away, so the
-                        narrow layout names it here too. */}
-                    <span className="identity-league">{row.league}</span>
+                    <span className="identity-league">{leagueLabel(row.league)}</span>
                     {sortNote !== null && <span className="identity-sortkey">{sortNote}</span>}
                     <CharacterIcons slugs={row.characters} />
                   </span>
@@ -536,15 +509,8 @@ export function Leaderboard({
                   )}
                 </span>
 
-                <span
-                  className="certainty-track"
-                  aria-hidden="true"
-                  title={`Confidence ${Math.round(confidenceWidth(row.sampleConfidence))}% — fuller means more sets against more opponents`}
-                >
-                  <span
-                    className="certainty-fill"
-                    style={{ width: `${confidenceWidth(row.sampleConfidence)}%` }}
-                  />
+                <span className="certainty-track num" aria-hidden="true">
+                  {Math.round(row.sampleConfidence * 100)}%
                 </span>
 
                 <span className="form" aria-hidden="true">

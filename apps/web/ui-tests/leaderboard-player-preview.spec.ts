@@ -151,13 +151,16 @@ for (const width of [390, 1440]) {
       await expect(legend).toHaveAttribute('aria-expanded', 'true');
       await expect(legend).toBeFocused();
       await expect(row).toHaveCSS('border-left-width', '0px');
-      const marker = await row.locator('.identity-label').evaluate((el) => {
-        const dot = getComputedStyle(el, '::before');
-        return { color: dot.backgroundColor, size: dot.width };
-      });
-      const swatch = page.locator('.legend-league-swatch').first();
-      await expect(swatch).toHaveCSS('background-color', marker.color);
-      await expect(swatch).toHaveCSS('width', marker.size);
+      const league = row.locator('.identity-league');
+      await expect(league).toBeVisible();
+      await expect(
+        page.locator('.legend-league').filter({ hasText: await league.innerText() }),
+      ).toBeVisible();
+      expect(
+        await row
+          .locator('.identity-label')
+          .evaluate((el) => getComputedStyle(el, '::before').content),
+      ).toBe('none');
       await ready(page);
       await page.screenshot({ path: info.outputPath('no-rank-movement.png'), fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

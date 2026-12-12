@@ -255,9 +255,8 @@ test.describe('on a phone', () => {
 
     await expect(legend).toContainText('Movement');
     await expect(legend).toContainText('Confidence');
-    // The samples are the real marks, so they have to actually render — an
-    // unscoped rule hiding the board's meter once blanked this one too.
-    await expect(legend.locator('.legend-sample-meter .certainty-fill')).toBeVisible();
+    await expect(legend.locator('.legend-sample-meter')).toHaveText('72%');
+    await expect(legend.locator('.legend-sample-meter')).toBeVisible();
     await expect(legend.locator('.legend-league')).not.toHaveCount(0);
   });
 

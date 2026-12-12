@@ -103,7 +103,7 @@ for (const width of [390, 1440])
         await expect(dialog.getByText('1596', { exact: true })).toBeVisible();
         await expect(dialog.getByText('24–15', { exact: true })).toBeVisible();
         await expect(dialog.getByText('Rated sets (W–L)')).toBeVisible();
-        await expect(dialog.getByText('Provisional')).toBeVisible();
+        await expect(dialog.getByText('Provisional')).toHaveCount(0);
         await expect(dialog.getByRole('img', { name: 'Mains Mario' })).toBeVisible();
         await expect(dialog.getByRole('img', { name: 'Kirby' })).toBeVisible();
         await expect(dialog.getByRole('link', { name: 'View full profile' })).toHaveAttribute(

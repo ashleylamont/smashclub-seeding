@@ -166,7 +166,7 @@ const provisionalProfiles = [
 
 for (const width of [320, 390, 1440]) {
   for (const theme of ['dark', 'light'] as const) {
-    test(`provisional status is visible and announced at ${width}px in ${theme}`, async ({
+    test(`confidence replaces provisional labels at ${width}px in ${theme}`, async ({
       page,
     }, info) => {
       await page.setViewportSize({ width, height: 900 });
@@ -184,16 +184,20 @@ for (const width of [320, 390, 1440]) {
       await page.screenshot({ fullPage: true, path: info.outputPath('provisional-rankings.png') });
       await board.getByRole('list').scrollIntoViewIfNeeded();
 
-      await expect.soft(longAlias.getByTitle(/^Provisional/)).toBeInViewport({ ratio: 1 });
-      await expect.soft(shortAlias.getByTitle(/^Provisional/)).toBeInViewport({ ratio: 1 });
+      await expect(longAlias.getByTitle(/^Provisional/)).toHaveCount(0);
+      await expect(longAlias).toHaveAccessibleDescription(/48% confidence/);
+      await expect(longAlias.locator('.identity-league')).toBeVisible();
+      await expect(shortAlias.getByTitle(/^Provisional/)).toHaveCount(0);
+      await expect(shortAlias).toHaveAccessibleDescription(/48% confidence/);
+      await expect(shortAlias.locator('.identity-league')).toBeVisible();
       await expect(established.getByTitle(/^Provisional/)).toHaveCount(0);
       await expect(established).not.toHaveAccessibleName(/provisional/i);
       await expect
         .soft(longAlias)
         .toHaveAccessibleName(
-          /Alex with a long tournament alias from Western Sydney,.*Club, club rating 1533, provisional rating, 20 docked for 2 missed club nights.*1 won, 1 lost, recent form/i,
+          /Alex with a long tournament alias from Western Sydney,.*Club, club rating 1533, 20 docked for 2 missed club nights.*1 won, 1 lost, recent form/i,
         );
-      await expect.soft(shortAlias).toHaveAccessibleName(/Cam,.*provisional rating/i);
+      await expect.soft(shortAlias).not.toHaveAccessibleName(/provisional/i);
       await established.focus();
       await page.keyboard.press('Tab');
       if (width <= 720) {
@@ -234,8 +238,7 @@ for (const width of [390, 1440]) {
       await expect(board.locator('.board-count')).toContainText('Active rank');
       await expect(activeLink).toContainText(String(clubRating));
       const badge = activeLink.locator('.provisional');
-      if (anchored) await expect(badge).toHaveAttribute('title', 'Provisional rating');
-      else await expect(badge).toHaveCount(0);
+      await expect(badge).toHaveCount(0);
       await expect(board.getByRole('listitem')).toHaveCount(2);
       if (width === 390)
         await chooseOption(board.getByRole('combobox', { name: 'Sort' }), 'eventCount');
@@ -412,18 +415,19 @@ for (const width of [390, 1440]) {
         await expect(
           page.getByRole('heading', { name: `Match log (${matchCount} sets)` }),
         ).toBeVisible();
-        const note = page.locator('.provisional-note');
-        await expect(note).toContainText(/minimums for rated sets and club nights/);
-        await expect(note).toContainText(/at least one rated set in a main bracket/);
-        await expect(note).toContainText(/rookie sets count/i);
-
+        await expect(page.locator('.provisional-note')).toHaveCount(0);
+        const confidenceValue = page
+          .locator('.profile-stats .stat')
+          .filter({ hasText: 'Confidence' })
+          .locator('.num');
+        await expect(confidenceValue).toHaveText(`${Math.round(confidence * 100)}%`);
         const help = page.getByRole('button', { name: 'Explain: Club rating' });
         await help.press('Enter');
         await expect(page.getByRole('dialog', { name: 'Club rating' })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(help).toBeFocused();
-        await note.scrollIntoViewIfNeeded();
-        await expect(note).toBeInViewport({ ratio: 1 });
+        await confidenceValue.scrollIntoViewIfNeeded();
+        await expect(confidenceValue).toBeInViewport({ ratio: 1 });
         await page.evaluate(() => window.scrollTo(0, 0));
         await ready(page);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

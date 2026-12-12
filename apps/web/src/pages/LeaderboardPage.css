@@ -231,7 +231,13 @@
     margin-top: var(--s3);
     min-width: 0;
   }
+  .hero-sub {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+  }
   .hero-coverage {
+    margin: 0;
     color: var(--text);
     font-family: var(--sans);
     font-size: var(--fs-sm);
@@ -330,8 +336,7 @@
     .hero .ui-actions {
       grid-column: 1 / -1;
     }
-    .hero-coverage,
-    .hero-basis {
+    .hero-coverage {
       display: none;
     }
     .hero-sub {

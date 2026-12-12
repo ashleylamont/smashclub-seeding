@@ -202,13 +202,8 @@ export function LeaderboardPage() {
             <h1 className="hero-title">Rankings</h1>
             <SmashmasTree />
           </div>
-          <p className="hero-coverage">{coverage}</p>
-          <p className="hero-sub muted">
-            <span className="hero-basis">
-              {hasAttendancePenalty
-                ? 'Skill estimate adjusted for attendance.'
-                : 'Ranked by skill estimate.'}{' '}
-            </span>
+          <div className="hero-sub">
+            <span className="hero-coverage">{coverage}</span>
             <InfoTip label="How ranking works">
               {hasAttendancePenalty
                 ? 'Rankings use skill estimates adjusted for attendance.'
@@ -216,7 +211,7 @@ export function LeaderboardPage() {
               {policyLine} The smaller figure shows the skill estimate and its ± band. Play more and
               the band narrows.
             </InfoTip>
-          </p>
+          </div>
         </div>
 
         <BoardSummary coverage={coverage}>

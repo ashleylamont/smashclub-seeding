@@ -116,3 +116,8 @@ export function scoreCell(
   if (outcome === 'forfeit') return 'Forfeit';
   return scoresCsv || '—';
 }
+
+/** Keep the default leagues legible on devices missing colour emoji fonts. */
+export function leagueLabel(name: string) {
+  return name.replace(/^(?:🏆|💼|🎓|👶)\s+(?=\S)/u, '');
+}

@@ -150,3 +150,19 @@
     justify-content: start;
   }
 }
+
+.home-live-active {
+  background: color-mix(in srgb, var(--accent-bg) 65%, var(--surface));
+  border-radius: var(--r3);
+  border: none;
+  padding: var(--s4) var(--s5);
+}
+.home-live-active h2 {
+  color: var(--accent-strong);
+}
+@media (max-width: 860px) {
+  .home-live-active {
+    padding: var(--s2) var(--s3) var(--s3);
+    gap: var(--s1);
+  }
+}
