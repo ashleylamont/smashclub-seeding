@@ -67,12 +67,8 @@ const crackers = [
     'Santa only has to carry this much once a year.',
   ],
   ['What am I getting for Christmas?', 'Grabbed, probably. I keep holding shield.'],
-  ['What did I get my little brother for Christmas?', 'The controller I said was fine.'],
-  ['What’s a TO’s favourite carol?', 'Silent Night. Everyone reported their own scores.'],
-  ['Santa asked if I’d been good this year.', '“Locally or on Wi-Fi?”'],
-  ['Why did Santa get DQ’d?', 'He’d been “one stop away” for an hour.'],
-  ['I told Nan I made top eight at Smashmas.', '“That’s lovely, dear. How many entered?”'],
-  ['Why is Santa so easy to juggle?', 'He comes down the same way every time.'],
+  ['What did I get my little brother for Christmas?', 'The controller I swore was fine.'],
+  ['Santa asked, “Have you been good this year?”', '“Does online count?”'],
 ];
 
 function Cracker({ index, next }: { index: number; next: () => void }) {
