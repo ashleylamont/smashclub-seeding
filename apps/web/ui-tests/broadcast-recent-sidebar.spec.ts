@@ -81,7 +81,7 @@ for (const [width, height] of [
       await expect(page.getByLabel('Current match')).toContainText(current.player2Name!);
       await expect(page.getByLabel('Current match').locator('.character-icons')).not.toHaveCount(0);
       await expect(page.getByTestId('broadcast-result-notice')).toHaveCount(0);
-      await expect(page.locator('.broadcast-floor')).toContainText(
+      await expect(page.locator('.broadcast-footer')).not.toContainText(
         'Venue announcement stays in the footer',
       );
       await ready(page);

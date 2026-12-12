@@ -1,0 +1,90 @@
+.event-scoreline {
+  display: grid;
+  gap: var(--s2);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.event-scoreline strong {
+  font-size: var(--fs-sm);
+  color: var(--text-h);
+}
+.event-scoreline-art {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: var(--r2);
+  overflow: clip;
+}
+.event-scoreline-art > div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  min-height: 4.5rem;
+  padding-inline: var(--s3);
+  background: var(--surface-2);
+  color: var(--text-h);
+}
+.event-scoreline-art > div:last-child {
+  justify-content: start;
+}
+.event-scoreline-art > [data-winner] {
+  background: var(--action-fill);
+  color: var(--action-ink);
+}
+.event-scoreline-art img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% - 2.5rem);
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  mask-image: linear-gradient(to right, black 68%, transparent);
+}
+.event-scoreline-art > div:last-child img {
+  left: auto;
+  right: 0;
+  mask-image: linear-gradient(to left, black 68%, transparent);
+}
+.event-scoreline-art b {
+  position: relative;
+  font: 700 var(--fs-2xl)/1 var(--display);
+  color: inherit;
+}
+.event-scoreline-art > div:not(:has(img:not([hidden])))::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, currentColor 1px, transparent 1px);
+  background-size: 6px 6px;
+  mask-image: linear-gradient(to right, black, transparent 75%);
+  opacity: 0.24;
+}
+.event-scoreline-art > div:last-child::before {
+  transform: scaleX(-1);
+}
+.event-scoreline-art > div:has(b) {
+  container-type: inline-size;
+}
+.event-scoreline-art b {
+  font-size: clamp(var(--fs-xl), 32cqi, var(--fs-2xl));
+}
+.event-result-credit {
+  display: none;
+}
+.ops-match-grid:has(.event-scoreline-art img:not([hidden])) + .event-result-credit {
+  display: block;
+  color: var(--text-soft);
+  text-align: end;
+  margin-block-start: var(--s2);
+}
+.ops-match:has(.event-scoreline) .ops-match-player-names {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  text-align: center;
+  justify-items: center;
+  overflow-wrap: anywhere;
+}
+.ops-match:has(.event-scoreline) .ops-match-player-names .player-profile-preview-name {
+  text-align: center;
+}

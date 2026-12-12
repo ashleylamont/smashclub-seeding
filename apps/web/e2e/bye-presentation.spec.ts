@@ -77,6 +77,12 @@ test('real native first-round and propagated byes show automatic advancement and
   expect(firstBye.score1).toBeNull();
   expect(firstBye.score2).toBeNull();
   await page.goto(`/play/${planId}?player=${firstBye.winnerId}`);
+  const sections = page.getByRole('tablist', { name: 'Event Night sections' });
+  const matches = sections.getByRole('tab', { name: 'Matches' });
+  const ticketBye = page.locator('.ladder-personal-history li').filter({ hasText: firstBye.label });
+  await expect(ticketBye).toContainText('Advanced automatically');
+  await expect(ticketBye).not.toContainText('TBD');
+  await matches.click();
   const firstCard = page.locator('article.ops-match').filter({ hasText: firstBye.label });
   await expect(firstCard).toContainText('advanced automatically');
   await expect(firstCard.getByRole('spinbutton')).toHaveCount(0);
@@ -112,9 +118,7 @@ test('real native first-round and propagated byes show automatic advancement and
   );
   expect(next).toBeTruthy();
   await page.goto(`/play/${planId}?player=${firstBye.winnerId}`);
-  await expect(page.getByRole('complementary', { name: 'Your progress' })).toContainText(
-    next!.label,
-  );
+  await expect(page.getByRole('region', { name: 'Your progress' })).toContainText(next!.label);
   const propagated = snapshot.matches.find(
     (match) => match.outcome === 'bye' && (match.parent1MatchId || match.parent2MatchId),
   )!;
@@ -122,10 +126,12 @@ test('real native first-round and propagated byes show automatic advancement and
   expect(propagated.score1).toBeNull();
   expect(propagated.score2).toBeNull();
   await page.goto(`/play/${planId}?player=${propagated.winnerId}`);
+  await matches.click();
   const card = page.locator('article.ops-match').filter({ hasText: propagated.label });
   await expect(card).toContainText('advanced automatically');
   await expect(card.getByRole('spinbutton')).toHaveCount(0);
   await expect(card.getByRole('button')).toHaveCount(0);
+  await sections.getByRole('tab', { name: 'Results' }).click();
   const recordedBye = page
     .locator('#event-results .event-match')
     .filter({ hasText: propagated.label });

@@ -200,7 +200,7 @@ describe('personal journey from published facts', () => {
       sharedDispatch: { capacity: 2, active: 1, overCapacity: 0 },
       entrants: [{ id: 'team', name: 'Team', memberPlayerIds: ['member', 'partner'] }],
     };
-    expect(playerJourney(snapshot, 'member').summary).toBe('Called · called · Window setup');
+    expect(playerJourney(snapshot, 'member').summary).toBe('Playing now · called · Window setup');
   });
   it('explains only actual winner/loser edges and marks a reset as conditional', () => {
     const current = match('semi');

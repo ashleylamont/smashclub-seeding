@@ -12,7 +12,7 @@ async function capture(page: Page, path: string) {
 
 for (const theme of ['dark', 'light'] as const)
   for (const width of [390, 1440])
-    test(`shared Run details distinguish call, play and result at ${width}px in ${theme}`, async ({
+    test(`shared calls accept live and final scores without another start at ${width}px in ${theme}`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -76,12 +76,12 @@ for (const theme of ['dark', 'light'] as const)
           const input = batch ? body[0] : body;
           if (operation === 'live.command') {
             commands.push(input.command);
-            Object.assign(match, { started: true, called: false, resourceRevision: 13 });
-            desk.resourceRevision = 13;
-            desk.queue[0]!.state = 'playing';
           } else if (operation === 'updateLiveScore') {
             liveScores.push(input);
+            desk.queue[0]!.state = 'playing';
             Object.assign(match, {
+              started: true,
+              called: false,
               liveScore1: 0,
               liveScore2: 0,
               score1: 0,
@@ -111,7 +111,7 @@ for (const theme of ['dark', 'light'] as const)
       await page.goto(`/operate/${PLAN_ID}`);
       const active = page.locator(`article[data-match-id="${match.id}"]`);
       const card = page.locator('article.ops-match:visible').filter({ hasText: alias });
-      const begin = active.getByRole('button', { name: 'Mark playing' });
+      const begin = card.getByRole('button', { name: 'Mark playing' });
       await expect(active.getByRole('button', { name: 'Return untaken call' })).toBeEnabled();
       const playersTab = page.getByRole('tab', { name: 'Players', exact: true });
       const finder = page.getByRole('region', { name: 'Find a player', exact: true });
@@ -126,16 +126,16 @@ for (const theme of ['dark', 'light'] as const)
       await playersTab.press('Enter');
       await finder.getByLabel('Player name', { exact: true }).fill(alias);
       const result = finder.getByRole('button', { name: new RegExp(alias) });
-      await expect(result).toContainText(' · Called');
+      await expect(result).toContainText(' · Playing now');
       await page.keyboard.press('Tab');
       await expect(result).toBeFocused();
       await result.press('Enter');
-      await expect(current).toContainText('Called · Window setup');
+      await expect(current).toContainText('Playing now · Window setup');
       await expect(current).toContainText(`${alias} vs ${match.player2Name}`);
       await finder
         .getByRole('button', { name: /^Remaining matches and waiting reasons/ })
         .press('Enter');
-      await expect(row).toContainText('Called · waiting to start');
+      await expect(row).toContainText('Playing now');
       await capture(page, testInfo.outputPath('finder-called.png'));
       expect(
         (
@@ -146,8 +146,8 @@ for (const theme of ['dark', 'light'] as const)
         ).violations,
       ).toEqual([]);
       await openCurrent();
-      await expect(card.getByText('Called', { exact: true })).toBeVisible();
-      await expect(card.getByText('Waiting for play to start')).toBeVisible();
+      await expect(card.getByText('Playing now', { exact: true })).toBeVisible();
+      await expect(card.getByText('Match in progress')).toBeVisible();
       await expect(card.getByText(/Live game score/)).toHaveCount(0);
       await expect(card.getByRole('button', { name: 'Finish match' })).toBeEnabled();
       expect(commands).toEqual([]);
@@ -161,30 +161,14 @@ for (const theme of ['dark', 'light'] as const)
         ).violations,
       ).toEqual([]);
 
-      await begin.press('Enter');
-      await expect(card.getByText('Playing now', { exact: true })).toBeVisible();
-      await expect(card.getByText('Match in progress', { exact: true })).toBeVisible();
-      await expect(card.getByText(/Live game score/)).toHaveCount(0);
-      expect(commands).toEqual([
-        {
-          kind: 'beginPlay',
-          matchId: match.id,
-          expectedRevision: initialRevision,
-          expectedResourceRevision: 12,
-        },
-      ]);
-      await capture(page, testInfo.outputPath('started.png'));
-      await playersTab.press('Enter');
-      await expect(current).toContainText('Playing · Window setup');
-      await expect(current).toContainText(`${alias} vs ${match.player2Name}`);
-      await expect(row).toContainText('Playing now');
-      await capture(page, testInfo.outputPath('finder-started.png'));
-      await openCurrent();
-
+      await expect(begin).toHaveCount(0);
       await card.getByRole('button', { name: 'Update live score' }).press('Enter');
       await card.getByRole('button', { name: 'Save live score' }).press('Enter');
       await expect(card.getByText('Live game score · match still in progress')).toBeVisible();
       await expect(card.locator('.ops-contestant b')).toHaveText(['0', '0']);
+      await expect(card.getByRole('button', { name: 'Release capacity' })).toBeEnabled();
+      await expect(active).toContainText('Live 0–0');
+      expect(commands).toEqual([]);
       expect(liveScores).toEqual([
         {
           matchId: match.id,
@@ -196,6 +180,8 @@ for (const theme of ['dark', 'light'] as const)
       ]);
       await capture(page, testInfo.outputPath('provisional.png'));
       await playersTab.press('Enter');
+      await expect(current).toContainText('Playing now · Window setup');
+      await expect(row).toContainText('Playing now');
       await expect(current).toContainText(`${alias} 0 – 0 ${match.player2Name}`);
       await capture(page, testInfo.outputPath('finder-provisional.png'));
       await openCurrent();
@@ -225,7 +211,7 @@ for (const theme of ['dark', 'light'] as const)
       expect(unexpected).toEqual([]);
     });
 
-test('native station details respect the started fact independently of the shared call flag', async ({
+test('native station details show one playing state while an untaken set can return', async ({
   page,
 }) => {
   const { overview, unexpected } = await mockEvent(page, { role: 'admin' });
@@ -233,8 +219,8 @@ test('native station details respect the started fact independently of the share
   Object.assign(match, { started: false, called: false });
   await page.goto(`/operate/${PLAN_ID}`);
   const card = page.locator('article.ops-match:visible').filter({ hasText: match.label });
-  await expect(card.getByText('Called', { exact: true })).toBeVisible();
-  await expect(card.getByText('Waiting for play to start')).toBeVisible();
+  await expect(card.getByText('Playing now', { exact: true })).toBeVisible();
+  await expect(card.getByText('Waiting for play to start')).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Return to queue' })).toBeEnabled();
   await page.getByRole('tab', { name: 'Players', exact: true }).press('Enter');
   const finder = page.getByRole('region', { name: 'Find a player', exact: true });
@@ -245,11 +231,11 @@ test('native station details respect the started fact independently of the share
     .filter({ has: page.getByText(playerName, { exact: true }) })
     .press('Enter');
   const station = overview.stations.find(({ id }) => id === match.stationId)!;
-  await expect(finder.locator('.to-player-call')).toContainText(`Called · ${station.name}`);
+  await expect(finder.locator('.to-player-call')).toContainText(`Playing now · ${station.name}`);
   expect(unexpected).toEqual([]);
 });
 
-test('Broadcast details distinguish a named station call from started play', async ({
+test('Broadcast details show a named station call as playing immediately', async ({
   page,
 }, testInfo) => {
   const { overview, unexpected } = await mockEvent(page, { role: 'admin' });
@@ -260,8 +246,8 @@ test('Broadcast details distinguish a named station call from started play', asy
   Object.assign(overview, { sharedDispatch: { active: 0, capacity: 2, overCapacity: 0 } });
   await page.goto(`/operate/${PLAN_ID}?view=broadcast&station=${station.id}`);
   const card = page.locator('.ops-main-stage article.ops-match');
-  await expect(card.getByText('Called', { exact: true })).toBeVisible();
-  await expect(card.getByText('Waiting for play to start')).toBeVisible();
+  await expect(card.getByText('Playing now', { exact: true })).toBeVisible();
+  await expect(card.getByText('Waiting for play to start')).toHaveCount(0);
   await expect(card.getByText(/Live game score/)).toHaveCount(0);
   await capture(page, testInfo.outputPath('broadcast-called.png'));
 

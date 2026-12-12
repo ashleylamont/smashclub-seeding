@@ -1,6 +1,6 @@
 import { NativeDrawTools } from './NativeDrawTools';
 import { filterDeskMatches } from '../../lib/opsMatchFilter';
-import { DispatchDesk, type DispatchDeskNavigation } from './DispatchDesk';
+import { DispatchDesk, LadderWaits, type DispatchDeskNavigation } from './DispatchDesk';
 import { dispatchShortcut } from './dispatchKeyboard';
 import { useDispatchCommand } from './dispatchCommand';
 import { DoublesAvailabilityControls } from './DoublesAvailabilityControls';
@@ -11,8 +11,8 @@ import { Button } from '../../components/ui/Button';
 import { Select, SelectItem } from '../../components/ui/Select';
 import { Input } from '../../components/ui/Input';
 import { Disclosure } from '../../components/ui/Disclosure';
-import { OpsMatchSummary } from './OpsMatchSummary';
-import { OpsAnnouncements } from './OpsAnnouncements';
+import { OpsMatchSummary, MatchGroupFilter } from './OpsMatchSummary';
+import { OpsPrizes } from './OpsPrizes';
 import { OpsBroadcastSettings } from './OpsBroadcastSettings';
 import { OpsAccessControls } from './OpsAccessControls';
 import { OpsEventHistory } from './OpsEventHistory';
@@ -24,11 +24,12 @@ import { MatchCard } from './OpsMatchCard';
 import { PlayerReports, AuditList } from './OpsPlayerReports';
 import type { UntakenCallDesk } from './UntakenCallRecovery';
 import { ScorePolicyControls } from './ScorePolicyControls';
-import { StationPoolControls } from './StationPoolControls';
+import { LiveStationBoard } from './StationPoolControls';
+import { EventSetup } from './EventSetup';
 import { NativeBracketControls } from './NativeBracketControls';
 import { QueueResetControls } from './QueueResetControls';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import type { ScoreEditor } from './OpsMatchScoring';
+import { useQueueScore, closeMatchLabel } from './useQueueScore';
 import { ToPlayerFinder } from './ToPlayerFinder';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearch, useParams } from '@tanstack/react-router';
@@ -42,11 +43,9 @@ import { AttendanceControls } from './AttendanceControls';
 import { AttendeeList } from './AttendeeList';
 import { GuestReportingControls } from './GuestReportingControls';
 import { availableMatches, poolStandings } from '../../lib/eventQueue';
-import { poolTitle } from '../../lib/poolFlow';
 import { OpsAttentionDesk } from './OpsAttentionDesk';
 import { describeEmptyMatchDesk, describeOpsEventStatus } from './opsEventStatus';
 import { MainStagePanel } from './MainStagePanel';
-import { AutomaticCrowdPicks } from './AutomaticCrowdPicks';
 
 const terminalOverviewErrors = ['FORBIDDEN', 'UNAUTHORIZED', 'NOT_FOUND', 'BAD_REQUEST'];
 
@@ -155,33 +154,7 @@ export function EventOperationsPanel({
 }) {
   const online = useOnlineStatus();
   const workspace = useOpsWorkspace();
-  const tabList = useRef<HTMLDivElement>(null);
-  const requestedTab = useRef<string>(null);
-  useLayoutEffect(() => {
-    // Only the tab strip requests this position. History and control links have their own targets.
-    const revealPanel = requestedTab.current === workspace.section;
-    requestedTab.current = null;
-    const tabs = tabList.current;
-    if (!revealPanel || !tabs) return;
-
-    const panel = tabs.parentElement?.querySelector<HTMLElement>(
-      ':scope > [role="tabpanel"][data-state="active"]',
-    );
-    if (!panel) return;
-
-    const tabsBounds = tabs.getBoundingClientRect();
-    const panelTop = panel.getBoundingClientRect().top;
-    const headingBottom = panel.querySelector('h3')?.getBoundingClientRect().bottom ?? panelTop;
-    if (panelTop >= tabsBounds.bottom && headingBottom <= document.documentElement.clientHeight) {
-      // Stop any smooth control jump already carrying the viewport into the old panel.
-      window.scrollTo({ top: window.scrollY, behavior: 'instant' });
-      return;
-    }
-
-    // The computed sticky offset includes the measured app header above the tab strip.
-    const stickyBottom = Number.parseFloat(getComputedStyle(tabs).top) + tabsBounds.height;
-    window.scrollBy({ top: panelTop - stickyBottom, behavior: 'instant' });
-  }, [planId, workspace.section]);
+  const { tabList, requestedTab } = useWorkspacePosition(planId, workspace.section);
   const openScoreSubmissions = () => void workspace.openControl('score-submissions');
   const cache = useQueryClient();
   const { data: session, refetch: refetchSession } = authClient.useSession();
@@ -205,7 +178,7 @@ export function EventOperationsPanel({
     void workspace.openControl(target);
   };
   const dispatchNavigation = useRef<DispatchDeskNavigation>(null);
-  const scoreEditor = useRef<ScoreEditor>(null);
+  const { scoreEditor, enterScore } = useQueueScore(focusedMatchId, setFocusedMatchId);
   const [revealedCall, setRevealedCall] = useState<{ id: string; resourceRevision: number }>();
   const act = async (work: () => Promise<unknown>, message = 'Saved') => {
     setPending(true);
@@ -223,7 +196,7 @@ export function EventOperationsPanel({
   };
   const data = event.data?.overview;
   const interrupted = !online || event.isError;
-  const closed = ['complete', 'cancelled'].includes(data?.plan.status ?? '');
+  const closed = isEventClosed(data?.plan.status);
   const liveDisabled = !online || pending || closed || Boolean(data?.plan.drawPaused);
   const dispatchDisabled = !data || liveDisabled || event.isError;
   const dispatch = useDispatchCommand(planId, dispatchDisabled, session?.session.id);
@@ -260,6 +233,7 @@ export function EventOperationsPanel({
       const call = untakenCalls.find((match) => match.id === id);
       if (!call) return;
       if (!data.sharedDispatch) setRevealedCall({ id, resourceRevision: call.resourceRevision });
+      dispatchNavigation.current?.revealCalls();
       void workspace.openControl(returnCallControlId(id));
     },
   };
@@ -269,14 +243,39 @@ export function EventOperationsPanel({
   );
   // Keep the source match card mounted when a named-station call is outside its filters.
   if (revealed && !matches.some((match) => match.id === revealed.id)) matches.push(revealed);
+  const dispatchDesk = data.plan.bracketMode === 'native' && (
+    <DispatchDesk
+      data={data}
+      dispatch={dispatch}
+      interrupted={interrupted}
+      callDesk={callDesk}
+      onReviewReports={openScoreSubmissions}
+      onSetup={() => void workspace.openControl('station-controls')}
+      shortcutsActive={workspace.section === 'run'}
+      navigationRef={dispatchNavigation}
+      focusScore={() => scoreEditor.current?.focus() ?? false}
+      onMatch={(id) => {
+        const status = data.matches.find((match) => match.id === id)?.status;
+        if (status === 'blocked' || status === 'complete') {
+          openMatch(id);
+          return;
+        }
+        setError('');
+        enterScore(id);
+        setFilter('all');
+      }}
+    />
+  );
   const emptyMatchDesk = describeEmptyMatchDesk(data, matches.length, filter);
   return (
     <div className="ops-page">
       <header className="ops-heading">
         <div>
-          <span className="ops-eyebrow">TO desk</span>
+          <div className="ops-event-status">
+            <span className="ops-eyebrow">TO desk</span>
+            <span>{describeOpsEventStatus(data)}</span>
+          </div>
           <h2>{data.plan.name}</h2>
-          <p className="muted">{describeOpsEventStatus(data)}</p>
         </div>
         <nav className="ops-links" aria-label="Event links">
           <Button
@@ -324,7 +323,7 @@ export function EventOperationsPanel({
       <Tabs
         value={workspace.section}
         onValueChange={(value) => {
-          requestedTab.current = value;
+          requestedTab(value);
           void workspace.changeSection(value);
         }}
       >
@@ -336,32 +335,8 @@ export function EventOperationsPanel({
           ))}
         </TabList>
         <TabPanel value="run">
-          {data.plan.bracketMode === 'native' && (
-            <DispatchDesk
-              data={data}
-              dispatch={dispatch}
-              interrupted={interrupted}
-              callDesk={callDesk}
-              onReviewReports={openScoreSubmissions}
-              shortcutsActive={workspace.section === 'run'}
-              navigationRef={dispatchNavigation}
-              focusScore={() => scoreEditor.current?.focus() ?? false}
-              onMatch={(id) => {
-                setFocusedMatchId(id);
-                setFilter('all');
-                void workspace.openControl('match-desk');
-              }}
-            />
-          )}
-          {'crowdPicksAutomatic' in data && data.crowdPicksAutomatic && (
-            <AutomaticCrowdPicks
-              key={data.plan.id}
-              planId={data.plan.id}
-              enabled={data.crowdPicksAutomatic.enabled}
-              disabled={liveDisabled || interrupted}
-              act={act}
-            />
-          )}
+          {!data.sharedDispatch && <LadderWaits data={data} />}
+          {data.sharedDispatch && dispatchDesk}
           {!data.sharedDispatch && (
             <>
               <OpsMatchSummary
@@ -373,7 +348,7 @@ export function EventOperationsPanel({
                   setFilter(status);
                 }}
               />
-              <section className="card ops-setup" id="match-desk" tabIndex={-1}>
+              <section className="ops-match-heading" id="match-desk" tabIndex={-1}>
                 <div>
                   <h3>Match desk</h3>
                   <MatchDeskDrawCue
@@ -382,18 +357,6 @@ export function EventOperationsPanel({
                     onOpenDraw={() => void workspace.changeSection('draw')}
                   />
                 </div>
-                <Button
-                  type="submit"
-                  disabled={liveDisabled || !data.plan.softLockedAt}
-                  onClick={() =>
-                    void act(
-                      () => trpc.eventOps.prepare.mutate({ planId }),
-                      'Match queue refreshed',
-                    )
-                  }
-                >
-                  Prepare / refresh matches
-                </Button>
               </section>
             </>
           )}
@@ -415,7 +378,7 @@ export function EventOperationsPanel({
                   </Button>
                 )}
                 <Button size="small" type="submit" onClick={() => setFocusedMatchId(null)}>
-                  Show all matches
+                  {closeMatchLabel(sharedQueue)}
                 </Button>
               </span>
             </p>
@@ -441,24 +404,12 @@ export function EventOperationsPanel({
                   <SelectItem value="lower">Lower</SelectItem>
                 </Select>
               </label>
-              <label>
-                Pool
-                <Select value={poolFilter} onValueChange={setPoolFilter}>
-                  <SelectItem value="all">All pools and brackets</SelectItem>
-                  {pools.map((pool) => (
-                    <SelectItem
-                      key={`${pool.division}:${pool.poolIndex}`}
-                      value={`${pool.division}:${pool.poolIndex}`}
-                    >
-                      {poolTitle(
-                        `${pool.division}:${pool.poolIndex}`,
-                        data.plan.structure,
-                        'caption',
-                      )}
-                    </SelectItem>
-                  ))}
-                </Select>
-              </label>
+              <MatchGroupFilter
+                plan={data.plan}
+                pools={pools}
+                value={poolFilter}
+                onChange={setPoolFilter}
+              />
               <label className="ops-search">
                 Find a player or match
                 <Input
@@ -476,17 +427,16 @@ export function EventOperationsPanel({
                 match={match}
                 missingMains={'missingMains' in data ? data.missingMains[match.id] : undefined}
                 stations={data.stations}
-                disabled={liveDisabled || (desk?.mode === 'shared' && dispatch.busy)}
+                disabled={liveDisabled || (sharedQueue && dispatch.busy)}
                 canStart={callable.has(match.id)}
                 native={data.plan.bracketMode === 'native'}
                 liveOwned={data.plan.liveOwned}
                 act={act}
                 callDesk={callDesk}
                 sharedDispatch={
-                  desk?.mode === 'shared'
-                    ? { resourceRevision: desk.resourceRevision, dispatch }
-                    : undefined
+                  sharedQueue ? { resourceRevision: desk.resourceRevision, dispatch } : undefined
                 }
+                queueFeedback={scoreFeedback(interrupted, error)}
                 scoreEditorRef={
                   sharedQueue && match.id === focusedMatchId ? scoreEditor : undefined
                 }
@@ -496,24 +446,33 @@ export function EventOperationsPanel({
           {emptyMatchDesk && <p className="card muted">{emptyMatchDesk}</p>}
           <PlayerReports data={data} disabled={liveDisabled} act={act} callDesk={callDesk} />
           {!data.sharedDispatch && (
-            <StationPoolControls
+            <LiveStationBoard
+              data={data}
+              disabled={liveDisabled}
+              act={act}
               onMatch={(id) => {
                 setFocusedMatchId(id);
                 void workspace.openControl('match-desk');
               }}
-              data={data}
-              disabled={liveDisabled}
-              act={act}
-              onPool={(key) => {
-                setFocusedMatchId(null);
-                setSearch('');
-                setPoolFilter(key);
-                setDivision('all');
-                setFilter('active');
-                void workspace.openControl('match-desk');
-              }}
             />
           )}
+        </TabPanel>
+        <TabPanel value="setup" className="ops-event-setup">
+          <EventSetup
+            data={data}
+            dispatch={dispatch}
+            act={act}
+            liveDisabled={liveDisabled}
+            interrupted={interrupted}
+            onPool={(key) => {
+              setFocusedMatchId(null);
+              setSearch('');
+              setPoolFilter(key);
+              setDivision('all');
+              setFilter('active');
+              void workspace.openControl('match-desk');
+            }}
+          />
         </TabPanel>
         <TabPanel value="players">
           <ToPlayerFinder
@@ -544,17 +503,15 @@ export function EventOperationsPanel({
             closed={closed}
             pending={pending}
             act={act}
-            onOpenCall={(matchId) => void workspace.openControl(returnCallControlId(matchId))}
+            onOpenCall={callDesk.open}
           />
-          {pools.length > 0 && (
-            <OpsPoolStandings
-              pools={pools}
-              data={data}
-              admin={admin}
-              closed={closed}
-              onReviewScores={openScoreSubmissions}
-            />
-          )}
+          <OpsPoolStandings
+            pools={pools}
+            data={data}
+            admin={admin}
+            closed={closed}
+            onReviewScores={openScoreSubmissions}
+          />
           {data.plan.bracketMode === 'native' ? (
             <>
               <DoublesAvailabilityControls
@@ -603,7 +560,7 @@ export function EventOperationsPanel({
             act={act}
             refresh={event.refetch}
           />
-          <OpsAnnouncements data={data} pending={pending} closed={closed} act={act} />
+          <OpsPrizes data={data} pending={pending} closed={closed} act={act} />
         </TabPanel>
         <TabPanel value="settings" className="ops-settings">
           <ScorePolicyControls
@@ -655,4 +612,47 @@ export function EventOperationsPanel({
       </Tabs>
     </div>
   );
+}
+
+function useWorkspacePosition(planId: string, section: string) {
+  const tabList = useRef<HTMLDivElement>(null);
+  const requestedTab = useRef<string>(null);
+  useLayoutEffect(() => {
+    // Only the tab strip requests this position. History and control links have their own targets.
+    const revealPanel = requestedTab.current === section;
+    requestedTab.current = null;
+    const tabs = tabList.current;
+    if (!revealPanel || !tabs) return;
+
+    const panel = tabs.parentElement?.querySelector<HTMLElement>(
+      ':scope > [role="tabpanel"][data-state="active"]',
+    );
+    if (!panel) return;
+
+    const tabsBounds = tabs.getBoundingClientRect();
+    const panelTop = panel.getBoundingClientRect().top;
+    const headingBottom = panel.querySelector('h3')?.getBoundingClientRect().bottom ?? panelTop;
+    if (panelTop >= tabsBounds.bottom && headingBottom <= document.documentElement.clientHeight) {
+      // Stop any smooth control jump already carrying the viewport into the old panel.
+      window.scrollTo({ top: window.scrollY, behavior: 'instant' });
+      return;
+    }
+
+    // The computed sticky offset includes the measured app header above the tab strip.
+    const stickyBottom = Number.parseFloat(getComputedStyle(tabs).top) + tabsBounds.height;
+    window.scrollBy({ top: panelTop - stickyBottom, behavior: 'instant' });
+  }, [planId, section]);
+  return {
+    tabList,
+    requestedTab: (value: string) => {
+      requestedTab.current = value;
+    },
+  };
+}
+function isEventClosed(status?: string) {
+  return status === 'complete' || status === 'cancelled';
+}
+
+function scoreFeedback(interrupted: boolean, error: string) {
+  return interrupted ? 'Live updates interrupted. Scoring is paused.' : error;
 }

@@ -10,40 +10,6 @@ body {
   background: var(--bg);
 }
 
-/*
- * Scanline texture. A repeating 1px rule at very low opacity — grain, not a
- * decorative sheen — and only in dark mode, where a CRT reference makes sense.
- */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 100;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.022) 0px,
-    rgba(255, 255, 255, 0.022) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-}
-
-@media (prefers-color-scheme: light) {
-  :root:where(:not([data-theme='dark'])) body::before {
-    display: none;
-  }
-}
-:root[data-theme='light'] body::before {
-  display: none;
-}
-
-@media print {
-  body::before {
-    display: none;
-  }
-}
-
 #root {
   min-height: 100svh;
   display: flex;
@@ -60,6 +26,16 @@ h3 {
   letter-spacing: 0.01em;
   margin: 0;
   line-height: var(--line-heading);
+}
+
+@media screen {
+  .app-shell :where(h1, h2, h3),
+  .ui-dialog:not(.ui-print-dialog) :where(h1, h2, h3) {
+    font-family: var(--sans);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-transform: none;
+  }
 }
 
 h1 {
@@ -144,6 +120,7 @@ select {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
   }
 }

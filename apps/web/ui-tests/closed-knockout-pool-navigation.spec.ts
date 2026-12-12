@@ -47,14 +47,15 @@ for (const theme of ['dark', 'light'] as const) {
       });
 
       await page.goto(`/play/${PLAN_ID}?player=${winnerId}`);
-      const navigation = page.getByRole('navigation', { name: 'Event sections' });
-      await expect(navigation.getByRole('link', { name: 'Find my matches' })).toBeVisible();
-      await expect(
-        navigation.getByRole('link', { name: 'Pool schedule', exact: true }),
-      ).toHaveCount(0);
-      await expect(navigation.getByRole('link', { name: 'Pools', exact: true })).toHaveCount(0);
-      await expect(page.locator('#what-next, #event-pools')).toHaveCount(0);
+      const navigation = page.getByRole('tablist', { name: 'Event Night sections' });
+      await expect(navigation.getByRole('tab', { name: 'Matches' })).toBeVisible();
+      await expect(navigation.getByRole('tab', { name: 'Pool schedule', exact: true })).toHaveCount(
+        0,
+      );
+      await expect(navigation.getByRole('tab', { name: 'Pools', exact: true })).toHaveCount(0);
+      await expect(page.locator('#event-pools')).toHaveCount(0);
 
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       const history = page.getByRole('region', { name: 'Match history', exact: true });
       await expect(history).toContainText('Confirmed result: 2 – 0');
       await expect(history.getByRole('spinbutton')).toHaveCount(0);
@@ -62,17 +63,20 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(
         history.getByText('The pool filter refines standings and schedule history.'),
       ).toHaveCount(0);
-      await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', winnerId);
-      await navigation.getByRole('link', { name: 'Brackets', exact: true }).press('Enter');
-      await expect(page).toHaveURL(/#event-brackets$/);
+      await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+        'data-value',
+        winnerId,
+      );
+      await navigation.getByRole('tab', { name: 'Brackets', exact: true }).press('Enter');
+      await expect(navigation.getByRole('tab', { selected: true })).toHaveText('Brackets');
       const brackets = page.getByRole('region', { name: 'Brackets', exact: true });
       await expect(brackets).toContainText(PLAYER_NAME);
       await expect(brackets).toBeInViewport();
       await brackets.getByRole('button', { name: 'Full draw & bracket standings' }).press('Enter');
       await expect(brackets.locator('.event-bracket-match')).toHaveCount(3);
       await expect(brackets).toContainText(`Winner · ${PLAYER_NAME}`);
-      await navigation.getByRole('link', { name: 'Results', exact: true }).press('Enter');
-      await expect(page).toHaveURL(/#event-results$/);
+      await navigation.getByRole('tab', { name: 'Results', exact: true }).press('Enter');
+      await expect(navigation.getByRole('tab', { selected: true })).toHaveText('Results');
       await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeInViewport();
 
       await ready(page);
@@ -95,23 +99,23 @@ test('a finished multi-stage event keeps pool history even when the selected poo
     (match) => match.stage === 'group' && match.division === 'upper',
   )!.player1Id!;
   Object.assign(snapshot.plan, { status: 'complete', structure: 'dual_division' });
-  const navigation = page.getByRole('navigation', { name: 'Event sections' });
-  const poolLink = navigation.getByRole('link', { name: 'Pool schedule', exact: true });
+  const navigation = page.getByRole('tablist', { name: 'Event Night sections' });
+  const poolLink = navigation.getByRole('tab', { name: 'Pools', exact: true });
   const poolSchedule = page.getByRole('region', { name: 'Pool schedule', exact: true });
   const poolHistory = poolSchedule.getByRole('button', { name: 'Pool schedule history' });
   const pools = page.getByRole('region', { name: 'Pools', exact: true });
   await page.goto(`/play/${PLAN_ID}?player=${player}`);
   await poolLink.press('Enter');
-  await expect(page).toHaveURL(/#what-next$/);
+  await expect(navigation.getByRole('tab', { selected: true })).toHaveText('Pools');
   await poolHistory.press('Enter');
   await expect(poolSchedule.getByRole('heading', { name: 'Your pool rounds' })).toBeVisible();
-  await expect(navigation.getByRole('link', { name: 'Pools', exact: true })).toBeVisible();
+  await expect(navigation.getByRole('tab', { name: 'Pools', exact: true })).toBeVisible();
 
   await page.goto(`/play/${PLAN_ID}?player=${player}&pool=lower:0`);
   await poolLink.press('Enter');
   await poolHistory.press('Enter');
   await expect(poolSchedule).toContainText('No pool schedule is recorded for this view.');
-  await navigation.getByRole('link', { name: 'Pools', exact: true }).press('Enter');
-  await expect(page).toHaveURL(/#event-pools$/);
+  await navigation.getByRole('tab', { name: 'Pools', exact: true }).press('Enter');
+  await expect(navigation.getByRole('tab', { selected: true })).toHaveText('Pools');
   await expect(pools).toContainText('No pool is published for this player in this view.');
 });

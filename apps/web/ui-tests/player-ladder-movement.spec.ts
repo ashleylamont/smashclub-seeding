@@ -96,7 +96,7 @@ for (const theme of ['dark', 'light'])
         await alternate.focus();
         await page.keyboard.press('Enter');
         await expect(selectedRows(other)).toHaveCount(11);
-        await expect(picker).toContainText(entrant.name);
+        await expect(picker).toHaveValue(entrant.name);
         await board.getByRole('button', { name: 'Clear selection' }).click();
         await expect(selectedRows(entrant.id)).toHaveCount(11);
         await chooseOption(picker, other);
@@ -119,7 +119,7 @@ for (const theme of ['dark', 'light'])
         final.locator(`[data-ladder-entrant="${entrant.id}"] .ladder-round-place`),
       ).toHaveText(String(lastPlace));
       if (width === 1440) await expect(paths).toHaveCount(12);
-      await expect(picker).toContainText(entrant.name);
+      await expect(picker).toHaveValue(entrant.name);
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(width);

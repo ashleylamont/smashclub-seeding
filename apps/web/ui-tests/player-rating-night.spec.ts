@@ -224,6 +224,15 @@ for (const theme of ['dark', 'light'] as const) {
         weight: null,
       });
       await page.goto(`/players/${playerId}`);
+      const comparisons = page.locator('.profile-opponents').getByRole('link');
+      await expect(comparisons).toHaveCount(2);
+      await expect(comparisons.first()).toContainText(longAlias);
+      await expect(comparisons.first()).toContainText('1–0');
+      await expect(comparisons.last()).toContainText('0–1');
+      const comparison = new URL((await comparisons.first().getAttribute('href'))!, page.url());
+      expect(comparison.pathname).toBe('/head-to-head');
+      expect(comparison.searchParams.get('first')).toBe(playerId);
+      expect(comparison.searchParams.get('second')).toBe(longOpponentId);
       const log = page.getByRole('region', { name: 'Match results' });
       await expect(log.getByRole('columnheader')).toHaveText([
         'Date',
@@ -327,6 +336,12 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page.getByRole('heading', { name: 'Match log (2 sets)' })).toBeVisible();
       await page.evaluate(() => scrollTo(0, 0));
       await page.screenshot({ path: testInfo.outputPath('night-missed.png'), fullPage: true });
+
+      const plot = page.locator('.rating-chart .night-selection');
+      await plot.click({ position: { x: 5, y: 30 } });
+      await expect(picker).toHaveAttribute('data-value', '2025-07-31');
+      await expect(breakdown).toContainText('1608.7 → 1576.6');
+      await expect(breakdown).toContainText('−32.1');
     });
   }
 }

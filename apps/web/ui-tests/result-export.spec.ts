@@ -45,6 +45,7 @@ test(
     const entrant = fixture.snapshot.entrants.find((item) => item.id === placement.playerId)!;
     entrant.name = 'W'.repeat(48);
     await page.goto(`/live/${PLAN_ID}`);
+    await page.getByRole('tab', { name: 'Results', exact: true }).click();
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download SVG ↓' }).first().click();
     const download = await downloadPromise;
@@ -546,6 +547,7 @@ test('small confirmed pool PNG stays scoped and deterministic across reopening',
   Object.assign(fixture.snapshot.plan, { structure: 'round_robin' });
   for (const placement of fixture.snapshot.placements) placement.division = 'upper';
   await page.goto(`/live/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Results', exact: true }).click();
   const trigger = page.getByRole('button', { name: 'Preview results PNG for Open round robin' });
   const render = async () => {
     await trigger.click();
@@ -690,6 +692,7 @@ test('a live poll preserves the preview even when organiser access and portrait 
     await route.fulfill({ json: batched ? [response] : response });
   });
   await page.goto(`/live/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Results', exact: true }).click();
   const lookup = page.waitForResponse((response) =>
     response.url().includes('canCustomizeResultGraphic'),
   );

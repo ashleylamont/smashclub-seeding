@@ -275,6 +275,7 @@ for (const width of [390, 1440]) {
         await expect(card.getByText(placeholder.name, { exact: true })).toBeVisible();
         await expect(results.getByText(legacyLabel, { exact: true })).toBeVisible();
         await expect(results.getByText(missingRoster, { exact: true })).toBeVisible();
+        await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
         const bracket = page.locator(`[data-match-id="${semi.id}"]`);
         await expect(bracket.getByText(team.name, { exact: true })).toBeVisible();
         await expect(page.locator(`[data-match-id="${bye.id}"]`).getByRole('button')).toHaveCount(
@@ -286,6 +287,7 @@ for (const width of [390, 1440]) {
           ).toHaveCount(0);
         }
         expect(previewIds).toEqual([]);
+        await page.getByRole('tab', { name: 'Results', exact: true }).click();
         const trigger = card.getByRole('button', { name: `Preview ${linked.name}`, exact: true });
         await expect(trigger).toBeVisible();
         if (width === 390) await trigger.tap();
@@ -302,6 +304,7 @@ for (const width of [390, 1440]) {
         await expect(dialog).toBeHidden();
         await expect(trigger).toBeFocused();
 
+        await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
         const moved = bracket.getByRole('button', { name: `Preview ${merged.name}`, exact: true });
         await moved.press('Enter');
         const movedDialog = page.getByRole('dialog', { name: merged.name, exact: true });
@@ -314,6 +317,7 @@ for (const width of [390, 1440]) {
         await expect(moved).toBeFocused();
         expect(previewIds).toEqual([linked.id, merged.id]);
 
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         await chooseOption(page.getByLabel('Match view', { exact: true }), 'results');
         const history = page.getByRole('region', { name: 'Match history', exact: true });
         const historyCard = history.locator(`[data-player-match-id="${played.id}"]`);

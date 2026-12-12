@@ -1,3 +1,5 @@
+import type { TrpcContext } from '../src/trpc/trpc';
+import { historicalReports } from './helpers/historicalScore';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
@@ -48,23 +50,7 @@ describe('native format lifecycle through shipped APIs', () => {
   });
   const caller = (actor: SessionUser | null = nativeAdmin) =>
     appRouter.createCaller(context(actor));
-  async function rpc(path: string, input: object, actor: SessionUser | null) {
-    const response = await fetchRequestHandler({
-      endpoint: '/trpc',
-      router: appRouter,
-      req: new Request(`http://localhost/trpc/${path}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(input),
-      }),
-      createContext: () => context(actor),
-    });
-    const body = (await response.json()) as {
-      error?: { message: string; data: Record<string, unknown> };
-      result?: { data: { reportId: string } };
-    };
-    return { status: response.status, body };
-  }
+  const rpc = nativeRequest.bind(null, context);
   async function draft(
     count: number,
     structure: TournamentStructure,
@@ -451,6 +437,7 @@ describe('native format lifecycle through shipped APIs', () => {
   it.each(['score', 'approval'] as const)(
     'returns scoped recovery for a blocked feeder %s and retries after the call returns',
     async (entry) => {
+      historicalReports();
       const planId = await draft(4, 'single_elimination');
       await caller().eventOps.settings({
         planId,
@@ -993,4 +980,27 @@ async function verifyWithdrawalPreview(
   for (const completed of before.matches.filter((m) => m.status === 'complete'))
     expect(resolved.matches.find(({ id }) => id === completed.id)).toEqual(completed);
   return { planId, resolved };
+}
+
+async function nativeRequest(
+  context: (actor: SessionUser | null) => TrpcContext,
+  path: string,
+  input: object,
+  actor: SessionUser | null,
+) {
+  const response = await fetchRequestHandler({
+    endpoint: '/trpc',
+    router: appRouter,
+    req: new Request(`http://localhost/trpc/${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+    createContext: () => context(actor),
+  });
+  const body = (await response.json()) as {
+    error?: { message: string; data: Record<string, unknown> };
+    result?: { data: { reportId: string } };
+  };
+  return { status: response.status, body };
 }

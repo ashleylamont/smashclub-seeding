@@ -115,6 +115,8 @@ for (const theme of ['dark', 'light'] as const) {
         fullPage: true,
       });
       await desk.getByRole('button', { name: 'Capacity and named stations' }).press('Enter');
+      await expect(page.locator('#station-controls')).toBeFocused();
+      await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
       await desk
         .getByRole('button', { name: 'Held matches and unresolved opponents' })
         .press('Enter');
@@ -125,7 +127,7 @@ for (const theme of ['dark', 'light'] as const) {
         path: testInfo.outputPath('rolling-ladder-queue-expanded.png'),
         fullPage: true,
       });
-      const call = desk.getByRole('button', { name: 'Call ordinary match' });
+      const call = desk.getByRole('button', { name: 'Call match' });
       await call.focus();
       field.waitReason = 'Round 2: waiting for score review.';
       await expect(
@@ -198,8 +200,8 @@ async function callFixture(page: Page, { applyOnSuccess = true } = {}) {
     station,
     queue,
     source,
-    call: source.getByRole('button', { name: 'Call ordinary match' }),
-    pending: source.getByRole('button', { name: 'Calling ordinary match…' }),
+    call: source.getByRole('button', { name: 'Call match' }),
+    pending: source.getByRole('button', { name: 'Calling…' }),
     search: queue.getByRole('textbox', { name: 'Find a pairing' }),
     receipt: queue.locator('[aria-live="polite"]').filter({ hasText: /^(Called|Started) / }),
     unexpected,
@@ -226,6 +228,7 @@ for (const theme of ['dark', 'light'] as const)
         unexpected,
       } = await callFixture(page);
       await page.goto(`/operate/${PLAN_ID}?view=run`);
+      await source.getByRole('button', { name: 'Call options' }).click();
       const location = source.getByRole('textbox', { name: 'Call location (optional)' });
       const heading = queue.getByRole('heading', { name: 'Pairings', exact: true });
       const run = page.getByRole('tab', { name: 'Run matches' });
@@ -250,14 +253,17 @@ for (const theme of ['dark', 'light'] as const)
       await expect(source).toHaveCount(0);
       await expect(receipt).toHaveCount(1);
       await expect(receipt).toContainText(`Called ${longAlias} vs ${readyMatch.player2Name}`);
-      const calledLocation = locationLabel || 'Any available ordinary setup';
-      await expect(receipt).toContainText(calledLocation);
+      if (locationLabel) await expect(receipt).toContainText(locationLabel);
+      else await expect(receipt).not.toContainText('ordinary setup');
       await expect(receipt).toBeInViewport();
       await expect(heading).toBeFocused();
       await expect(run).toHaveAttribute('aria-selected', 'true');
       const active = queue.getByRole('article').filter({ hasText: longAlias });
-      await expect(active.getByRole('button', { name: 'Mark playing' })).toBeEnabled();
-      await expect(active).toContainText('Called');
+      await expect(active.getByRole('button', { name: 'Enter score' })).toBeEnabled();
+      await expect(active.getByRole('button', { name: 'Mark playing' })).toHaveCount(0);
+      await expect(
+        queue.locator('.ops-stats').getByRole('button', { name: /1 Playing now/ }),
+      ).toBeVisible();
       await expect(queue.getByText('1 / 2 in use')).toBeVisible();
       await expect(commands).toEqual([
         {
@@ -291,7 +297,10 @@ for (const theme of ['dark', 'light'] as const)
       await expect(search).toHaveValue('Alexandria');
       const capacity = queue.getByRole('button', { name: 'Capacity and named stations' });
       await capacity.press('Enter');
-      await expect(capacity).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByRole('tabpanel', { name: 'Event setup' })).toBeVisible();
+      await expect(page.locator('#station-controls')).toBeFocused();
+      await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
+      await expect(search).toHaveValue('Alexandria');
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await page.evaluate(() => scrollTo(0, 0));
       await page.screenshot({
@@ -327,6 +336,7 @@ test('a failed ordinary call retains keyboard focus and can retry the same reque
   const { call, commands, release, failNext, queue, receipt, source, unexpected } =
     await callFixture(page);
   await page.goto(`/operate/${PLAN_ID}`);
+  await source.getByRole('button', { name: 'Call options' }).click();
   const location = source.getByRole('textbox', { name: 'Call location (optional)' });
   await location.fill('Near the front desk');
   failNext('The queue connection was interrupted.');
@@ -349,6 +359,7 @@ test('a named station start confirms the station and leaves ordinary capacity fr
   const { commands, release, queue, receipt, source, station, unexpected } =
     await callFixture(page);
   await page.goto(`/operate/${PLAN_ID}`);
+  await source.getByRole('button', { name: 'Call options' }).click();
   const picker = source.getByRole('combobox', { name: 'Named station' });
   const start = source.getByRole('button', { name: 'Start named station' });
   await picker.press('Enter');
@@ -367,7 +378,7 @@ test('a named station start confirms the station and leaves ordinary capacity fr
   await expect(receipt).toHaveCount(0);
   release();
   await expect(queue.getByRole('article').filter({ hasText: longAlias })).toContainText(
-    `Playing · ${station.name}`,
+    ` · ${station.name}`,
   );
   await expect(queue.getByText('0 / 2 in use')).toBeVisible();
   await expect(receipt).toContainText(`Started ${longAlias}`);
@@ -467,7 +478,7 @@ test('a queue reorder while the command is pending does not trigger focus after 
 
 for (const theme of ['dark', 'light'] as const)
   for (const width of [390, 1440]) {
-    test(`shared queue explains a search miss and keeps queue help optional at ${width}px in ${theme}`, async ({
+    test(`shared queue explains a search miss and keeps calls below each pairing at ${width}px in ${theme}`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -476,7 +487,7 @@ for (const theme of ['dark', 'light'] as const)
       await page.goto(`/operate/${PLAN_ID}`);
       await ready(page);
       const desk = page.getByRole('region', { name: 'TO match queue' });
-      const call = desk.getByRole('button', { name: 'Call ordinary match' });
+      const call = desk.getByRole('button', { name: 'Call match' });
       const search = desk.getByRole('textbox', { name: 'Find a pairing' });
       const view = desk.getByRole('combobox', { name: 'Queue view' });
       const help = desk.getByRole('button', { name: 'How queue order works' });
@@ -487,7 +498,11 @@ for (const theme of ['dark', 'light'] as const)
       await expect(desk.getByRole('heading', { name: new RegExp(longAlias) })).toBeVisible();
       await expect(desk.getByText(/ · TO order$/)).toBeVisible();
       await expect(call).toBeEnabled();
-      await expect(help).toHaveAttribute('aria-expanded', 'false');
+      await expect(help).toHaveCount(0);
+      const title = desk.getByRole('heading', { name: new RegExp(longAlias) });
+      const box = (await title.boundingBox())!;
+      expect((await call.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
+      await expect(desk.getByRole('button', { name: 'Enter score' })).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath('queue-ready.png'), fullPage: true });
 
       await search.fill('nobody on this roster');
@@ -496,10 +511,9 @@ for (const theme of ['dark', 'light'] as const)
       await expect(desk.getByText(/qualifying pool order/)).toBeHidden();
       await view.focus();
       await page.keyboard.press('Tab');
-      await expect(help).toBeFocused();
-      await help.press('Enter');
-      await expect(help).toHaveAttribute('aria-expanded', 'true');
-      await expect(desk.getByText(/Suggested order groups pairings/)).toBeVisible();
+      await expect(
+        desk.getByRole('button', { name: 'Held matches and unresolved opponents' }),
+      ).toBeFocused();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       expect(
         (
@@ -511,11 +525,9 @@ for (const theme of ['dark', 'light'] as const)
       ).toEqual([]);
       await page.evaluate(() => scrollTo(0, 0));
       await page.screenshot({
-        path: testInfo.outputPath('queue-search-and-help.png'),
+        path: testInfo.outputPath('queue-search.png'),
         fullPage: true,
       });
-      await help.press('Space');
-      await expect(help).toHaveAttribute('aria-expanded', 'false');
       await clearInput(search);
       await expect(call).toBeEnabled();
 
@@ -541,9 +553,10 @@ for (const theme of ['dark', 'light'] as const)
       await ready(page);
       const desk = page.getByRole('region', { name: 'TO match queue' });
       const row = desk.getByRole('article').filter({ hasText: longAlias });
+      await row.getByRole('button', { name: 'Call options' }).click();
       const location = row.getByRole('textbox', { name: 'Call location (optional)' });
-      const call = row.getByRole('button', { name: 'Call ordinary match' });
-      const score = row.getByRole('button', { name: 'Score / details' });
+      const call = row.getByRole('button', { name: 'Call match' });
+      const score = row.getByRole('button', { name: 'Enter score' });
       const reorder = row.getByRole('button', { name: 'Move down' });
       const notice = desk.getByText(/Calling, scoring and reordering are paused/);
       const alert = page.getByRole('alert').filter({ hasText: 'Live updates interrupted.' });
@@ -554,7 +567,11 @@ for (const theme of ['dark', 'light'] as const)
       await location.fill('Near the front desk');
       await location.press('Tab');
       await expect(call).toBeFocused();
-      await call.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+      await call.evaluate((button) => {
+        button.scrollIntoView({ block: 'center' });
+        // Exercise the sticky desk notice once the page-level alert is out of view.
+        if (innerWidth >= 1000) window.scrollBy(0, 90);
+      });
 
       await context.setOffline(true);
       await page.evaluate(() => window.dispatchEvent(new Event('offline')));
@@ -571,9 +588,11 @@ for (const theme of ['dark', 'light'] as const)
       await expect(desk.getByRole('status').filter({ hasText: 'reordering' })).toHaveCount(0);
       await expect(location).toHaveValue('Near the front desk');
       const help = desk.getByRole('button', { name: 'How queue order works' });
-      await help.press('Enter');
-      await expect(help).toHaveAttribute('aria-expanded', 'true');
-      await expect(desk.getByText(/Suggested order groups pairings/)).toBeVisible();
+      await expect(help).toHaveCount(0);
+      await expect(row.getByRole('button', { name: /Location/ })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
       await call.evaluate((button) => button.scrollIntoView({ block: 'center' }));
       await ready(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -695,8 +714,17 @@ for (const theme of ['dark', 'light'] as const)
       await expect(view).toBeFocused();
 
       const row = queue.locator('.dispatch-list article').filter({ hasText: longAlias });
-      await row.getByRole('button', { name: 'Score / details' }).press('Enter');
-      await expect(page.getByText('Showing the selected match.')).toBeFocused();
+      await row.getByRole('button', { name: 'Call options' }).press('Enter');
+      await row.getByRole('button', { name: 'Enter score' }).press('Enter');
+      await expect(
+        page
+          .getByRole('dialog')
+          .getByRole('form', { name: /Confirm the final result/ })
+          .getByRole('spinbutton')
+          .first(),
+      ).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(row.getByRole('button', { name: 'Enter score' })).toBeFocused();
       await page.keyboard.press('Control+Shift+F8');
       const form = page.getByRole('form', {
         name: 'Confirm the final result and finish this match',
@@ -768,8 +796,17 @@ test('shared desk shortcut reveals the score title and first field in a short wi
   await page.goto(`/operate/${PLAN_ID}`);
   const queue = page.getByRole('region', { name: 'TO match queue' });
   const row = queue.locator('.dispatch-list article').filter({ hasText: longAlias });
-  await row.getByRole('button', { name: 'Score / details' }).press('Enter');
-  await expect(page.getByText('Showing the selected match.')).toBeFocused();
+  await row.getByRole('button', { name: 'Call options' }).press('Enter');
+  await row.getByRole('button', { name: 'Enter score' }).press('Enter');
+  await expect(
+    page
+      .getByRole('dialog')
+      .getByRole('form', { name: /Confirm the final result/ })
+      .getByRole('spinbutton')
+      .first(),
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(row.getByRole('button', { name: 'Enter score' })).toBeFocused();
   await page.keyboard.press('Control+Shift+F8');
   const title = 'Confirm the final result and finish this match';
   const form = page.getByRole('form', { name: title });
@@ -795,5 +832,51 @@ test('shared desk shortcut reveals the score title and first field in a short wi
   await page.keyboard.press('Tab');
   await expect(score).toBeFocused();
   expect(submissions).toEqual([]);
+  expect(unexpected).toEqual([]);
+});
+
+test('shared status filters show held matches and open finished results for correction', async ({
+  page,
+}) => {
+  const { overview, readyMatch, unexpected } = await fixture(page);
+  const finished = overview.matches.filter((match) => match.status === 'ready')[2]!;
+  Object.assign(finished, {
+    status: 'complete',
+    outcome: 'played',
+    winnerId: finished.player1Id,
+    score1: 2,
+    score2: 1,
+    player1Name: 'Finished alias',
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/operate/${PLAN_ID}`);
+  const desk = page.getByRole('region', { name: 'TO match queue' });
+  const filters = desk.locator('.ops-stats');
+  const choose = async (name: RegExp) => {
+    const filter = filters.getByRole('button', { name });
+    await filter.press('Enter');
+    await expect(filter).toHaveAttribute('aria-pressed', 'true');
+  };
+  await choose(/1 Ready to start/);
+  await expect(
+    desk.getByRole('heading', { name: new RegExp(readyMatch.player1Name) }),
+  ).toBeVisible();
+  await choose(/2 Waiting/);
+  await expect(desk.getByText('This pool is on hold.')).toBeVisible();
+  await expect(desk.getByText('A qualifying pool order awaits review.')).toBeVisible();
+  await choose(/0 Playing now/);
+  await expect(desk.getByText('No matches playing now.')).toBeVisible();
+  await choose(/Finished/);
+  const search = desk.getByLabel('Find a pairing');
+  await search.fill('Finished alias');
+  const result = desk.getByRole('article').filter({ hasText: 'Finished alias' });
+  await expect(result).toContainText('2–1');
+  await result.getByRole('button', { name: 'View result' }).press('Enter');
+  await expect(page.locator('#match-desk')).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Correct score' })).toBeVisible();
+  await page.getByRole('button', { name: 'Go to ready queue' }).press('Enter');
+  await expect(desk.getByRole('heading', { name: 'Pairings', exact: true })).toBeFocused();
+  await expect(page.locator('#active-pairings')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   expect(unexpected).toEqual([]);
 });

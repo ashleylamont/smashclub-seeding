@@ -42,7 +42,7 @@ export function DispatchSetup({
       : 0;
   const warningDescription = excess > 0 ? capacityWarningId : undefined;
   return (
-    <section className="card" id="station-controls" tabIndex={-1}>
+    <section className="card" id={shared ? 'station-controls' : 'dispatch-setup'} tabIndex={-1}>
       <h3>{shared ? 'Match capacity and named stations' : 'Use a flexible shared match queue'}</h3>
       {!shared && (
         <p>

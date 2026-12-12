@@ -145,11 +145,12 @@ test('presentation save keeps keyboard focus predictable through a retry and nav
     await expect.poll(() => release.length).toBe(2);
     await expect(pending).toBeDisabled();
     await page.keyboard.press('Tab');
-    const announcement = panel.getByRole('textbox', { name: 'Message', exact: true });
-    await expect(announcement).toBeFocused();
+    const award = panel.getByRole('textbox', { name: 'Award', exact: true });
+    await expect(panel.getByRole('button', { name: 'Post announcement' })).toHaveCount(0);
+    await expect(award).toBeFocused();
     release[1]!();
     await expect(control.getByRole('status')).toHaveText('Event presentation set to Progress.');
-    await expect(announcement).toBeFocused();
+    await expect(award).toBeFocused();
     await expect(apply).toBeDisabled();
     expect(release).toHaveLength(2);
     expect(unexpected).toEqual([]);

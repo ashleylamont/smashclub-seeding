@@ -39,7 +39,7 @@ for (const theme of ['dark', 'light'] as const)
       if (width !== 390) await page.keyboard.press('ArrowLeft');
       else {
         await expect(progress.getByRole('heading', { name: 'Waiting for the draw' })).toBeVisible();
-        await expect(progress).toContainText('Page 1 / 1');
+        await expect(progress.locator('.intermission-pagination')).toHaveCount(0);
         await expect(progress.getByRole('progressbar')).toHaveCount(0);
         await expect(progress).not.toContainText('0 / 0');
       }
@@ -396,12 +396,12 @@ for (const [width, height] of [
       await expect(progress.getByRole('link', { name: /twitch\.tv\/smashclub/ })).toBeVisible();
       await expect(progress.getByRole('progressbar', { name: 'Page rotation' })).toBeVisible();
     }
-    await expect(progress.locator('[data-match-id]')).toHaveCount(2);
+    await expect(progress.locator('[data-match-id]')).toHaveCount(4);
     await expect(progress.locator('[data-match-id]').first()).toHaveAttribute(
       'data-match-id',
       played.id,
     );
-    await expect(progress.locator('[data-match-id]').last()).toHaveAttribute(
+    await expect(progress.locator('[data-match-id]').nth(1)).toHaveAttribute(
       'data-match-id',
       forfeit.id,
     );
@@ -411,9 +411,9 @@ for (const [width, height] of [
     await expect(playedCard.getByLabel('Score 1', { exact: true })).toBeVisible();
     await expect(playedCard.locator('[data-winner]')).toContainText(TEAM_ALIAS);
     await expect(playedCard.locator('img')).toHaveCount(width === 1280 ? 1 : 2);
-    await expect(
-      progress.getByText('Profile mains · Fighter artwork', { exact: false }),
-    ).toBeVisible();
+    await expect(progress.getByText('Fighter artwork © Nintendo', { exact: false })).toBeVisible();
+    await expect(progress.getByText(/Profile mains/)).toHaveCount(0);
+    await expect(playedCard.locator('img').first()).toHaveAttribute('alt', '');
     await expect(forfeitCard.getByText('Forfeit', { exact: true })).toBeVisible();
     await expect(forfeitCard.getByLabel(/^Score /)).toHaveCount(0);
     await fits(page);
@@ -588,6 +588,9 @@ for (const [width, theme] of [
     });
     await page.reload();
     await expect(unfinished).toHaveAccessibleName(/No contest/);
+    const nextRound = progress.locator(`[data-match-id="${pending!.id}"]`);
+    await expect(nextRound).toContainText('No entrant');
+    await expect(nextRound).not.toContainText(`Winner of ${playing!.label}`);
     await expect(unfinished).not.toHaveClass(/is-playing/);
     await expect(recorded.getByLabel('Score 2', { exact: true })).toBeVisible();
     await fits(page);
@@ -813,8 +816,10 @@ for (const [width, height, theme] of [
     const wide = density.poolsPerPage === 2;
     // Lower sorts first; wide sources fit both standings tables on one page.
     await expect(lower.getByRole('table')).toBeVisible();
-    await expect(progress).toContainText(wide ? 'Page 1 / 1' : 'Page 1 / 2');
+    if (wide) await expect(progress.locator('.intermission-pagination')).toHaveCount(0);
+    else await expect(progress).toContainText('Page 1 / 2');
     await expect(lower).toContainText('Under score review');
+    await expect(lower).toContainText('Championship qualification · Under score review');
     await fits(page);
     if (!wide) await page.keyboard.press('ArrowRight');
     await expect(upper.getByRole('row', { name: /The very long doubles team/ })).toContainText(
@@ -937,7 +942,7 @@ for (const [width, height, theme] of [
       ],
     };
     fixture.responses['eventOps.snapshot'] = ruled;
-    await refreshUntil('Confirmed by an organiser');
+    await refreshUntil('Places · Confirmed by an organiser');
     expect(await records()).toEqual([
       ['1', names[2], '2–1', '+1', '0'],
       ['2', names[1], '2–1', '+2', '0'],

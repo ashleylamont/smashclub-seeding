@@ -65,7 +65,11 @@ export function Select({
         className={`select ui-select ${className}`}
       >
         <Primitive.Value placeholder={placeholder ?? emptyLabel(children) ?? 'Choose…'} />
-        <Primitive.Icon className="ui-select-icon">▾</Primitive.Icon>
+        <Primitive.Icon className="ui-select-icon">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+            <path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.75" />
+          </svg>
+        </Primitive.Icon>
       </Primitive.Trigger>
       <Primitive.Portal>
         <Primitive.Content
@@ -94,7 +98,11 @@ export function SelectItem({
       className="ui-select-item"
     >
       <Primitive.ItemText>{children}</Primitive.ItemText>
-      <Primitive.ItemIndicator className="ui-select-check">✓</Primitive.ItemIndicator>
+      <Primitive.ItemIndicator className="ui-select-check">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+          <path d="m2 8 4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>
+      </Primitive.ItemIndicator>
     </Primitive.Item>
   );
 }

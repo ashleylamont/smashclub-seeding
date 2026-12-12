@@ -7,8 +7,13 @@ export async function clearInput(control: Locator) {
   await expect(control).toHaveValue('');
 }
 
-/** Exercise the visible Radix menu, including empty options and disabled states. */
+/** Exercise the visible select or autocomplete, including clear actions. */
 export async function chooseOption(control: Locator, choice: string | { label: string }) {
+  if (choice === '' && (await control.getAttribute('aria-autocomplete')) === 'list') {
+    await control.locator('..').getByRole('button', { name: 'Clear player' }).click();
+    await expect(control).toHaveValue('');
+    return;
+  }
   await control.click();
   const menu = control.page().getByRole('listbox');
   const option =
@@ -37,4 +42,9 @@ export function matchCard(page: Page, matchId: string) {
   return page.locator(
     `article.ops-match:visible:is([data-operator-match-id=${id}], [data-player-match-id=${id}])`,
   );
+}
+
+export async function chooseScore(card: Locator, side: 0 | 1, score: '2–0' | '2–1') {
+  await card.getByRole('group', { name: 'Who won?' }).getByRole('button').nth(side).click();
+  await card.getByRole('button', { name: score, exact: true }).click();
 }

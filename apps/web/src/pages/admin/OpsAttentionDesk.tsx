@@ -2,7 +2,7 @@ import { Disclosure } from '../../components/ui/Disclosure';
 import { Button } from '../../components/ui/Button';
 import { opsAttention } from '../../lib/opsAttention';
 import type { poolStandings } from '../../lib/eventQueue';
-import { poolOrderControlId, type OpsSection } from '../../lib/opsWorkspace';
+import { stationQueueId, poolOrderControlId, type OpsSection } from '../../lib/opsWorkspace';
 import { poolTitle } from '../../lib/poolFlow';
 import type { trpc } from '../../lib/trpc';
 import './OpsAttentionDesk.css';
@@ -27,7 +27,10 @@ export function OpsAttentionDesk({
   const firstDispute = disputes.find((report) => !report.stale) ?? disputes[0];
   const count = reports.length + decisions.length + poolRulings.length + (needsStations ? 1 : 0);
   const hasActions = count > 0 || dispatch.length > 0;
-  if (['complete', 'cancelled'].includes(data.plan.status) || (interrupted && !hasActions))
+  if (
+    ['complete', 'cancelled'].includes(data.plan.status) ||
+    ((interrupted || data.sharedDispatch) && !hasActions)
+  )
     return null;
   return (
     <section
@@ -40,7 +43,7 @@ export function OpsAttentionDesk({
           Needs attention <span className="chip">{count}</span>
         </h3>
       )}
-      {count === 0 && !interrupted && (
+      {!hasActions && !interrupted && (
         <p className="muted ops-attention-status">No decisions pending.</p>
       )}
       {firstDispute && (
@@ -166,11 +169,12 @@ export function OpsAttentionDesk({
               {dispatch.length === 1 ? 'station' : 'stations'}
             </>
           }
-          className="ops-attention-dispatch"
+          className={count > 0 ? 'ops-attention-dispatch' : 'ops-dispatch-only'}
         >
           <p className="muted">
-            These stations have a next pairing. Self-running pools can start it themselves; use
-            station controls if they need a hand.
+            {data.plan.structureOptions?.pipeline?.qualification.kind === 'ladder'
+              ? 'Call the next pairing at each free station. Later rounds use any remaining capacity.'
+              : 'These stations have a next pairing. Self-running pools can start it themselves. Use station controls if they need a hand.'}
           </p>
           <ul>
             {dispatch.map(({ station, match }) => (
@@ -181,7 +185,13 @@ export function OpsAttentionDesk({
                     {match.player1Name} vs {match.player2Name} · {match.label}
                   </span>
                 </div>
-                <Button size="small" type="submit" onClick={() => onJump('station-controls')}>
+                <Button
+                  size="small"
+                  type="submit"
+                  onClick={() =>
+                    onJump(data.sharedDispatch ? 'active-pairings' : stationQueueId(station.id))
+                  }
+                >
                   Station controls
                 </Button>
               </li>

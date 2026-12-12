@@ -268,6 +268,14 @@ export function useScoreReportDraft(match: DraftMatch, store?: ScoreReportDrafts
   return {
     draft,
     update,
+    editScores: (score1: ScoreInputValue, score2: ScoreInputValue) =>
+      update({
+        score1,
+        score2,
+        requestId: crypto.randomUUID(),
+        attemptedRequestId: null,
+        touchedAt: Date.now(),
+      }),
     editScore: (side: 'score1' | 'score2', value: ScoreInputValue) =>
       update({
         [side]: value,

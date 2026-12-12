@@ -80,9 +80,19 @@ for (const [width, theme] of [
       order.map(({ name }) => name),
     );
     await expect(ranking.locator('.intermission-ladder-score')).toHaveCount(40);
+    await expect(page.getByText(/Scores show each player’s latest set/)).toBeVisible();
     await expect(page.getByText('Rounds 3 and 4 / 5')).toBeVisible();
     await ready(page);
     const row = ranking.getByRole('listitem').first();
+    await expect(row).toHaveAttribute('data-rank', '1');
+    const publicQr = page.getByRole('img', { name: 'Scan to view the event' });
+    await expect(publicQr).toBeVisible();
+    const setupBox = (await page.getByRole('button', { name: 'Display setup' }).boundingBox())!;
+    expect(setupBox.x + setupBox.width).toBeLessThan((await publicQr.boundingBox())!.x);
+    const topRows = await ranking
+      .locator('ol > li:first-child')
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+    expect(Math.max(...topRows) - Math.min(...topRows)).toBeLessThanOrEqual(1);
     const minimumFontSize = width === 1280 ? 17 : 25;
     for (const text of await row.locator('b, .intermission-ladder-name').all()) {
       expect(
@@ -266,8 +276,40 @@ for (const [width, theme] of [
       `${longAlias} · Withdrawn`,
     );
     await expect(ranking.locator('li > b').first()).toHaveText('1');
+    await expect(ranking.locator('li small').first()).toBeInViewport({ ratio: 0.99 });
     await ready(page);
     await page.screenshot({ path: info.outputPath('ladder-confirmed-withdrawal.png') });
     expect(fixture.unexpected).toEqual([]);
   });
 }
+
+test('a shared ladder call appears on its selected stage and stays off other stations', async ({
+  page,
+}) => {
+  const fixture = await mockEvent(page);
+  const call = fixture.snapshot.matches.find((match) => match.status === 'playing')!;
+  const other = fixture.snapshot.stations.find((station) => station.id !== call.stationId)!;
+  Object.assign(call, { started: false, called: true, nativeRound: 3 });
+  Object.assign(fixture.snapshot, {
+    sharedDispatch: { active: 1, capacity: 8, overCapacity: 0 },
+    qualification: [
+      {
+        division: call.division,
+        poolIndex: call.poolIndex,
+        kind: 'ladder',
+        round: 3,
+        rounds: 4,
+        complete: false,
+        played: 2,
+        scheduled: 8,
+        standings: [],
+      },
+    ],
+  });
+  await page.goto(`/overlay/${PLAN_ID}?station=${call.stationId}&presentation=auto`);
+  await expect(page.locator('.broadcast-topline')).toContainText('PLAYING NOW');
+  await expect(page.getByLabel('Current match')).toContainText(call.player1Name!);
+  await page.goto(`/overlay/${PLAN_ID}?station=${other.id}&presentation=auto`);
+  await expect(page.getByRole('region', { name: 'Tournament progress' })).toBeVisible();
+  expect(fixture.unexpected).toEqual([]);
+});

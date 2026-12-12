@@ -65,9 +65,16 @@ export function defaultBroadcastStation<T extends { name: string }>(
   return stations.find(({ name }) => name.toLowerCase() === 'stage') ?? stations[0];
 }
 
-export function liveSections(matches: readonly LiveMatch[], liveOwned?: boolean) {
+export function liveSections(
+  matches: readonly LiveMatch[],
+  liveOwned?: boolean,
+  sharedDispatch = false,
+) {
   return {
-    playing: matches.filter((m) => m.status === 'playing' && !isUntakenCall(m, liveOwned)),
+    playing: matches.filter(
+      (m) =>
+        m.status === 'playing' && ((sharedDispatch && m.called) || !isUntakenCall(m, liveOwned)),
+    ),
     ready: availableMatches(matches).filter((match) => match.availability?.canStart !== false),
     complete: matches.filter((m) => m.status === 'complete'),
     total: matches.length,

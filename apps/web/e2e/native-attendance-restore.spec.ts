@@ -320,8 +320,8 @@ test('knockout attendance previews use the live match name for withdrawal and re
     has: page.getByRole('heading', { name: 'Attendance changes', exact: true }),
   });
   const previewPalette = {
-    dark: { background: 'rgb(7, 9, 10)', ink: 'rgb(154, 152, 149)' },
-    light: { background: 'rgb(238, 236, 228)', ink: 'rgb(76, 83, 72)' },
+    dark: { background: 'rgb(16, 17, 22)', ink: 'rgb(224, 226, 235)' },
+    light: { background: 'rgb(245, 242, 233)', ink: 'rgb(53, 54, 65)' },
   };
 
   for (const action of ['withdraw', 'restore'] as const) {

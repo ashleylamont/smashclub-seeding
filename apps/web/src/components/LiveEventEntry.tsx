@@ -1,3 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Dialog } from './ui/Dialog';
+import { eventPlayers } from '../lib/playerSelection';
+import { trpc } from '../lib/trpc';
+import { SearchSelect } from './ui/SearchSelect';
 import { Link } from '@tanstack/react-router';
 import { liveEventNights, usePublicEventNights } from '../lib/publicEvents';
 import { useNow } from '../lib/useNow';
@@ -16,7 +22,21 @@ export function LiveEventEntry() {
       aria-labelledby="home-live-title"
     >
       <div className="home-live-heading">
-        <h2 id="home-live-title">Currently live</h2>
+        <h2 id="home-live-title" className={active ? undefined : 'visually-hidden'}>
+          {active && (
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="10" cy="10" r="2.5" fill="currentColor" />
+              <path
+                d="M6 6a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M3.5 3.5a9 9 0 0 0 0 13m13-13a9 9 0 0 1 0 13"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          )}
+          Currently live
+        </h2>
         <Link to="/play" className="home-live-browse">
           All events →
         </Link>
@@ -52,7 +72,7 @@ export function LiveEventEntry() {
                   </p>
                 </div>
                 <div className="home-live-actions">
-                  <Button asChild variant="primary">
+                  <Button asChild>
                     <Link
                       to="/play/$planId"
                       params={{ planId: event.id }}
@@ -61,6 +81,7 @@ export function LiveEventEntry() {
                       Open live tournament
                     </Link>
                   </Button>
+                  <FindMatch planId={event.id} name={event.name} />
                   {event.twitchPromotion && Date.parse(event.twitchPromotion.expiresAt) > now && (
                     <a
                       href={`https://www.twitch.tv/${event.twitchPromotion.channel}`}
@@ -78,5 +99,72 @@ export function LiveEventEntry() {
         </>
       )}
     </section>
+  );
+}
+
+/** Only fetch the roster for the event the visitor opens. The public query
+ * contains no guest credentials or private reports. */
+function FindMatch({ planId, name }: { planId: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  const snapshot = useQuery({
+    queryKey: ['eventOpsPublic', planId],
+    queryFn: () => trpc.eventOps.snapshot.query({ planId }),
+    enabled: open,
+    retry: false,
+  });
+  const players =
+    open && snapshot.data ? eventPlayers(snapshot.data.matches, snapshot.data.entrants, true) : [];
+  return (
+    <Dialog
+      title="Find my match"
+      description={name}
+      trigger={
+        <Button variant="primary" aria-describedby={`home-live-${planId}`}>
+          <svg
+            aria-hidden="true"
+            width="17"
+            height="17"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <circle cx="8" cy="8" r="6" />
+            <path d="m12.5 12.5 6 6" />
+          </svg>
+          Find my match
+        </Button>
+      }
+      open={open}
+      onOpenChange={setOpen}
+      className="home-find-match"
+    >
+      {snapshot.isError ? (
+        <p role="alert">
+          Couldn’t load names. <Button onClick={() => void snapshot.refetch()}>Retry</Button>
+        </p>
+      ) : snapshot.isPending ? (
+        <p role="status">Loading players…</p>
+      ) : !players.length ? (
+        <p>No pairings have been published yet.</p>
+      ) : (
+        <SearchSelect
+          focusOnMount
+          label="Player or team"
+          placeholder="Start typing a name"
+          value=""
+          options={players.map(({ label, id, companyCode }) => ({
+            value: id,
+            label: companyCode ? `${label} · ${companyCode}` : label,
+          }))}
+          onChange={(id) => {
+            if (id)
+              window.location.assign(
+                `/play/${encodeURIComponent(planId)}?player=${encodeURIComponent(id)}`,
+              );
+          }}
+        />
+      )}
+    </Dialog>
   );
 }

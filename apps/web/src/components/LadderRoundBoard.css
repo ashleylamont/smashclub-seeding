@@ -9,6 +9,9 @@
   align-items: center;
   gap: var(--s2) var(--s3);
 }
+.ladder-clear-pin:disabled {
+  visibility: hidden;
+}
 .ladder-round-match-readout {
   flex: 1 1 16rem;
   min-height: 3rem;
@@ -44,7 +47,7 @@
 .ladder-round-column {
   min-width: 0;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
 .ladder-round-column > .ladder-round-column-header {
@@ -59,9 +62,8 @@
 .ladder-round-column h4 {
   margin: 0;
   color: var(--text-h);
-  font-size: var(--fs-lg);
+  font: 600 var(--fs-xl)/1.2 var(--display);
 }
-.ladder-round-note,
 .ladder-round-group-caption {
   box-sizing: border-box;
   height: var(--s6);
@@ -72,15 +74,14 @@
   font-size: var(--fs-xs);
   line-height: 1.25;
   color: var(--text-soft);
-}
-.ladder-round-group-caption {
-  height: var(--s5);
+
   font-weight: 600;
 }
 .ladder-group-divider {
   box-sizing: border-box;
   height: var(--ladder-group-height, var(--touch-target));
-  border-block-start: 2px dotted var(--border-strong);
+  border-block-start: 1px dashed var(--border-strong);
+  background: var(--bg-elev);
   color: var(--text-soft);
   display: flex;
   align-items: center;
@@ -93,12 +94,12 @@
 }
 .ladder-round-group-sizing {
   /* All labels share one sizing cell, whose height is their natural maximum.
-     Match the column's inline border so the actual text wraps identically. */
+     Use the same available width as the visible dividers. */
   position: absolute;
   inset: 0 auto auto 0;
   box-sizing: border-box;
   width: var(--ladder-column-width);
-  padding-inline: 1px;
+
   visibility: hidden;
   pointer-events: none;
   display: grid;
@@ -130,7 +131,7 @@
   font-size: var(--fs-sm);
   font-family: var(--font-body);
   line-height: 1.25;
-  height: calc(var(--s7) + var(--s5));
+  height: calc(var(--touch-target) + var(--s4));
 }
 .ladder-round-row:focus-visible {
   /* Keep the global token-based ring inside the horizontal scroll region. */
@@ -145,6 +146,22 @@
   min-width: 0;
   display: grid;
   gap: var(--s1);
+}
+.ladder-round-result strong {
+  color: var(--action);
+  font: 600 var(--fs-label)/1.25 var(--sans);
+}
+.ladder-round-place {
+  text-align: end;
+  color: var(--text-soft);
+  font-size: var(--fs-label);
+}
+.ladder-round-result {
+  text-align: end;
+  font-weight: 600;
+}
+.ladder-round-name {
+  font-weight: 600;
 }
 .ladder-round-result small {
   font-size: inherit;
@@ -233,8 +250,16 @@
   stroke-dasharray: 4 3;
 }
 @media (max-width: 700px) {
-  .ladder-round-toolbar:not(:has(.ladder-round-match-readout[data-pinned])),
-  .ladder-opponent-toggle,
+  .ladder-round-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    font-size: var(--fs-sm);
+  }
+  .ladder-round-match-readout {
+    min-height: 4.5em;
+  }
+
+  .ladder-round-toolbar .ladder-opponent-toggle,
   .ladder-round-routes {
     display: none;
   }
@@ -343,4 +368,59 @@
   color: var(--text-soft);
   font-weight: 400;
   font-size: var(--fs-xs);
+}
+
+.ladder-round-mobile-nav h4 {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+.ladder-round-board {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ladder-round-column[data-chosen] .ladder-round-column-header {
+  background: var(--action-tint);
+  color: var(--action);
+}
+
+.ladder-finals-board .event-bracket {
+  padding: 0;
+  border: 0;
+}
+.ladder-finals-board .event-bracket > header {
+  gap: var(--s2) var(--s3);
+  align-items: center;
+}
+.ladder-finals-board .event-bracket > header .ladder-finals-picker {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+.ladder-finals-board .event-bracket > header p {
+  flex-basis: 100%;
+}
+.ladder-finals-board .event-bracket-match:focus {
+  outline: 3px solid var(--action);
+  outline-offset: 3px;
+}
+.ladder-finals-board .event-bracket-match > small {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s1);
+  flex-wrap: wrap;
+}
+.ladder-finals-board .event-bracket-match > small strong {
+  font-weight: 600;
+  color: var(--text-h);
+}
+.ladder-finals-board .event-bracket-match.is-playing > small strong {
+  color: var(--action);
+}
+
+.ladder-round-column,
+.ladder-round-column-header {
+  border-radius: var(--r2);
+}
+.ladder-group-divider,
+.ladder-round-row.ui-button {
+  border-radius: var(--r1);
 }

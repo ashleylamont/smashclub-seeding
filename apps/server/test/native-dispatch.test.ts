@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { describeDecision } from '../src/tournament/historySummary';
 import { finalsToken } from '../src/tournament/operations';
 import { reviewFinalsReset } from '../src/tournament/finalsPreview';
@@ -444,6 +445,7 @@ describe('shared native dispatch', () => {
   });
 
   it('holds a reported pairing for score review without consuming capacity and restores readiness on rejection', () => {
+    historicalReports();
     let state = setup();
     state.settings.scoreReportingMode = 'to_review';
     const target = state.matches[0]!;
@@ -660,6 +662,7 @@ describe('shared native dispatch', () => {
   });
 
   it('preserves a called finals draw until the TO explicitly returns its untaken call', () => {
+    historicalReports();
     let state = setup(pureState(), 2);
     for (const match of state.matches)
       state = apply(state, {
@@ -757,6 +760,7 @@ describe('shared native dispatch', () => {
   });
 
   it('keeps historical reports from holding a new match revision', () => {
+    historicalReports();
     let state = setup();
     state.settings.scoreReportingMode = 'to_review';
     state = apply(

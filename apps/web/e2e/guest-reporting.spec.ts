@@ -1,4 +1,4 @@
-import { chooseOption, clearInput } from '../test-support/controls';
+import { chooseOption, chooseScore } from '../test-support/controls';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import jsQR from 'jsqr';
 import { writeFile } from 'node:fs/promises';
@@ -78,7 +78,7 @@ async function event(request: APIRequestContext) {
   return planId;
 }
 
-test('scannable guest QR accepts anonymous and unlinked reports, keeps approval authoritative, and revokes passes', async ({
+test('scannable guest QR accepts anonymous and unlinked reports, applies the first result, and revokes passes', async ({
   page,
   browser,
   baseURL,
@@ -129,6 +129,7 @@ test('scannable guest QR accepts anonymous and unlinked reports, keeps approval 
     const requestUrls: string[] = [];
     guest.on('request', (request) => requestUrls.push(request.url()));
     await guest.goto(invitationUrl);
+    await guest.getByRole('tab', { name: 'Matches', exact: true }).click();
     await chooseOption(guest.getByRole('combobox', { name: 'Match view', exact: true }), 'matches');
     await expect(guest.locator('header h1')).toContainText('Guest rehearsal');
     await expect(guest.locator('article.ops-match:visible').first()).toBeVisible();
@@ -143,68 +144,16 @@ test('scannable guest QR accepts anonymous and unlinked reports, keeps approval 
         exact: true,
       }),
     });
-    await clearInput(guestCard.getByLabel(first.player1Name, { exact: true }));
-    await guestCard.getByLabel(first.player1Name, { exact: true }).press('2');
-    await clearInput(guestCard.getByLabel(first.player2Name, { exact: true }));
-    await expect(
-      guestCard.getByRole('button', { name: 'Submit score for TO approval' }),
-    ).toBeDisabled();
-    await guestCard.getByLabel(first.player2Name, { exact: true }).press('1');
-    await guestCard.getByRole('button', { name: 'Submit score for TO approval' }).click();
-    await expect(guestCard).toContainText('Awaiting TO approval');
-    expect(await guest.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      390,
-    );
-    await guest.reload();
-    await expect(guestCard).toContainText('Awaiting TO approval');
-    const pending = await query<Overview>(page.request, 'eventOps.overview', { planId });
-    expect(pending.matches.find((match) => match.id === first.id)?.status).toBe('ready');
-    const report = pending.reports.find((report) => report.matchId === first.id)!;
-    expect(report).toMatchObject({ userId: null, status: 'pending', reporterLabel: 'Guest' });
-    expect(report.guestSessionId).toBeTruthy();
-    // Unlinked signed-in accounts use the same narrow guest permission.
-    await signIn(unlinked.request, 'player@smashclub.dev');
-    expect(
-      (await query<{ status: string }[]>(unlinked.request, 'me.claims')).filter(
-        (claim) => claim.status === 'approved',
-      ),
-    ).toHaveLength(0);
-    const unlinkedPage = await unlinked.newPage();
-    await unlinkedPage.goto(invitationUrl);
-    await chooseOption(
-      unlinkedPage.getByRole('combobox', { name: 'Match view', exact: true }),
-      'matches',
-    );
-    const otherCard = unlinkedPage.locator('article.ops-match:visible').filter({
-      has: unlinkedPage.getByRole('heading', {
-        name: `${second.player1Name} vs ${second.player2Name}`,
-        exact: true,
-      }),
-    });
-    await otherCard.getByLabel(second.player1Name, { exact: true }).fill('0');
-    await otherCard.getByLabel(second.player2Name, { exact: true }).fill('2');
-    await otherCard.getByRole('button', { name: 'Submit score for TO approval' }).click();
-    await expect(otherCard).toContainText('Awaiting TO approval');
-    const rejected = (
-      await query<Overview>(page.request, 'eventOps.overview', { planId })
-    ).reports.find((report) => report.matchId === second.id)!;
-    await mutate(page.request, 'eventOps.reviewReport', { reportId: rejected.id, approve: false });
-    await expect(otherCard).toContainText('Rejected by a TO');
-    await otherCard.getByRole('button', { name: 'Start a new report' }).click();
-    await otherCard.getByLabel(second.player1Name, { exact: true }).fill('0');
-    await otherCard.getByLabel(second.player2Name, { exact: true }).fill('2');
-    await otherCard.getByRole('button', { name: 'Submit score for TO approval' }).click();
-    await expect(otherCard).toContainText('Awaiting TO approval');
-    const retry = (
-      await query<Overview>(page.request, 'eventOps.overview', { planId })
-    ).reports.find((report) => report.matchId === second.id && report.status === 'pending')!;
-    expect(retry.id).not.toBe(rejected.id);
     const overlay = await broadcast.newPage();
     await overlay.goto(`/overlay/${planId}?presentation=gameplay`);
     const overlayQr = overlay.locator('.broadcast-guest-pass canvas');
     await expect(overlayQr).toBeVisible();
     await expect(overlay.getByTestId('broadcast-result-notice')).toHaveCount(0);
-    await mutate(page.request, 'eventOps.reviewReport', { reportId: report.id, approve: true });
+    const submit = guestCard.getByRole('button', { name: 'Confirm result' });
+    await expect(submit).toBeDisabled();
+    await chooseScore(guestCard, 0, '2–1');
+    await submit.click();
+    await expect(guestCard).toContainText('Confirmed result');
     const flash = overlay.getByTestId('broadcast-result-notice');
     await expect(flash).toContainText('SET COMPLETE');
     await expect(flash).toContainText(`${first.player1Name} 2–1 ${first.player2Name}`);
@@ -273,7 +222,46 @@ test('scannable guest QR accepts anonymous and unlinked reports, keeps approval 
     await expect(overlay.getByLabel('Recent match outcomes')).toContainText(
       `${first.player2Name} 2–1 ${first.player1Name}`,
     );
-    await mutate(page.request, 'eventOps.reviewReport', { reportId: retry.id, approve: true });
+    expect(await guest.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    await guest.reload();
+    await guest.getByRole('tab', { name: 'Matches', exact: true }).click();
+    await expect(guestCard).toContainText('Confirmed result');
+    const recorded = await query<Overview>(page.request, 'eventOps.overview', { planId });
+    expect(recorded.matches.find((match) => match.id === first.id)?.status).toBe('complete');
+    const report = recorded.reports.find(
+      (report) => report.matchId === first.id && report.guestSessionId,
+    )!;
+    expect(report).toMatchObject({ userId: null, status: 'approved', reporterLabel: 'Guest' });
+    expect(report.guestSessionId).toBeTruthy();
+    // Unlinked signed-in accounts use the same narrow guest permission.
+    await signIn(unlinked.request, 'player@smashclub.dev');
+    expect(
+      (await query<{ status: string }[]>(unlinked.request, 'me.claims')).filter(
+        (claim) => claim.status === 'approved',
+      ),
+    ).toHaveLength(0);
+    const unlinkedPage = await unlinked.newPage();
+    await unlinkedPage.goto(invitationUrl);
+    await unlinkedPage.getByRole('tab', { name: 'Matches', exact: true }).click();
+    await chooseOption(
+      unlinkedPage.getByRole('combobox', { name: 'Match view', exact: true }),
+      'matches',
+    );
+    const otherCard = unlinkedPage.locator('article.ops-match:visible').filter({
+      has: unlinkedPage.getByRole('heading', {
+        name: `${second.player1Name} vs ${second.player2Name}`,
+        exact: true,
+      }),
+    });
+    await chooseScore(otherCard, 1, '2–0');
+    await otherCard.getByRole('button', { name: 'Confirm result' }).click();
+    await expect(otherCard).toContainText('Confirmed result');
+    const secondResult = (
+      await query<Overview>(page.request, 'eventOps.overview', { planId })
+    ).matches.find((match) => match.id === second.id);
+    expect(secondResult).toMatchObject({ score1: 0, score2: 2 });
     await chooseOption(
       unlinkedPage.getByRole('combobox', { name: 'Match view', exact: true }),
       'reports',
@@ -367,6 +355,8 @@ test('organisers print a permanent station QR before publication', async ({
   try {
     const guest = await anonymous.newPage();
     await guest.goto(link!);
+    await guest.getByRole('tab', { name: 'Matches', exact: true }).click();
+
     await expect(guest.getByRole('combobox', { name: 'Station', exact: true })).toHaveAttribute(
       'data-value',
       stationId,

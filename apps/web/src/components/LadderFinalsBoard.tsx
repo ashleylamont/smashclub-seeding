@@ -1,3 +1,4 @@
+import { SmashmasTerm } from './SmashmasExtras';
 import { useState } from 'react';
 import type { TournamentPipeline } from '@smashclub/shared';
 import type { PublicEventSnapshot } from '../lib/usePlayerEventHub';
@@ -65,9 +66,29 @@ export function LadderFinalsBoard({
     ? data.nativeBrackets.find(({ id }) => id === selected.bracketId)
     : undefined;
   const preview = selected && !published ? previewLadderBracket(selected) : undefined;
+  const picker = selected && (
+    <label className="ui-field ladder-finals-picker">
+      <Select
+        aria-label="Choose a finals bracket"
+        value={selected.key}
+        onValueChange={(key) => setChosen({ key, player })}
+      >
+        {groups.map((group) => (
+          <SelectItem key={group.key} value={group.key}>
+            {ladderGroupTitle(group)}
+          </SelectItem>
+        ))}
+      </Select>
+    </label>
+  );
   return (
     <div className="ladder-finals-board">
-      <h2>Finals brackets</h2>
+      {!published && (
+        <h2>
+          <SmashmasTerm festive="The final sleigh ride">Finals brackets</SmashmasTerm>
+        </h2>
+      )}
+      {!published && picker}
       {!selected ? (
         <p>
           {recordedOnly
@@ -76,20 +97,11 @@ export function LadderFinalsBoard({
         </p>
       ) : (
         <>
-          <label className="ui-field ladder-finals-picker">
-            Choose a finals bracket
-            <Select value={selected.key} onValueChange={(key) => setChosen({ key, player })}>
-              {groups.map((group) => (
-                <SelectItem key={group.key} value={group.key}>
-                  {ladderGroupTitle(group)}
-                </SelectItem>
-              ))}
-            </Select>
-          </label>
           {published ? (
             <EventBrackets
               title={null}
               singleBracketTitle={ladderGroupTitle(selected)}
+              bracketPicker={picker}
               brackets={[published]}
               matches={data.matches}
               entrants={data.entrants}
@@ -110,7 +122,6 @@ export function LadderFinalsBoard({
           ) : (
             preview && (
               <section className="ladder-preview-bracket">
-                <h3>{ladderGroupTitle(selected)}</h3>
                 <p className="event-live-note">
                   Projected bracket · slots use final ladder places. Entrants and opponents are not
                   assigned until the draw is published. Scroll sideways to follow later rounds.
@@ -140,6 +151,8 @@ export function LadderFinalsBoard({
                   ),
                 )}
                 <EventPlacementMatches
+                  entrants={selected.end - selected.start + 1}
+                  rankStart={selected.start}
                   matches={preview.matches.filter((match) => match.placement)}
                   labels={preview.labels}
                   sideLabels={preview.sideLabels}

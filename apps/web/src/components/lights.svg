@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="20" viewBox="0 0 200 20">
+  <defs>
+    <g id="lamp">
+      <path stroke="#357460" stroke-width="4" d="M0 0v5"/>
+      <circle fill="currentColor" opacity=".12" cy="8" r="9"/>
+      <rect fill="currentColor" x="-3.5" y="4" width="7" height="10" rx="3.5"/>
+      <path stroke="white" stroke-linecap="round" d="M-1.5 7v2"/>
+    </g>
+  </defs>
+  <path fill="none" stroke="#337561" stroke-width="1.6" d="M0 1Q50 10 100 1Q150 10 200 1"/>
+  <use href="#lamp" transform="translate(14 3) rotate(18)" color="#ff485f"/>
+  <use href="#lamp" transform="translate(48 5) rotate(-7)" color="#ffbf32"/>
+  <use href="#lamp" transform="translate(80 4) rotate(-16)" color="#26c89a"/>
+  <use href="#lamp" transform="translate(116 3) rotate(9)" color="#ff597a"/>
+  <use href="#lamp" transform="translate(150 5) rotate(14)" color="#59bcf9"/>
+  <use href="#lamp" transform="translate(186 3) rotate(-10)" color="#ffce59"/>
+</svg>

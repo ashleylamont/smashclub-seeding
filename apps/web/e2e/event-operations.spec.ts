@@ -1,4 +1,4 @@
-import { chooseOption, matchCard } from '../test-support/controls';
+import { chooseScore, chooseOption, matchCard } from '../test-support/controls';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 
 type Match = {
@@ -33,7 +33,7 @@ async function mutate(request: APIRequestContext, procedure: string, data: objec
   return request.post(`/api/trpc/${procedure}`, { data });
 }
 
-test('rehearsal: two TOs, score approval, station safety, public board and OBS', async ({
+test('rehearsal: two TOs, immediate scoring, station safety, public board and OBS', async ({
   page,
   browser,
   baseURL,
@@ -125,38 +125,31 @@ test('rehearsal: two TOs, score approval, station safety, public board and OBS',
     await signIn(playerContext.request, 'rehearsal-player@smashclub.dev');
     const playerPage = await playerContext.newPage();
     await playerPage.goto(`/play/${planId}`);
-    await expect(playerPage.getByLabel('Show matches for')).toHaveAttribute(
+    await expect(playerPage.getByLabel('Find your matches')).toHaveAttribute(
       'data-value',
       playing.player1Id,
     );
-    await expect(playerPage.getByRole('button', { name: 'View current match' })).toBeVisible();
-    const playerCard = matchCard(playerPage, playing.id);
-    await playerCard.locator('input[type="number"]').nth(0).fill('2');
-    await playerCard.locator('input[type="number"]').nth(1).fill('0');
-    await playerCard.getByRole('button', { name: 'Submit score for TO approval' }).click();
-    await expect(playerCard.getByRole('status')).toHaveText(
-      'Your report: 2 – 0 · Awaiting TO approval',
-    );
-    const pendingSnapshot = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
-    expect(pendingSnapshot.matches.find((match) => match.id === playing.id)!.status).toBe(
-      'playing',
-    );
-    const report = page.locator(`.ops-report[data-report-match-id=${JSON.stringify(playing.id)}]`);
-    await expect(report).toBeVisible();
-    await report.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(
-      page.getByRole('status').filter({ hasText: /^Player score approved$/ }),
+      playerPage.locator('#my-matches').getByRole('button', { name: 'Report score' }),
     ).toBeVisible();
+    await playerPage.getByRole('tab', { name: 'Matches', exact: true }).click();
+    const playerCard = matchCard(playerPage, playing.id);
+    await chooseScore(playerCard, 0, '2–0');
+    await playerCard.getByRole('button', { name: 'Confirm result' }).click();
+    await expect(playerCard.getByRole('status')).toHaveText(
+      'Your report: 2 – 0 · Confirmed result',
+    );
+    const recorded = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
+    expect(recorded.matches.find((m) => m.id === playing.id)).toMatchObject({
+      status: 'complete',
+      score1: 2,
+      score2: 0,
+    });
     await expect(playerCard).toContainText('Confirmed result: 2');
 
-    for (const message of [
-      'Rehearsal notice oldest',
-      'Rehearsal notice recent',
-      'Rehearsal notice newest',
-    ]) {
-      const response = await mutate(page.request, 'eventOps.announce', { planId, message });
-      expect(response.ok(), await response.text()).toBe(true);
-    }
+    await page.getByRole('tab', { name: 'Broadcast', exact: true }).press('Enter');
+    await expect(page.getByRole('heading', { name: 'Prizes', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Post announcement' })).toHaveCount(0);
     await page.goto(`/live/${planId}`);
     await expect(page.getByRole('heading', { name: plan!.name })).toBeVisible();
     await expect(page.locator('.app-nav')).toBeVisible();
@@ -164,8 +157,8 @@ test('rehearsal: two TOs, score approval, station safety, public board and OBS',
       'href',
       '/',
     );
-    await expect(page.locator('.event-announcements')).toContainText('Rehearsal notice newest');
-    await expect(page.locator('.event-announcements')).not.toContainText('Rehearsal notice oldest');
+    await expect(page.locator('.event-announcements')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Results', exact: true }).press('Enter');
     await expect(page.getByRole('heading', { name: 'Confirmed pool standings' })).toBeVisible();
     const downloadPromise = page.waitForEvent('download');
     await page
@@ -281,11 +274,14 @@ test('player score draft survives a station dispatch without changing its score 
     )!;
     const playerPage = await playerContext.newPage();
     await playerPage.goto(`/play/${planId}`);
-    await expect(playerPage.getByLabel('Show matches for')).toHaveAttribute('data-value', playerId);
+    await expect(playerPage.getByLabel('Find your matches')).toHaveAttribute(
+      'data-value',
+      playerId,
+    );
+    await playerPage.getByRole('tab', { name: 'Matches', exact: true }).click();
     const card = matchCard(playerPage, match.id);
-    await card.locator('input[type="number"]').nth(0).fill('2');
-    await card.locator('input[type="number"]').nth(1).fill('1');
-    const submit = card.getByRole('button', { name: 'Submit score for TO approval' });
+    await chooseScore(card, 0, '2–1');
+    const submit = card.getByRole('button', { name: 'Confirm result' });
     await expect(submit).toBeEnabled();
     await mutateData(page.request, 'eventOps.updateMatch', {
       matchId: match.id,
@@ -298,15 +294,17 @@ test('player score draft survives a station dispatch without changing its score 
     expect(
       await query<Report[]>(playerContext.request, 'eventOps.myReports', { planId }),
     ).toHaveLength(0);
-    await expect(card.locator('input[type="number"]').nth(0)).toHaveValue('2');
-    await expect(card.locator('input[type="number"]').nth(1)).toHaveValue('1');
+    await expect(card.getByRole('button', { name: '2–1', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await submit.click();
-    await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Awaiting TO approval');
+    await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Confirmed result');
     const reports = await query<Report[]>(playerContext.request, 'eventOps.myReports', { planId });
     expect(reports).toHaveLength(1);
     expect(reports[0]).toMatchObject({
       matchId: match.id,
-      status: 'pending',
+      status: 'approved',
       expectedRevision: match.revision,
     });
   } finally {
@@ -314,11 +312,7 @@ test('player score draft survives a station dispatch without changing its score 
   }
 });
 
-test('a rejected player score starts a new request even when its scores are unchanged', async ({
-  page,
-  browser,
-  baseURL,
-}) => {
+test('a recorded player score cannot be resubmitted', async ({ page, browser, baseURL }) => {
   await signIn(page.request, 'admin@smashclub.dev');
   const { planId, snapshot } = await freshOperations(page.request, 'rejected report');
   const playerContext = await browser.newContext({ baseURL });
@@ -334,36 +328,24 @@ test('a rejected player score starts a new request even when its scores are unch
     )!;
     const playerPage = await playerContext.newPage();
     await playerPage.goto(`/play/${planId}`);
-    await expect(playerPage.getByLabel('Show matches for')).toHaveAttribute('data-value', playerId);
+    await expect(playerPage.getByLabel('Find your matches')).toHaveAttribute(
+      'data-value',
+      playerId,
+    );
+    await playerPage.getByRole('tab', { name: 'Matches', exact: true }).click();
     const card = matchCard(playerPage, match.id);
-    await card.locator('input[type="number"]').nth(0).fill('2');
-    await card.locator('input[type="number"]').nth(1).fill('1');
-    await card.getByRole('button', { name: 'Submit score for TO approval' }).click();
-    await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Awaiting TO approval');
+    await chooseScore(card, 0, '2–1');
+    await card.getByRole('button', { name: 'Confirm result' }).click();
+    await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Confirmed result');
     const [first] = await query<Report[]>(playerContext.request, 'eventOps.myReports', { planId });
-    expect(first!.status).toBe('pending');
-    await mutateData(page.request, 'eventOps.reviewReport', {
-      reportId: first!.id,
-      approve: false,
+    expect(first!.status).toBe('approved');
+    await expect(card.getByRole('button', { name: /new report|different score/i })).toHaveCount(0);
+    const result = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
+    expect(result.matches.find((m) => m.id === match.id)).toMatchObject({
+      status: 'complete',
+      score1: 2,
+      score2: 1,
     });
-    await card.getByRole('button', { name: 'Start a new report', exact: true }).click();
-    // Deliberately do not edit either score: the new-attempt action must replace the request ID.
-    await expect(card.locator('input[type="number"]').nth(0)).toHaveValue('2');
-    await expect(card.locator('input[type="number"]').nth(1)).toHaveValue('1');
-    await card.getByRole('button', { name: 'Submit score for TO approval' }).click();
-    await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Awaiting TO approval');
-    const reports = await query<Report[]>(playerContext.request, 'eventOps.myReports', { planId });
-    expect(reports).toHaveLength(2);
-    expect(reports.find((report) => report.id === first!.id)!.status).toBe('rejected');
-    const pending = reports.find((report) => report.status === 'pending')!;
-    expect(pending).toBeTruthy();
-    expect(pending.id).not.toBe(first!.id);
-    expect(pending.requestId).not.toBe(first!.requestId);
-    expect(
-      (await query<Snapshot>(page.request, 'eventOps.snapshot', { planId })).matches.find(
-        (current) => current.id === match.id,
-      )!.status,
-    ).toBe('ready');
   } finally {
     await playerContext.close();
   }

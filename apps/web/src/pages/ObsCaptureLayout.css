@@ -279,6 +279,31 @@
   }
 }
 @media (orientation: landscape) and (max-height: 540px) {
+  /* Leave the camera label clear of the reporting QR on small OBS sources. */
+  .event-overlay[data-camera='large']
+    .broadcast-rail.has-guest-pass
+    > :is(.broadcast-club, .broadcast-identity, .broadcast-progress) {
+    padding-block: 0.8vh;
+  }
+  .event-overlay[data-camera='large'] > .broadcast-rail.has-guest-pass > .broadcast-guest-pass {
+    gap: 0;
+    padding-block: 0;
+  }
+  .event-overlay[data-camera='large'] .broadcast-guest-pass .guest-qr {
+    width: min(16vw, 26vh) !important;
+  }
+  .event-overlay[data-camera='large'] .broadcast-edition {
+    font-size: 9px;
+    line-height: 1.2;
+  }
+  .event-overlay[data-camera='large'] .broadcast-progress > span {
+    font: 600 9px/1 var(--display);
+    letter-spacing: normal;
+  }
+  .event-overlay[data-camera='large'] .broadcast-rail.has-guest-pass .broadcast-progress {
+    column-gap: var(--s1);
+    align-items: center;
+  }
   .event-overlay[data-camera='large'] .broadcast-guest-heading {
     justify-content: center;
   }

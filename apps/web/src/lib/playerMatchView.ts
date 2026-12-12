@@ -29,9 +29,9 @@ export function matchStation(data: PoolFlowData, match: PoolFlowMatch, recordedO
       name: active
         ? (data.stations.find((station) => station.id === match.stationId)?.name ??
           match.callLocation ??
-          'Any available ordinary setup')
+          null)
         : null,
-      call: active ? (match.called ? 'Called' : 'Playing now') : null,
+      call: active ? 'Playing now' : null,
     };
   }
   const queue = data.stationQueues?.find(
@@ -55,7 +55,7 @@ export function matchStation(data: PoolFlowData, match: PoolFlowMatch, recordedO
 export function matchStatus(data: PoolFlowData, match: PoolFlowMatch) {
   const presentation = matchPresentation(match);
   if (presentation.status) return presentation.status;
-  if (match.status === 'playing') return match.called ? 'Called' : 'Playing now';
+  if (match.status === 'playing') return 'Playing now';
   const call = matchStation(data, match).call;
   if (call) return call;
   if (match.status === 'ready')
@@ -129,7 +129,7 @@ export function guestVisibleMatches(data: PoolFlowData | undefined, filters: Gue
             : view === 'matches' || search
               ? (match.status === 'ready' ||
                   match.status === 'playing' ||
-                  ((disputeMode || scoreApprovalPolicy(data, match) !== 'review') &&
+                  ((disputeMode || ['event', 'pool'].includes(scoreApprovalPolicy(data, match))) &&
                     match.status === 'complete') ||
                   reportedIds.has(match.id)) &&
                 match.player1Id &&

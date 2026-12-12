@@ -4,6 +4,7 @@ import {
   recentResults,
   resultFingerprint,
   resultHeadline,
+  resultParts,
   verifiedResultCaption,
   type ResultMatch,
   type ResultNotice,
@@ -13,11 +14,9 @@ import './BroadcastResults.css';
 /** Entirely confined to the existing footer: no animation can cover gameplay. */
 export function BroadcastResults({
   matches,
-  announcement,
   recentScope,
 }: {
   matches: readonly ResultMatch[];
-  announcement: string;
   recentScope?: { matches: readonly ResultMatch[]; limit: number };
 }) {
   const previous = useRef<readonly ResultMatch[] | null>(null);
@@ -55,6 +54,7 @@ export function BroadcastResults({
     const timer = window.setTimeout(() => setQueue((old) => old.slice(1)), 8000);
     return () => window.clearTimeout(timer);
   }, [activeKey]);
+  const parts = match && resultParts(match);
   const recent = recentResults(recentScope?.matches ?? matches, recentScope?.limit);
   return (
     <div className="broadcast-results">
@@ -71,21 +71,24 @@ export function BroadcastResults({
         )}
       </div>
       <div className="broadcast-result-stage" aria-live="polite" aria-atomic="true">
-        {match && active ? (
+        {match && active && (
           <div
             className={`broadcast-result-flash ${active.kind === 'correction' ? 'is-correction' : ''}`}
             key={activeKey}
             data-testid="broadcast-result-notice"
           >
-            <span className="broadcast-result-stamp" aria-hidden="true">
-              ✦
-            </span>
             <div className="broadcast-result-label">
               <small>{active.kind === 'correction' ? 'SCORE UPDATE' : 'SET COMPLETE'}</small>
               <strong>{active.kind === 'correction' ? 'CORRECTED' : 'FINISHED'}</strong>
             </div>
             <div className="broadcast-result-copy">
-              <strong>{resultHeadline(match)}</strong>
+              {parts?.length === 3 ? (
+                <strong className="broadcast-result-score">
+                  <span>{parts[0]}</span> <span>{parts[1]}</span> <span>{parts[2]}</span>
+                </strong>
+              ) : (
+                <strong>{resultHeadline(match)}</strong>
+              )}
               <small>
                 {verifiedResultCaption(match) ??
                   `${match.division} / ${
@@ -95,20 +98,6 @@ export function BroadcastResults({
                   } · ${match.label}`}
               </small>
             </div>
-            <span className="broadcast-result-bars" aria-hidden="true">
-              {'///'}
-            </span>
-          </div>
-        ) : (
-          <div className="broadcast-floor">
-            {announcement && (
-              <>
-                <span>
-                  <strong>ANNOUNCEMENT</strong>
-                </span>
-                <p>{announcement}</p>
-              </>
-            )}
           </div>
         )}
       </div>

@@ -1,5 +1,13 @@
 import { Button } from './ui/Button';
-import { useEffect, useRef } from 'react';
+import {
+  preferenceKey,
+  readSeason,
+  type SeasonalMode,
+  Smashmas,
+  useSmashmas,
+} from '../lib/smashmas';
+import { LooseBulb, SmashmasSettings, Snow, Snowman } from './Smashmas';
+import { useState, useEffect, useRef } from 'react';
 import { Link, Outlet, useMatch, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { authClient, useCurrentUser } from '../lib/auth';
@@ -16,6 +24,28 @@ import {
   useScoreDraftOwner,
 } from '../lib/scoreDraftSession';
 import '../App.css';
+
+function SessionIcon({ exiting = false }: { exiting?: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={exiting ? 'M10 3H4v18h6' : 'M14 3h6v18h-6'} />
+      <path
+        className="session-arrow"
+        d={exiting ? 'M9 12h12m-5-5 5 5-5 5' : 'M2 12h13m-5-5 5 5-5 5'}
+      />
+    </svg>
+  );
+}
 
 /** App shell: top nav, routed content, footer. Also holds the global SSE
  *  subscription that keeps cached queries fresh across the whole app. */
@@ -45,6 +75,21 @@ export function Layout() {
     select: (state) => state.matches.some((match) => match.routeId === '/tournaments/$slug/live'),
   });
   const standaloneDisplay = /^\/(live|overlay)\/[^/]+\/?$/.test(pathname);
+  const [season, setSeason] = useState<SeasonalMode>(readSeason);
+  const festive =
+    useSmashmas(season) &&
+    !venueDisplay &&
+    !standaloneDisplay &&
+    !/^\/(admin|operate|guest|e)(\/|$)/.test(pathname);
+  const motion =
+    festive && /^\/(players|recaps|tournaments|head-to-head|changelog|$)/.test(pathname);
+  const taps = useRef(0);
+  const [burst, setBurst] = useState(false);
+  useEffect(() => {
+    if (!burst) return;
+    const timer = setTimeout(() => setBurst(false), 3200);
+    return () => clearTimeout(timer);
+  }, [burst]);
   const nav = useRef<HTMLElement>(null);
 
   /*
@@ -72,7 +117,13 @@ export function Layout() {
     return () => observer.disconnect();
   }, [standaloneDisplay]);
 
-  useEventSource('/api/live', (type) => {
+  // Event pages poll their own snapshots. An unrelated, long-lived club
+  // feed in each of those tabs can exhaust the browser's HTTP/1 connections
+  // and block the entire origin, including login and score submissions.
+  const clubFeed = /^\/(play|operate|live|overlay|login|guest|e)(\/|$)/.test(pathname)
+    ? null
+    : '/api/live';
+  useEventSource(clubFeed, (type) => {
     if (type === 'recompute_completed') {
       void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
       void queryClient.invalidateQueries({ queryKey: ['ratingHistory'] });
@@ -102,7 +153,7 @@ export function Layout() {
     );
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-smashmas={festive || undefined}>
       {/* The nav is sticky and, on a phone, two rows deep — so a keyboard user
           reaching the board should not have to walk it on every route change. */}
       <a href="#main" className="skip-link">
@@ -111,8 +162,17 @@ export function Layout() {
 
       <nav className="app-nav" ref={nav}>
         {/* The event screens and site navigation share the Nemesis mark. */}
-        <Link to="/" className="logo">
-          <NemesisMark /> Smash Club
+        <Link
+          to="/"
+          className="logo"
+          onClick={() => {
+            if (motion && ++taps.current === 5) {
+              taps.current = 0;
+              setBurst(true);
+            }
+          }}
+        >
+          <NemesisMark festive={festive} /> Smash Club
         </Link>
         <div className="nav-links">
           <Link
@@ -156,30 +216,57 @@ export function Layout() {
                     and `display: none` would leave the link nameless. */}
                 <span className="user-chip-name">{userName}</span>
               </Link>
-              <Button size="small" type="button" onClick={() => void signOut()}>
-                Sign out
+              <Button
+                variant="plain"
+                className="nav-action"
+                aria-label="Sign out"
+                onClick={() => void signOut()}
+              >
+                <SessionIcon exiting /> <span className="session-label">Sign out</span>
               </Button>
             </>
           ) : (
-            <Button asChild size="small">
+            <Button asChild variant="plain" className="nav-action">
               <Link to="/login" search={signInTarget ?? {}}>
-                Sign in
+                <SessionIcon /> <span>Sign in</span>
               </Link>
             </Button>
           )}
         </div>
       </nav>
+      {festive && (
+        <span className="smashmas-lights" data-twinkle={motion || undefined}>
+          {motion && <LooseBulb />}
+        </span>
+      )}
 
       <main className="app-main" id="main" tabIndex={-1}>
-        <Outlet />
+        <Smashmas.Provider value={festive}>
+          <Outlet />
+        </Smashmas.Provider>
       </main>
+      {motion && <Snow key={String(burst)} burst={burst} />}
 
       <footer className="app-footer">
+        {motion && <Snowman />}
         <span>Smash Club</span>
         <div className="app-footer-links">
           <Link to="/changelog">Changelog</Link>
           {/* Venue CSS hides the footer, but dialog content is portalled outside it. */}
           {!venueDisplay && <FeedbackDialog />}
+          {!venueDisplay && (
+            <SmashmasSettings
+              mode={season}
+              change={(value) => {
+                setSeason(value);
+                try {
+                  localStorage.setItem(preferenceKey, value);
+                } catch {
+                  /* Session only. */
+                }
+              }}
+            />
+          )}
         </div>
         {/* The build this page was served from, so "is prod actually on the
             new image?" is answerable without kubectl. */}

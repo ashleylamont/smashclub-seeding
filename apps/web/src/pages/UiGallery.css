@@ -26,7 +26,7 @@
 }
 .ui-swatches {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: var(--s3);
 }
 .ui-swatches > div {
@@ -40,6 +40,7 @@
 }
 .ui-swatch {
   min-height: var(--s7);
+  border-radius: var(--r2);
   border: 1px solid var(--border-strong);
 }
 @media (max-width: 700px) {

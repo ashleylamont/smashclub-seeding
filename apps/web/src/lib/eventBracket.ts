@@ -14,7 +14,20 @@ export function liveBracketFeeds(match: LiveMatch): BracketFeed[] {
     return id ? [{ matchId: id, side, outcome }] : [];
   });
 }
-export function liveBracketSide(match: LiveMatch, side: 0 | 1, labels: Map<string, string>) {
+/** A known no contest supplies neither a winner nor a loser to the next round. */
+export function bracketFeedLabels(matches: readonly LiveMatch[]) {
+  return new Map(
+    matches.map((match) => [
+      match.id,
+      matchPresentation(match).kind === 'no-contest' ? null : match.label,
+    ]),
+  );
+}
+export function liveBracketSide(
+  match: LiveMatch,
+  side: 0 | 1,
+  labels: ReadonlyMap<string, string | null>,
+) {
   const id = side === 0 ? match.player1Id : match.player2Id;
   const name = side === 0 ? match.player1Name : match.player2Name;
   if (id) return name || 'Player';
@@ -24,6 +37,7 @@ export function liveBracketSide(match: LiveMatch, side: 0 | 1, labels: Map<strin
   const qualifier = side === 0 ? match.player1Qualifier : match.player2Qualifier;
   if (qualifier) return qualifierLabel(qualifier);
   const feed = liveBracketFeeds(match).find((item) => item.side === side);
+  if (feed && labels.get(feed.matchId) === null) return 'No entrant';
   return feed
     ? `${feed.outcome === 'loser' ? 'Loser' : 'Winner'} of ${labels.get(feed.matchId) ?? 'previous match'}`
     : 'To be decided';
@@ -42,7 +56,7 @@ export function liveBracketStatus(match: LiveMatch, recordedOnly = false) {
     return match.outcome === 'forfeit' ? 'Forfeit' : 'Final result';
   }
   if (recordedOnly) return matchPresentation(match, true).status ?? 'No result recorded';
-  if (match.status === 'playing') return match.called ? 'Called' : 'Playing now';
+  if (match.status === 'playing') return 'Playing now';
   if (match.qualificationBlocks?.some((source) => source.status === 'review_pending'))
     return 'Qualification under review';
   if (
@@ -53,7 +67,7 @@ export function liveBracketStatus(match: LiveMatch, recordedOnly = false) {
     return 'Waiting for qualifiers';
   if (match.bracketLane === 'reset' && match.status === 'blocked') return 'If needed';
   if (match.status !== 'blocked') return 'Upcoming';
-  return match.placement ? 'Waiting for earlier matches' : 'Waiting for feeders';
+  return 'Waiting for earlier matches';
 }
 export function liveBracketWinner(match: LiveMatch, id: string | null) {
   return Boolean(id && match.status === 'complete' && match.winnerId === id);

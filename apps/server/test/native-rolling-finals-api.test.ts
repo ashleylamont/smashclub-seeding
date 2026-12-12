@@ -278,26 +278,21 @@ describe('rolling finals through the standard native API', () => {
       }),
     ).rejects.toThrow(/Finals already use/);
     const profile = { ...nativeAdmin, id: 'rolling-dispute-attendee', role: 'user' as const };
-    const report = await caller(profile).eventOps.reportScore({
-      matchId: consumed.id,
-      expectedRevision: consumed.revision,
-      requestId: 'accepted-consumed-dispute',
-      score1: 0,
-      score2: 2,
-      outcome: 'played',
-    });
-    expect(report.status).toBe('pending');
-    const overview = await caller().eventOps.overview({ planId });
-    const pendingOrder =
-      'poolOrders' in overview
-        ? overview.poolOrders?.find((order) => order.poolId === consumed.poolId)
-        : undefined;
-    expect(pendingOrder?.status).toBe('review_pending');
-    expect(pendingOrder).not.toHaveProperty('plannerConfirmation');
+    await expect(
+      caller(profile).eventOps.reportScore({
+        matchId: consumed.id,
+        expectedRevision: consumed.revision,
+        requestId: 'accepted-consumed-dispute',
+        score1: 0,
+        score2: 2,
+        outcome: 'played',
+      }),
+    ).rejects.toThrow(/already recorded/);
+    expect((await live.state(planId)).reports.some((r) => r.isDispute)).toBe(false);
     expect((await live.state(planId)).matches.find((m) => m.id === actual.id)!.winnerId).toBe(
       actual.winnerId,
     );
-    await caller().eventOps.reviewReport({ reportId: report.id, approve: false });
+
     expect(
       (await live.state(planId)).pools.find((p) => p.id === actual.player1Qualifier!.poolId)!.order,
     ).toBeTruthy();

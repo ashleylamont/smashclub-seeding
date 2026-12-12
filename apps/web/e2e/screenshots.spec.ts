@@ -112,12 +112,12 @@ test.describe('page screenshots', () => {
         // Player page: follow the top-ranked player from the leaderboard.
         await page.goto('/');
         await settle(page);
-        const playerLink = page.locator('a[href^="/players/"]').first();
-        if (await playerLink.count()) {
-          await playerLink.click();
-          await expect(page).toHaveURL(/\/players\//);
-          await capture(page, `player-${viewport.label}-${scheme}`);
-        }
+        const playerLink = page.locator('.board-link[href^="/players/"]').first();
+        await expect(playerLink).toBeVisible();
+        await playerLink.click();
+        await expect(page).toHaveURL(/\/players\//);
+        await expect(page.locator('.profile-name')).toBeVisible();
+        await capture(page, `player-${viewport.label}-${scheme}`);
 
         // Tournament detail, preferring the live one.
         await page.goto('/tournaments');

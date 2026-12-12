@@ -1,30 +1,22 @@
+import { SmashmasTerm } from '../components/SmashmasExtras';
+import { SmashmasGift } from '../components/Smashmas';
 import { Select, SelectItem } from '../components/ui/Select';
 import { Button } from '../components/ui/Button';
 import { Disclosure } from '../components/ui/Disclosure';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import {
-  Area,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { trpc } from '../lib/trpc';
 import { authClient, useMyClaims } from '../lib/auth';
 import { mainCharactersAnchor } from '../lib/profileClaim';
 import type { PlayerData, PlayerEventView, PlayerMatchLogEntry } from '../lib/apiTypes';
 import { CharacterIcons } from '../components/CharacterIcons';
-import { PlayerRatingNight } from '../components/PlayerRatingNight';
+import { ProfileProgression } from '../components/ProfileProgression';
 import { PlayerMatchLog } from '../components/PlayerMatchLog';
 import { CrowdPickHistory } from '../components/PublicCrowdPicks';
 import { usePublicPickHistory } from '../lib/publicCrowdPicks';
 import { InfoTip } from '../components/InfoTip';
-import { formatDate, formatUtcDayKey, tierClass } from '../lib/format';
+import { formatDate, leagueLabel, tierClass } from '../lib/format';
 import './PlayerPage.css';
 
 export function PlayerPage() {
@@ -57,14 +49,122 @@ export function PlayerPage() {
   return <PlayerProfile data={query.data as PlayerData} />;
 }
 
-function hasRevisedEstimate({
+function PlayerHeader({
+  player,
   rating,
-  revised,
+  linkToLog,
+}: Pick<PlayerData, 'player' | 'rating'> & { linkToLog: boolean }) {
+  return (
+    <header className="profile-header">
+      <div className="profile-identity">
+        <p className="eyebrow">{rating ? `Published rank #${rating.rank}` : 'Unrated'}</p>
+        <div className="profile-byline">
+          <h1 className="profile-name">
+            {player.name}
+            {player.verified && (
+              <span className="verified-badge" title="Verified — claimed by their owner">
+                {' '}
+                ✓
+              </span>
+            )}
+          </h1>{' '}
+          {player.characters.length > 0 && (
+            <div className="profile-characters">
+              <CharacterIcons slugs={player.characters} size="lg" />
+            </div>
+          )}
+          <SmashmasGift key={player.id} playerId={player.id} />
+        </div>
+        {(player.companyName || player.companyCode || rating) && (
+          <p className="muted profile-company">
+            {player.companyName ?? player.companyCode}
+            {rating && (
+              <span className={`chip ${tierClass(rating.league)}`}>
+                {leagueLabel(rating.league)}
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+      <div className="ui-actions profile-actions">
+        <ProfileAccountAction player={player} />
+        {linkToLog && <a href="#match-log">Match log ↓</a>}
+        <Button asChild size="small">
+          <Link to="/head-to-head" search={{ first: player.id }}>
+            Compare head to head
+          </Link>
+        </Button>
+      </div>
+
+      {/* The headline figure is the ranked number — the club rating — because
+            a profile that led with a figure the board does not rank on just
+            looks like the board is wrong. The skill estimate it is built from
+            sits below it, and the deduction, if any, beside that. */}
+      {rating && (
+        <div className="profile-headline">
+          <span className="headline-label">
+            Club rating
+            <InfoTip label="Club rating" align="end">
+              Rankings use club rating. It subtracts any attendance penalty from the skill estimate.
+            </InfoTip>
+          </span>
+          <span className="headline-value num">{rating.clubRating.toFixed(0)}</span>
+          <span className="headline-band num">
+            skill {rating.skillRating.toFixed(0)} ± {rating.skillSd.toFixed(0)}
+            {rating.activityPenalty > 0 && (
+              <span className="headline-penalty"> · −{rating.activityPenalty.toFixed(0)} away</span>
+            )}
+          </span>
+        </div>
+      )}
+    </header>
+  );
+}
+
+function FrequentOpponents({
+  matches,
+  playerId,
 }: {
-  rating: number | null;
-  revised: number | null;
+  matches: PlayerEventView[];
+  playerId: string;
 }) {
-  return revised !== null && (rating === null || Math.abs(revised - rating) >= 1);
+  const records = new Map<string, { name: string; wins: number; losses: number }>();
+  for (const match of [...matches].reverse()) {
+    const { opponentPlayerId: id, opponentName: name } = match;
+    const won = match.currentWon ?? match.won;
+    if (!id || !name || id === playerId || won == null) continue;
+    const record = records.get(id) ?? { name, wins: 0, losses: 0 };
+    if (won) record.wins++;
+    else record.losses++;
+    records.set(id, record);
+  }
+  if (!records.size) return null;
+  const mostPlayed = [...records]
+    .sort(([, a], [, b]) => b.wins + b.losses - (a.wins + a.losses))
+    .slice(0, 3);
+  return (
+    <section className="profile-opponents">
+      <div className="profile-recent-heading">
+        <h2>
+          <SmashmasTerm festive="Snowball rivals">Most played</SmashmasTerm>
+        </h2>
+        <span className="muted">Singles · W–L</span>
+      </div>
+      <ol>
+        {mostPlayed.map(([id, record]) => (
+          <li key={id}>
+            <Link to="/head-to-head" search={{ first: playerId, second: id }}>
+              <strong>{record.name}</strong>
+              <span className="num">
+                {record.wins}–{record.losses}
+              </span>
+              <span aria-hidden="true">↗</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 function PlayerProfile({ data }: { data: PlayerData }) {
@@ -72,45 +172,6 @@ function PlayerProfile({ data }: { data: PlayerData }) {
   const publicPicks = usePublicPickHistory({ playerId: player.id }, data.crowdPicks !== undefined);
   // The server types these rows loosely (Record<string, unknown>); see PlayerEventView.
   const events = data.events as unknown as PlayerEventView[];
-  const chartData = useMemo(() => {
-    const attendedNights = new Map<string, PlayerEventView>();
-    for (const event of events)
-      attendedNights.set(event.tournamentDate?.slice(0, 10) ?? event.tournamentId, event);
-    const points = nights?.length
-      ? nights.map((night) => ({
-          ...night,
-          date: formatUtcDayKey(night.eventKey),
-          tournament: attendedNights.get(night.eventKey)?.tournamentName ?? 'Club night',
-        }))
-      : [...attendedNights.values()].map((event) => ({
-          ...event,
-          date: formatDate(event.tournamentDate),
-          tournament: event.tournamentName,
-          played: true,
-        }));
-    return points.map((point, idx) => ({
-      idx: idx + 1,
-      tournament: point.tournament,
-      date: point.date,
-      played: point.played,
-      rating: point.postRating,
-      band:
-        point.postRating === null || point.postRd === null
-          ? null
-          : [point.postRating - 2 * point.postRd, point.postRating + 2 * point.postRd],
-      rd: point.postRd,
-      revised: point.revisedRating,
-    }));
-  }, [events, nights]);
-
-  /**
-   * Only draw the hindsight series when it actually disagrees somewhere —
-   * right after a recompute of a fresh night the two coincide, and a dashed
-   * line perfectly under the solid one is noise.
-   */
-  const showRevised = chartData.some(hasRevisedEstimate);
-  const hasUnavailableEstimate = chartData.some((point) => point.rating === null);
-
   const ratedMatches = useMemo(() => events.filter((e) => !e.isDecay), [events]);
   const singlesMatches = useMemo(
     () => ratedMatches.filter((event) => event.competitionFormat !== 'doubles'),
@@ -137,12 +198,13 @@ function PlayerProfile({ data }: { data: PlayerData }) {
   );
   const effectiveStage = hasBothStages ? stageFilter : 'all';
   const wins = ratedMatches.filter((e) => e.won).length;
-  const winRate = ratedMatches.length > 0 ? ((wins / ratedMatches.length) * 100).toFixed(0) : null;
+  const recentSingles = singlesMatches.slice(-3).reverse();
 
   const confidenceExplainer = useMemo(() => {
     if (!rating) return 'No rated match history yet.';
+    const count = (n: number, label: string) => `${n} ${label}${n === 1 ? '' : 's'}`;
     const parts: string[] = [
-      `${rating.tournamentCount} bracket(s), ${rating.uniqueOpponentCount} unique opponent(s), ${rating.matchCount} set(s).`,
+      `${count(rating.tournamentCount, 'bracket')}, ${count(rating.uniqueOpponentCount, 'unique opponent')}, ${count(rating.matchCount, 'set')}.`,
     ];
     if (rating.rookieRatio > 0) {
       parts.push(`${(rating.rookieRatio * 100).toFixed(0)}% of sets in rookie brackets.`);
@@ -214,71 +276,39 @@ function PlayerProfile({ data }: { data: PlayerData }) {
 
   return (
     <div className="player-page">
-      <header className="profile-header">
-        <div className="profile-identity">
-          <p className="eyebrow">
-            {rating ? `Published rank #${rating.rank}` : 'Unrated'}
-            {player.companyCode ? ` · ${player.companyCode}` : ''}
-          </p>
-          <h1 className="profile-name">
-            {player.name}
-            {player.verified && (
-              <span className="verified-badge" title="Verified — claimed by their owner">
-                {' '}
-                ✓
-              </span>
-            )}
-          </h1>
-          <p className="muted profile-company">
-            {player.companyName ?? player.companyCode ?? 'No company'}
-            {rating && (
-              <>
-                {' · '}
-                <span className={`chip ${tierClass(rating.league)}`}>{rating.league}</span>
-              </>
-            )}
-          </p>
-          {player.characters.length > 0 && (
-            <div className="profile-characters">
-              <CharacterIcons slugs={player.characters} size="lg" />
-            </div>
-          )}
-          <div className="ui-actions profile-actions">
-            <ProfileAccountAction player={player} />
-            <Button asChild size="small">
-              <Link to="/head-to-head" search={{ first: player.id }}>
-                Compare head to head
-              </Link>
-            </Button>
-          </div>
-        </div>
+      <PlayerHeader
+        player={player}
+        rating={rating}
+        linkToLog={matchCount > 0 && recentSingles.length === 0}
+      />
 
-        {/* The headline figure is the ranked number — the club rating — because
-            a profile that led with a figure the board does not rank on just
-            looks like the board is wrong. The skill estimate it is built from
-            sits below it, and the deduction, if any, beside that. */}
-        {rating && (
-          <div className="profile-headline">
-            <span className="headline-label">
-              Club rating
-              <InfoTip label="Club rating" align="end">
-                Rankings use club rating. It subtracts any attendance penalty from the skill
-                estimate.
-              </InfoTip>
-            </span>
-            <span className="headline-value num">{rating.clubRating.toFixed(0)}</span>
-            <span className="headline-band num">
-              skill {rating.skillRating.toFixed(0)} ± {rating.skillSd.toFixed(0)}
-              {rating.activityPenalty > 0 && (
-                <span className="headline-penalty">
-                  {' '}
-                  · −{rating.activityPenalty.toFixed(0)} away
-                </span>
-              )}
-            </span>
-          </div>
-        )}
-      </header>
+      <ProfileProgression key={player.id} nights={nights} events={events} />
+      {recentSingles.length > 0 && (
+        <div className="profile-sets">
+          <section className="profile-recent" aria-label="Recent play">
+            <div className="profile-recent-heading">
+              <h2>Recent singles</h2>
+              <a href="#match-log">Match log ↓</a>
+            </div>
+            <ol>
+              {recentSingles.map((event) => {
+                const won = event.currentWon ?? event.won;
+                return (
+                  <li key={event.seq}>
+                    <span className="profile-recent-date">{formatDate(event.tournamentDate)}</span>
+                    <strong>{event.opponentName ?? 'Unknown opponent'}</strong>
+                    <span className={won == null ? 'muted' : won ? 'result-win' : 'result-loss'}>
+                      {won == null ? '—' : won ? 'W' : 'L'}
+                      {event.forfeit ? ' · Forfeit' : event.score ? ` · ${event.score}` : ''}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+          <FrequentOpponents matches={singlesMatches} playerId={player.id} />
+        </div>
+      )}
 
       <dl className="profile-stats">
         <div className="stat">
@@ -301,7 +331,7 @@ function PlayerProfile({ data }: { data: PlayerData }) {
             {rating ? `${rating.wins}–${rating.losses}` : `${wins}–${ratedMatches.length - wins}`}
           </dd>
           <dd className="stat-detail">
-            {winRate != null ? `${winRate}% of rated sets won` : 'No rated sets played'}
+            {ratedMatches.length ? 'Rated wins and losses' : 'No rated sets played'}
           </dd>
         </div>
         <div className="stat">
@@ -363,106 +393,6 @@ function PlayerProfile({ data }: { data: PlayerData }) {
         </section>
       )}
 
-      {rating?.isProvisional && (
-        <p className="banner banner-info provisional-note">
-          Your rating stays provisional until you meet the minimums for rated sets and club nights
-          and play at least one rated set in a main bracket. Rookie sets count toward the minimums.
-        </p>
-      )}
-
-      {nights?.length > 0 && <PlayerRatingNight key={player.id} nights={nights} />}
-
-      {chartData.length > 0 && (
-        <section className="section rating-chart">
-          <h3>Rating history</h3>
-          <p className="muted chart-caption">
-            {nights?.length
-              ? 'WHR estimates include club nights the player missed.'
-              : 'WHR estimate after each played club night.'}{' '}
-            The shaded band is ±2 standard deviations.
-            {showRevised && ' The dashed line shows the current fit’s revised historical estimate.'}
-            {hasUnavailableEstimate && ' Gaps show unavailable night estimates.'}
-          </p>
-          <ResponsiveContainer width="100%" height={320}>
-            <ComposedChart data={chartData} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
-              <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-              <XAxis
-                dataKey="idx"
-                tick={{ fill: 'var(--text-soft)', fontSize: 11 }}
-                stroke="var(--border-strong)"
-                tickLine={false}
-              />
-              <YAxis
-                domain={['auto', 'auto']}
-                tick={{ fill: 'var(--text-soft)', fontSize: 11 }}
-                stroke="var(--border-strong)"
-                tickLine={false}
-                width={48}
-              />
-              <Tooltip
-                filterNull={false}
-                content={({ active, payload }) => {
-                  if (!active || !payload || payload.length === 0) return null;
-                  const d = payload[0]!.payload as (typeof chartData)[number];
-                  return (
-                    <div className="custom-tooltip" role="status">
-                      <p className="tooltip-label">{d.tournament}</p>
-                      <p>
-                        {d.date}
-                        {!d.played && ' · No rated sets'}
-                      </p>
-                      {d.rating === null || d.rd === null ? (
-                        <p>Night estimate unavailable.</p>
-                      ) : (
-                        <p className="num">
-                          {d.rating.toFixed(0)} ± {d.rd.toFixed(0)}
-                        </p>
-                      )}
-                      {showRevised && d.revised !== null && hasRevisedEstimate(d) && (
-                        <p className="num">now revised to {d.revised.toFixed(0)}</p>
-                      )}
-                    </div>
-                  );
-                }}
-              />
-              {/* Band first so the line draws over it. */}
-              <Area
-                dataKey="band"
-                stroke="none"
-                fill="var(--series-1)"
-                fillOpacity={0.16}
-                isAnimationActive={false}
-                name="±2 SD"
-              />
-              <Line
-                type="monotone"
-                dataKey="rating"
-                stroke="var(--series-1)"
-                strokeWidth={2}
-                dot={hasUnavailableEstimate ? { r: 2 } : false}
-                isAnimationActive={false}
-                name="Night estimate"
-              />
-              {/* Hindsight: what the current fit says this player's skill was
-                  on each night, given everything played since. Dashed and
-                  alongside the prefix estimate. */}
-              {showRevised && (
-                <Line
-                  type="monotone"
-                  dataKey="revised"
-                  stroke="var(--series-2)"
-                  strokeWidth={1.5}
-                  strokeDasharray="5 4"
-                  dot={false}
-                  isAnimationActive={false}
-                  name="Hindsight"
-                />
-              )}
-            </ComposedChart>
-          </ResponsiveContainer>
-        </section>
-      )}
-
       {data.doublesResults?.length > 0 && (
         <section className="section">
           <h2>Doubles results</h2>
@@ -492,7 +422,7 @@ function PlayerProfile({ data }: { data: PlayerData }) {
           </div>
         </section>
       )}
-      <section className="section match-history">
+      <section id="match-log" tabIndex={-1} className="section match-history">
         <h3>
           Match log (
           {effectiveStage === 'all'

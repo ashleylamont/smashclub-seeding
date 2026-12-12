@@ -139,8 +139,11 @@ export function BroadcastSidebarControls({
         />
         Show score-reporting QR on this source
       </label>
-      {sidebar.guestQr && qrUnavailable && (
-        <p className="muted">QR unavailable. Check Guest score reporting in the event settings.</p>
+      {(!sidebar.guestQr || qrUnavailable) && (
+        <p className="muted">
+          {sidebar.guestQr && 'Guest reporting is unavailable. '}
+          Intermission codes open the public event page.
+        </p>
       )}
     </section>
   );

@@ -163,9 +163,9 @@ for (const theme of ['dark', 'light'] as const)
       await expect(draw.getByRole('article', { name: 'Semi-final 1: Bye' })).toContainText(
         second!.name,
       );
-      await expect(draw.getByRole('article', { name: 'Final: Waiting for feeders' })).toContainText(
-        'Winner of Semi-final 2',
-      );
+      await expect(
+        draw.getByRole('article', { name: 'Final: Waiting for earlier matches' }),
+      ).toContainText('Winner of Semi-final 2');
       await expect(draw.locator('path[data-feed-to="final"]')).toHaveCount(2);
       await expect(
         page.getByRole('region', { name: 'lower championship bracket preview' }),

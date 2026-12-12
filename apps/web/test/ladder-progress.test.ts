@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TournamentPipeline } from '@smashclub/shared';
 import type { LiveMatch } from '../src/lib/eventDisplay';
 import {
+  placementStakes,
   ladderFinalGroups,
   ladderGroupBoundaries,
   ladderRoundColumns,
@@ -154,4 +155,13 @@ describe('ladder progress from public draw facts', () => {
     expect(next?.rows.every((row) => !row.id)).toBe(true);
     expect(final?.rows.every((row) => !row.id)).toBe(true);
   });
+});
+
+it('labels tied placement sets, offsets later brackets and skips incomplete draws', () => {
+  expect(placementStakes(4, 1)).toBe('3rd / 4th place');
+  expect(placementStakes(8, 2)).toBe('Winners tie for 5th · Losers tie for 7th');
+  expect(placementStakes(16, 4)).toBe('Winners tie for 9th · Losers tie for 13th');
+  expect(placementStakes(8, 2, 9)).toBe('Winners tie for 13th · Losers tie for 15th');
+  expect(placementStakes(4, 1, 33)).toBe('35th / 36th place');
+  expect(placementStakes(8, 1)).toBeUndefined();
 });

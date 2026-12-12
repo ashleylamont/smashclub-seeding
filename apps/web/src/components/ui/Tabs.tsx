@@ -1,27 +1,54 @@
 import * as Primitive from '@radix-ui/react-tabs';
 import { useEffect, useRef, type ComponentProps } from 'react';
 
+/** Only move the strip, so opening a deep link keeps the page at its own scroll position. */
+function revealSelectedTab(strip?: HTMLElement | null) {
+  if (!strip) return;
+  const showOverflow = () => {
+    strip.toggleAttribute('data-more-start', strip.scrollLeft > 1);
+    strip.toggleAttribute(
+      'data-more-end',
+      strip.scrollWidth - strip.clientWidth - strip.scrollLeft > 1,
+    );
+  };
+  const reveal = () => {
+    showOverflow();
+    const active = strip.querySelector<HTMLElement>(
+      '.ui-tab:is([data-state="active"], [aria-current="page"], [aria-current="step"])',
+    );
+    if (!active) return;
+    const left = active.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    if (left < 0 || left + active.offsetWidth > strip.clientWidth) {
+      strip.scrollTo({ left: Math.max(0, strip.scrollLeft + left - 8), behavior: 'auto' });
+    }
+  };
+  reveal();
+  const observer = new ResizeObserver(reveal);
+  observer.observe(strip);
+  strip.addEventListener('scroll', showOverflow, { passive: true });
+  return () => {
+    observer.disconnect();
+    strip.removeEventListener('scroll', showOverflow);
+  };
+}
+
+/** Keep the current route or planner step visible without changing link or button semantics. */
+export function TabNavigation({
+  activeKey,
+  className = '',
+  ...props
+}: ComponentProps<'nav'> & { activeKey: string }) {
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => revealSelectedTab(strip.current), [activeKey]);
+  return <nav {...props} ref={strip} className={`ui-tab-list ${className}`} />;
+}
+
 export function Tabs(props: ComponentProps<typeof Primitive.Root>) {
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const strip = root.current?.querySelector<HTMLElement>('.ui-tab-list');
-    const active = strip?.querySelector<HTMLElement>('[data-state="active"]');
-    if (!strip || !active) return;
-    const revealActive = () => {
-      const left =
-        active.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
-      if (
-        left < strip.scrollLeft ||
-        left + active.offsetWidth > strip.scrollLeft + strip.clientWidth
-      ) {
-        strip.scrollTo({ left: Math.max(0, left - 8), behavior: 'auto' });
-      }
-    };
-    revealActive();
-    const observer = new ResizeObserver(revealActive);
-    observer.observe(strip);
-    return () => observer.disconnect();
-  }, [props.value]);
+  useEffect(
+    () => revealSelectedTab(root.current?.querySelector<HTMLElement>('.ui-tab-list')),
+    [props.value],
+  );
   return <Primitive.Root activationMode="manual" {...props} ref={root} />;
 }
 

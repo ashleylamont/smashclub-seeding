@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 150" width="720" height="150">
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#0c3337"/><stop offset=".56" stop-color="#307474"/><stop offset="1" stop-color="#f49c83"/>
+    </linearGradient>
+    <radialGradient id="haze">
+      <stop stop-color="#ffd28c" stop-opacity=".65"/><stop offset="1" stop-color="#ffe3ae" stop-opacity="0"/>
+    </radialGradient>
+    <path id="fir" d="M0 0l-6 17 3-1-7 14 5-2-9 17 11-3v8h6v-8l11 3-9-17 5 2-7-14 3 1z"/>
+    <path id="spark" d="M0-6L1-1 5 0 1 1 0 6-1 1-5 0-1-1Z" fill="#ffedc2"/>
+    <pattern id="stars" width="137" height="72" patternUnits="userSpaceOnUse">
+      <path stroke="#edfff7" stroke-width="1.7" stroke-linecap="round" d="M11 14h0m46 17h0m28-24h0m35 43h0M21 60h0"/>
+      <path stroke="#ffc87e" stroke-width="2" stroke-linecap="round" d="M41 8h0M84 51h0M127 22h0"/>
+    </pattern>
+    <g id="copse">
+      <use href="#fir"/><use href="#fir" transform="translate(12 15) scale(.7)"/>
+      <use href="#fir" transform="translate(21 -13) scale(1.3)"/>
+      <use href="#fir" transform="translate(38 5) scale(.9)"/>
+      <use href="#fir" transform="translate(57 -4) scale(1.1)"/>
+    </g>
+    <pattern id="wood" width="72" height="70" patternUnits="userSpaceOnUse">
+      <use href="#copse" y="14" fill="#16484a"/>
+    </pattern>
+  </defs>
+  <path fill="url(#dusk)" d="M0 0h720v150H0z"/>
+  <path fill="url(#stars)" d="M0 0h720v120H0z"/>
+  <circle cx="497" cy="54" r="110" fill="url(#haze)"/>
+  <circle cx="497" cy="54" r="28" fill="#ffe2a5"/>
+  <use href="#spark" x="413" y="28"/><use href="#spark" x="638" y="31"/>
+  <use href="#spark" x="313" y="52"/><use href="#spark" x="565" y="17"/>
+  <path fill="#61898d" d="M0 125L218 38l62 39 51-22 77 36 66-32 59 17 82-42 105 43v73H0Z"/>
+  <path fill="#37616b" d="M0 140l217-64 72 20 80-61 57 48 30-4 35 19 82-56 34 18 68-53 45 38v105H0Z"/>
+  <path fill="#d0e6db" d="M322 71l47-36 47 40-33-18 1 8-17-14-22 23 6-14zM539 65l34-23 22 12-16 1-8-5-10 13 2-8zM607 60l68-53 45 38-40-21 5 16-17-14-37 35 8-17z"/>
+  <path fill="#27515b" d="M369 35l-2 16-22 23 6-14-56 34zM675 7l-7 19-37 35 8-17z"/>
+  <path fill="#16484a" d="M0 132l209-51 146 33 113-13 103-19 64 7 85-37v98H0z"/>
+  <path fill="url(#wood)" d="M0 70h720v60H0z"/>
+  <path fill="#9ec9c8" d="M0 147Q245 89 412 116T720 85v65H0z"/>
+  <path fill="#e0efdf" d="M270 150Q474 113 720 102v48z"/>
+  <path fill="#7badb2" d="M456 150l110-25 76 1-58 6 45 18z"/>
+  <g transform="translate(534 79)">
+    <path fill="#47242b" d="M55-5h9v24h-9zM3 20h83v27H3z"/>
+    <path fill="#a24035" d="M2 23L25 1l24 23v23H2z"/>
+    <path fill="#291e29" d="M-4 25L25-4h43l26 29H45L25 5 5 25z"/>
+    <path fill="#dbeedf" d="M-6 24L23-7h46l25 28-45-1L25 0 0 25zM53-9h13v5H53z"/>
+    <path fill="#ffca58" d="M10 28h9v10h-9zM30 28h9v10h-9zM57 29h19v9H57z"/>
+    <path stroke="#a34d35" d="M66 29v9M57 33h19M10 33h9M30 33h9"/>
+    <circle fill="#ffdd72" cx="25" cy="16" r="4"/>
+    <circle cx="45" cy="32" r="58" fill="url(#haze)" opacity=".45"/>
+    <path fill="#fff3cc" opacity=".56" d="M57-12c18-13-22-9-8-22 10-9-3-13-17-13 24-4 34 4 25 14-8 8 23 10 0 21"/>
+  </g>
+  <g fill="#0d3938">
+    <use href="#copse" transform="translate(305 68) scale(1.4)"/>
+    <use href="#copse" transform="translate(391 94) scale(.9)"/>
+    <use href="#copse" transform="translate(654 52) scale(1.9)"/>
+    <use href="#fir" transform="translate(638 69) scale(1.25)"/>
+  </g>
+  <path fill="#092c2e" d="M0 70Q322 108 478 150H0zM560 150l160-34v34z"/>
+  <g fill="#092c2e">
+    <use href="#copse" transform="translate(225 34) scale(2.2)"/>
+    <use href="#fir" transform="translate(395 74) scale(1.6)"/>
+    <use href="#fir" transform="translate(695 13) scale(2.8)"/>
+  </g>
+</svg>

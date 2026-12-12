@@ -47,10 +47,10 @@ for (const theme of ['dark', 'light'] as const) {
       fixture.responses['eventOps.snapshot'] = poolSnapshot;
 
       await page.goto(`/play/${PLAN_ID}`);
-      const nav = page.getByRole('link', { name: 'Brackets', exact: true });
+      const nav = page.getByRole('tab', { name: 'Brackets', exact: true });
       await nav.focus();
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/#event-brackets$/);
+      await expect(nav).toHaveAttribute('aria-selected', 'true');
       const brackets = page.getByRole('region', { name: 'Brackets', exact: true });
       const pending = brackets.locator('.pending-finals');
       await expect(pending.getByRole('heading', { name: 'Finals qualification' })).toBeVisible();
@@ -67,6 +67,7 @@ for (const theme of ['dark', 'light'] as const) {
       const playerSlot = fields[0]!.slots.find((slot) => slot.poolIndex === pool.poolIndex)!;
       Object.assign(playerSlot, { status: 'resolved', entrantId: playerId });
       await page.reload();
+      await nav.press('Enter');
       await expect(pending.getByText(longPair, { exact: true })).toBeVisible();
       await expect(brackets.locator('.event-bracket-match')).toHaveCount(0);
       await ready(page);

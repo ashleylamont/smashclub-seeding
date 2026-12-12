@@ -1,20 +1,17 @@
 .intermission-recent {
   display: grid;
   min-width: 0;
-  gap: var(--s3);
+  gap: var(--s2);
 }
-.event-display .intermission-recent > h2 {
-  margin-bottom: 0;
-  font-size: clamp(24px, 2.9vw, 55px);
+.intermission-recent:has(.intermission-recent-cards) {
+  height: 100%;
+  grid-template-rows: 1fr auto;
 }
 .intermission-recent-cards,
 .intermission-recent-players {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s3);
-}
-.intermission-recent-players {
-  align-content: start;
 }
 .intermission-recent-cards[data-count='1'],
 .intermission-recent-players[data-count='1'] {
@@ -23,11 +20,8 @@
 .intermission-recent-card {
   display: grid;
   grid-template-rows: auto 1fr;
-  gap: var(--s3);
   min-width: 0;
-  padding: var(--s3);
-  background: #201f1a;
-  border-top: 3px solid var(--event-red);
+  gap: var(--s2);
 }
 .intermission-recent-card > header {
   display: flex;
@@ -36,82 +30,283 @@
   align-items: baseline;
   gap: var(--s2);
 }
-.intermission-recent-card h3 {
+.intermission-recent-card > header h2 {
+  display: block;
+  padding: 0;
+  border: none;
   font-size: clamp(16px, 1.65vw, 31px);
   overflow-wrap: anywhere;
+  margin: 0;
 }
-.intermission-recent-card > header strong,
-.intermission-recent-winner {
+.intermission-recent-card > header strong {
   color: var(--event-orange);
 }
+/* Reserve the lower rows for facts. Only the portraits give up space to long names. */
+.intermission-recent-players {
+  --lead: #ffce6c;
+  --other: #48233a;
+  position: relative;
+  isolation: isolate;
+  gap: 0;
+  align-content: center;
+  overflow: clip;
+  border-radius: var(--r1);
+}
+.intermission-recent-players:has(.intermission-recent-art) {
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  align-content: stretch;
+}
+.intermission-recent-card:nth-child(even) .intermission-recent-players {
+  --lead: #ffa69c;
+  --other: #292442;
+}
 .intermission-recent-fighter {
+  --ground: var(--other);
+  --glow: #a170c5;
   display: grid;
   grid-row: span 4;
   grid-template-rows: subgrid;
-  gap: var(--s2);
+  gap: var(--s1);
   min-width: 0;
-  padding: var(--s3);
-  border: 1px solid var(--event-rule);
+  padding: 0 12% var(--s3);
   overflow-wrap: anywhere;
+  text-align: center;
+  color: #fff7e9;
 }
 .intermission-recent-fighter[data-winner] {
-  border-color: var(--event-orange);
+  --ground: var(--lead);
+  --glow: #fff0af;
+  color: #21131b;
+}
+
+.intermission-recent-fighter[data-tint='coral'] {
+  --glow: #f44e45;
+}
+.intermission-recent-fighter[data-tint='amber'] {
+  --glow: #ffb337;
+}
+.intermission-recent-fighter[data-tint='aqua'] {
+  --glow: #4ed4c6;
+}
+.intermission-recent-fighter[data-tint='blue'] {
+  --glow: #559bff;
+}
+.intermission-recent-fighter[data-tint='violet'] {
+  --glow: #9766cf;
+}
+.intermission-recent-fighter[data-tint='rose'] {
+  --glow: #ef86c8;
+}
+/* The two backdrops meet on one diagonal, regardless of which player won. */
+.intermission-recent-fighter::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 38% 80% at var(--centre, 50%) 0%,
+      color-mix(in srgb, var(--glow) 68%, var(--ground)),
+      transparent
+    ),
+    var(--ground);
+}
+.intermission-recent-fighter:first-child:not(:only-child)::before {
+  --centre: 25%;
+}
+.intermission-recent-fighter:nth-child(2)::before {
+  --centre: 75%;
+  clip-path: polygon(54% 0, 100% 0, 100% 100%, 46% 100%);
 }
 .intermission-recent-art {
-  --recent-portrait-height: clamp(60px, 14vh, 155px);
   grid-row: 1;
-  min-height: calc(var(--recent-portrait-height) + 1.65em);
+  position: relative;
+  min-height: 0;
 }
 .intermission-recent-art img {
-  display: block;
-  width: 100%;
-  height: var(--recent-portrait-height);
-  object-fit: contain;
-  object-position: center bottom;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: auto;
+  max-width: 132%;
+  height: 123%;
+  object-fit: cover;
+  object-position: center top;
+  mask-image: linear-gradient(black 56%, transparent 82%);
+}
+.intermission-recent-cards[data-count='1'] .intermission-recent-art img {
+  mask-image:
+    linear-gradient(black 56%, transparent 82%),
+    linear-gradient(90deg, transparent 5%, black 22% 78%, transparent 95%);
+  mask-composite: intersect;
+}
+.intermission-recent-fighter:first-child:not(:only-child) img {
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+}
+.intermission-recent-fighter:nth-child(2) img {
+  clip-path: polygon(8% 0, 100% 0, 100% 100%, 2% 100%);
+}
+.intermission-recent-art .nemesis-mark {
+  position: absolute;
+  inset: 14%;
+  width: 72%;
+  height: 72%;
+  opacity: 0.16;
+}
+.intermission-recent-card:not([data-long-names])
+  .intermission-recent-players:not(:has(.intermission-recent-art))
+  .intermission-recent-score {
+  font-size: clamp(48px, 8.25vw, 152px);
 }
 .intermission-recent-fighter p {
   grid-row: 2;
   margin: 0;
-  font-family: var(--font-heading);
-  font-size: clamp(18px, 1.9vw, 36px);
-  font-weight: 700;
-  line-height: 1.1;
+  font: 700 clamp(22px, 2.35vw, 46px)/1.1 var(--font-heading);
+  color: inherit;
 }
 .intermission-recent-card[data-long-names] .intermission-recent-fighter p {
   font-size: clamp(16px, 1.45vw, 28px);
 }
-.intermission-recent-score {
+.intermission-recent-fighter .intermission-recent-score {
   grid-row: 3;
-  font-family: var(--font-number);
-  font-size: clamp(26px, 3.1vw, 59px);
-  line-height: 1;
+  color: inherit;
+  font: 700 clamp(38px, 4.6vw, 84px)/1.15 var(--font-heading);
 }
 .intermission-recent-fighter .intermission-recent-winner {
   grid-row: 4;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: inherit;
 }
-.intermission-recent-main,
+.intermission-recent-players[data-count='2']::after {
+  content: 'VS';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) skew(-7deg);
+  color: #fff7e9;
+  font: 700 clamp(26px, 3.45vw, 68px)/1 var(--font-heading);
+  -webkit-text-stroke: 0.13em #18141f;
+  paint-order: stroke fill;
+  text-shadow: 0.04em 0.1em #18141f;
+}
 .intermission-recent-credit {
   color: var(--event-muted);
-  font-size: clamp(12px, 1.15vw, 20px);
-}
-.intermission-recent-credit {
+  font-size: clamp(12px, 0.85vw, 16px);
   margin: 0;
-}
-/* Give the score and credit room when aliases wrap more on a short stage. */
-@media (max-height: 800px) {
-  .intermission-recent-art {
-    --recent-portrait-height: clamp(48px, 10.5vh, 84px);
-  }
-  .intermission-recent,
-  .intermission-recent-card {
-    gap: var(--s2);
-  }
-  .intermission-recent-fighter {
-    padding: var(--s2);
-  }
+  text-align: end;
+  min-height: 1lh;
 }
 @media (max-width: 700px) {
   .intermission-recent-cards {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 701px) {
+  .intermission-recent-cards:is([data-count='3'], [data-count='6']) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .intermission-recent-cards[data-count='5'] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    .intermission-recent-card {
+      grid-column: span 2;
+    }
+    .intermission-recent-card:nth-child(n + 4) {
+      grid-column: span 3;
+    }
+  }
+  .intermission-recent:has([data-grid]) {
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 0.65vh;
+  }
+  .intermission-recent-cards[data-grid] {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 1.25vh 1vw;
+    .intermission-recent-card {
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 0.5vh;
+    }
+    .intermission-recent-card > header h2,
+    .intermission-recent-card header strong {
+      font-size: 2.15vh;
+      line-height: 1.1;
+    }
+    .intermission-recent-fighter {
+      padding: 0 10% 0.8vh;
+      gap: 0.2vh;
+    }
+    .intermission-recent-fighter p {
+      font-size: 2.9vh;
+    }
+    .intermission-recent-card[data-long-names] p {
+      font-size: 1.9vh;
+    }
+    .intermission-recent-fighter .intermission-recent-score {
+      font-size: 4.9vh;
+    }
+    .intermission-recent-card:not([data-long-names])
+      .intermission-recent-players:not(:has(.intermission-recent-art))
+      .intermission-recent-score {
+      font-size: 7.5vh;
+    }
+    .intermission-recent-winner {
+      font-size: 1.65vh;
+    }
+    .intermission-recent-card:not([data-long-names])
+      .intermission-recent-players:has(.intermission-recent-art) {
+      grid-template-rows: minmax(0, 1fr) auto auto;
+      .intermission-recent-fighter {
+        grid-row: span 3;
+        padding-inline: 9%;
+      }
+      .intermission-recent-art {
+        grid-row: 1;
+        margin-inline-start: 22%;
+      }
+      .intermission-recent-fighter:nth-child(2) .intermission-recent-art {
+        margin-inline: 0 22%;
+      }
+      .intermission-recent-art img {
+        height: 100%;
+        max-width: 108%;
+        mask-image: linear-gradient(black 70%, transparent);
+      }
+      .intermission-recent-score {
+        grid-row: 1;
+        grid-column: 1;
+        align-self: center;
+        justify-self: start;
+        z-index: 1;
+        font-size: 6.2vh;
+      }
+      .intermission-recent-art {
+        grid-column: 1;
+      }
+      .intermission-recent-fighter:nth-child(2) .intermission-recent-score {
+        justify-self: end;
+      }
+      .intermission-recent-winner {
+        grid-row: 3;
+      }
+    }
+    .intermission-recent-players::after {
+      font-size: 4.4vh;
+    }
+  }
+}
+@media (min-width: 701px) {
+  .intermission-recent-cards[data-count='8'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .intermission-recent-cards[data-count='7'] {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    .intermission-recent-card {
+      grid-column: span 3;
+    }
+    .intermission-recent-card:nth-child(n + 5) {
+      grid-column: span 4;
+    }
   }
 }

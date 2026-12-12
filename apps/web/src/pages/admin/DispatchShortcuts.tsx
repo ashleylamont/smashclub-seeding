@@ -53,7 +53,7 @@ export function DispatchShortcuts({
       title="Keyboard shortcuts"
       open={open}
       onOpenChange={setOpen}
-      description="Use these in Run matches outside fields, menus and dialogs. Choose Score / details to select a match. Hold Fn or Globe if these keys control media."
+      description="Use these in Run matches outside fields, menus and dialogs. Choose Enter score to open the result form. Hold Fn or Globe if these keys control media."
       trigger={<Button size="small">Keyboard shortcuts</Button>}
     >
       <dl className="dispatch-shortcut-list">

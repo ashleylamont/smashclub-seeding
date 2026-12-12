@@ -50,6 +50,7 @@ for (const theme of ['dark', 'light'] as const) {
       const event = page.getByRole('link', { name: eventName, exact: true });
       await expect(event).toBeVisible();
       await expect(event).toHaveCSS('text-decoration-line', 'underline');
+      await expect(page.locator('.tournament-bracket-links')).toHaveCSS('margin-bottom', '0px');
       await event.focus();
       await expect(event).toBeFocused();
       await reviewRoute(page, testInfo, 'archive-index');
@@ -113,3 +114,39 @@ for (const theme of ['dark', 'light'] as const) {
     });
   }
 }
+
+test.describe('Smashmas archive', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 800 } });
+  test('labels switch in place and the snow globe picks a real recap', async ({ page }, info) => {
+    await page.addInitScript(() => localStorage.setItem('nemesis.smashmas', 'on'));
+    const fixture = await mockEvent(page);
+    fixture.responses['public.tournaments'] = [
+      openBracket,
+      consolation,
+      {
+        ...openBracket,
+        id: 'another',
+        slug: 'second-open',
+        nativeEventId: 'second',
+        nativeEventName: 'Another night',
+        eventDate: '2026-09-02T08:30:00Z',
+      },
+    ];
+    fixture.responses['public.recap'] = null;
+    await page.goto('/tournaments');
+    const term = page.getByRole('button', { name: 'All wrapped up' });
+    await expect(term).toHaveCSS('text-decoration-style', 'dotted');
+    await reviewRoute(page, info, 'festive-archive');
+    await term.tap();
+    const original = page.getByRole('button', { name: 'Completed' });
+    await original.press('Space');
+    await expect(term).toBeFocused();
+    const recaps = await page
+      .locator('.tournament-recap-link')
+      .evaluateAll((items) => items.map((item) => item.getAttribute('href')));
+    expect(recaps).toHaveLength(2);
+    await page.getByRole('button', { name: 'Random recap' }).tap();
+    await page.waitForURL('**/recaps/*');
+    expect(recaps).toContain(new URL(page.url()).pathname);
+  });
+});

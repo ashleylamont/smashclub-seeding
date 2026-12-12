@@ -74,6 +74,7 @@ for (const width of [390, 1440]) {
         await route.fulfill({ json: batch ? [response] : response });
       });
       await page.goto(`/play/${PLAN_ID}${guest ? '#token=venue-invitation' : ''}`);
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       const card = page.locator('article.ops-match').filter({ hasText: match.label });
       const submit = card.getByRole('button', { name: /Submit score/ });
       await card.getByRole('spinbutton').first().fill('2');
@@ -128,12 +129,14 @@ for (const width of [390, 1440]) {
   }
 }
 
-test('organisers see the submitted characters before and after score approval', async ({
+test('organisers can view reported characters after pending scores leave the queue', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const fixture = await mockEvent(page, { role: 'admin' });
   const report = fixture.overview.reports[0]!;
+  fixture.overview.reports = [report];
+  Object.assign(fixture.overview.settings, { scoreReportingMode: 'first_report' });
   const match = fixture.overview.matches.find(({ id }) => id === report.matchId)!;
   Object.assign(report, {
     status: 'pending',
@@ -145,17 +148,16 @@ test('organisers see the submitted characters before and after score approval', 
     'Pikachu',
   );
   report.status = 'approved';
-  const approved = submissions.getByRole('button', {
-    name: 'Reported characters from approved scores',
-  });
+  const run = page.getByRole('tabpanel', { name: 'Run matches' });
+  const approved = run.getByRole('button', { name: 'Reported characters', exact: true });
   await expect(approved).toBeVisible();
-  await expect(submissions.getByRole('list', { name: 'Reported characters' })).toBeHidden();
+  await expect(submissions).toHaveCount(0);
+  const picks = run.getByRole('list', { name: 'Reported characters' });
+  await expect(picks).toBeHidden();
   await approved.press('Enter');
-  await expect(submissions.getByRole('list', { name: 'Reported characters' })).toContainText(
-    'Pikachu',
-  );
+  await expect(picks).toContainText('Pikachu');
   await ready(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await submissions.screenshot({ path: testInfo.outputPath('approved-character-report.png') });
+  await run.screenshot({ path: testInfo.outputPath('approved-character-report.png') });
   expect(fixture.unexpected).toEqual([]);
 });

@@ -376,6 +376,7 @@ function ObsSourceCopy() {
   for (const key of [
     'station',
     'presentation',
+    'smashmas',
     'cycleSeconds',
     'twitch',
     'recent',

@@ -31,9 +31,9 @@ for (const theme of ['dark', 'light'] as const) {
       }
 
       await page.goto(`/play/${PLAN_ID}#my-matches`);
-      const trigger = page.getByRole('combobox', { name: 'Show matches for', exact: true });
+      const trigger = page.getByRole('combobox', { name: 'Find your matches', exact: true });
       await expect(trigger).toHaveAttribute('data-value', '');
-      await trigger.press('Enter');
+      await trigger.fill('Tom');
       const list = page.getByRole('listbox');
       const affiliates = list.getByRole('option', {
         name: /Tom with a very long tournament alias/,
@@ -41,16 +41,19 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(affiliates).toHaveCount(3);
       const atl = affiliates.filter({ hasText: 'ATL' });
       const can = affiliates.filter({ hasText: 'CAN' });
-      await expect(atl).toHaveAccessibleName(`${alias} · Upper Pool A ATL`);
-      await expect(can).toHaveAccessibleName(`${alias} · Upper Pool A CAN`);
+      await expect(atl).toHaveAccessibleName(`${alias} · Upper Pool A · ATL`);
+      await expect(can).toHaveAccessibleName(`${alias} · Upper Pool A · CAN`);
       await expect(affiliates.last()).toHaveAccessibleName(`${alias} · Upper Pool A`);
-      await page.keyboard.press('t');
-      await expect(atl).toBeFocused();
+      await expect(atl).toHaveAttribute('data-active', 'true');
       await page.keyboard.press('ArrowDown');
-      await expect(can).toBeFocused();
+      await expect(can).toHaveAttribute('data-active', 'true');
+      await expect(trigger).toHaveAttribute(
+        'aria-activedescendant',
+        (await can.getAttribute('id'))!,
+      );
       await ready(page);
       await expect(list).toBeInViewport({ ratio: 0.99 });
-      await expect(can.getByText('CAN', { exact: true })).toBeInViewport({ ratio: 0.99 });
+      await expect(can).toBeInViewport({ ratio: 0.99 });
       expect(
         (
           await new AxeBuilder({ page })
@@ -64,15 +67,15 @@ for (const theme of ['dark', 'light'] as const) {
       await page.keyboard.press('Enter');
       await expect(trigger).toBeFocused();
       await expect(trigger).toHaveAttribute('data-value', ids[1]!);
-      await expect(trigger.getByText('CAN', { exact: true })).toBeInViewport({ ratio: 0.99 });
-      await trigger.press('Enter');
-      await expect(can).toBeFocused();
+      await expect(trigger).toHaveValue(`${alias} · Upper Pool A · CAN`);
+      await expect(trigger).toBeInViewport({ ratio: 0.99 });
+      await trigger.click();
+      await expect(can).toHaveAttribute('aria-selected', 'true');
       await page.keyboard.press('Escape');
       await expect(trigger).toBeFocused();
       await expect(trigger).toHaveAttribute('data-value', ids[1]!);
-      await expect(
-        page.getByText('Showing only this player’s matches.', { exact: false }),
-      ).toBeVisible();
+      await expect(trigger).toHaveValue(`${alias} · Upper Pool A · CAN`);
+      await expect(page.getByRole('heading', { name: `${alias}’s matches` })).toBeVisible();
       await expect(page.locator('article.ops-match input')).toHaveCount(0);
       expect(fixture.submissions).toEqual([]);
       expect(fixture.unexpected).toEqual([]);

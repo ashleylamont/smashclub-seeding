@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { PlayerData } from '../lib/apiTypes';
 import { formatUtcDayKey } from '../lib/format';
 import { InfoTip } from './InfoTip';
@@ -18,17 +17,22 @@ function nightDate(key: string) {
   return formatUtcDayKey(key);
 }
 
-export function PlayerRatingNight({ nights }: { nights: PlayerData['nights'] }) {
-  const [selectedKey, setSelectedKey] = useState('');
-  const index = nights.findIndex((night) => night.eventKey === selectedKey);
-  const selected = index === -1 ? nights.length - 1 : index;
+export function PlayerRatingNight({
+  nights,
+  selected,
+  onSelect,
+}: {
+  nights: PlayerData['nights'];
+  selected: number;
+  onSelect: (key: string) => void;
+}) {
   const night = nights[selected];
   if (!night) return null;
   const lastPlayed = nights.slice(0, selected).findLast((previous) => previous.played);
   const returned = night.played && lastPlayed !== undefined && !nights[selected - 1]?.played;
 
   return (
-    <section className="section rating-night" aria-label="Rating changes by night">
+    <section className="rating-night" aria-label="Rating changes by night">
       <div className="rating-night-heading">
         <h2>
           Rating changes by night{' '}
@@ -39,7 +43,7 @@ export function PlayerRatingNight({ nights }: { nights: PlayerData['nights'] }) 
             attendance penalty changes the club rating separately.
           </InfoTip>
         </h2>
-        <Select aria-label="Rating night" value={night.eventKey} onValueChange={setSelectedKey}>
+        <Select aria-label="Rating night" value={night.eventKey} onValueChange={onSelect}>
           {[...nights].reverse().map(({ eventKey }) => (
             <SelectItem key={eventKey} value={eventKey}>
               {nightDate(eventKey)}

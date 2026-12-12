@@ -13,7 +13,7 @@ import {
   type StartPoolMatch,
 } from '../lib/poolFlow';
 import { CharacterIcons } from './CharacterIcons';
-import { includesPlayer, matchStatus } from '../lib/playerMatchView';
+import { includesPlayer, matchStation, matchStatus } from '../lib/playerMatchView';
 import { matchPresentation, stationScoreText } from '../lib/matchPresentation';
 import './PoolStationQueue.css';
 
@@ -78,7 +78,7 @@ export function PoolStationQueue({
     );
     return (
       <section className="pool-flow-stations" id="pool-station-queues" aria-label="Match calls">
-        <h2>{playerId ? 'Your match calls' : 'Called and playing'}</h2>
+        <h2>{playerId ? 'Your match calls' : 'Playing now'}</h2>
         {calls.length ? (
           <div className="pool-flow-grid">
             {calls.map((match) => (
@@ -86,12 +86,7 @@ export function PoolStationQueue({
                 <h3>
                   {match.player1Name} vs {match.player2Name}
                 </h3>
-                <p>
-                  {match.called ? 'Called' : 'Playing'} ·{' '}
-                  {data.stations.find((s) => s.id === match.stationId)?.name ??
-                    match.callLocation ??
-                    'Any available ordinary setup'}
-                </p>
+                <p>{['Playing now', matchStation(data, match).name].filter(Boolean).join(' · ')}</p>
                 <small>{match.label}</small>
                 {onReport && (
                   <Button disabled={disabled} onClick={() => onReport(match.id)}>
@@ -295,11 +290,13 @@ export function PoolStationQueue({
                     )}
                   {policy?.selfRun && (
                     <p className="pool-flow-note">
-                      {data.settings?.scoreReportingMode === 'approve_unless_disputed'
-                        ? 'Start here. Results advance immediately; later disagreements go to TO review.'
-                        : policy.autoAcceptScores
-                          ? 'Start here, then the submitted result is confirmed immediately.'
-                          : 'Start here. Results still need TO approval.'}
+                      {data.settings?.scoreReportingMode === 'first_report'
+                        ? 'Start here. Report the final score once you’ve played.'
+                        : data.settings?.scoreReportingMode === 'approve_unless_disputed'
+                          ? 'Start here. Results advance immediately; later disagreements go to TO review.'
+                          : policy.autoAcceptScores
+                            ? 'Start here, then the submitted result is confirmed immediately.'
+                            : 'Start here. Results still need TO approval.'}
                     </p>
                   )}
                 </div>

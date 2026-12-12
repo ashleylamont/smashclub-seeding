@@ -48,6 +48,7 @@ for (const theme of ['dark', 'light'] as const) {
         return null;
       });
       await page.goto(`/play/${PLAN_ID}`);
+      await page.getByRole('tab', { name: 'Crowd Picks', exact: true }).click();
       const card = page.getByRole('region', { name: 'Crowd Picks' });
       const first = card.getByRole('button', { name: names[0] });
       await expect(first).toBeVisible();
@@ -112,6 +113,7 @@ test('the phone card offers a retry when its first private read fails', async ({
     tally: { decided: 0, correct: 0 },
   }));
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Crowd Picks', exact: true }).click();
   const card = page.getByRole('region', { name: 'Crowd Picks' });
   await expect(card.getByRole('status')).toContainText('Crowd Picks updates interrupted.');
   fixture.queryFailures.delete(procedure);
@@ -142,6 +144,7 @@ test('an entrant can follow the odds and sees why they cannot pick their own set
     tally: { correct: 0, decided: 0 },
   };
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Crowd Picks', exact: true }).click();
   const card = page.getByRole('region', { name: 'Crowd Picks' });
   await expect(card.getByRole('status')).toContainText('You can’t pick your own set');
   await card.getByRole('button', { name: 'Odds and crowd picks' }).click();
@@ -192,6 +195,7 @@ test('keeps picks free by default and pays more for the less likely winner on a 
     return null;
   });
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Crowd Picks', exact: true }).click();
   const card = page.getByRole('region', { name: 'Crowd Picks' });
   await expect(card).toContainText('30 points available');
   const stake = card.getByRole('switch', { name: 'Stake 1 play point' });
@@ -248,9 +252,12 @@ test('shows signed-out spectators the crowd choices before they join', async ({ 
     },
   };
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Crowd Picks', exact: true }).click();
   const card = page.getByRole('region', { name: 'Crowd Picks' });
-  await page.getByRole('link', { name: 'Make a Crowd Pick' }).click();
-  await expect(page).toHaveURL(/#crowd-picks$/);
+  await expect(page.getByRole('tab', { name: 'Crowd Picks', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await expect(card.getByRole('link', { name: 'Sign in to pick' })).toHaveAttribute(
     'href',
     `/login?crowdPicks=${PLAN_ID}`,
@@ -282,11 +289,10 @@ test('the Crowd Picks link keeps the event’s linked-player context', async ({ 
 
   await page.goto(`/play/${PLAN_ID}#crowd-picks`);
   await expect(page.getByText('Your linked profile:')).toContainText(player.player1Name!);
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Event sections' })
-      .getByRole('link', { name: 'Crowd Picks' }),
-  ).toHaveAttribute('href', '#crowd-picks');
+  await expect(page.getByRole('tab', { name: 'Crowd Picks', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await expect(page.getByRole('region', { name: 'Crowd Picks' })).toContainText(
     'No picks open right now',
   );
@@ -353,7 +359,7 @@ test('a spectator can pick for free and follow the result after the next window 
   expect(fixture.unexpected).toEqual([]);
 });
 
-test('the Run desk can turn on automatic Crowd Picks', async ({ page }, info) => {
+test('Event setup can turn on automatic Crowd Picks', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const fixture = await mockEvent(page, { role: 'admin' });
   const automatic = { enabled: false };
@@ -369,6 +375,8 @@ test('the Run desk can turn on automatic Crowd Picks', async ({ page }, info) =>
   });
   await page.goto(`/operate/${PLAN_ID}?view=run`);
   const toggle = page.getByRole('switch', { name: 'Open Crowd Picks automatically' });
+  await expect(toggle).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await toggle.focus();
   await page.keyboard.press('Space');

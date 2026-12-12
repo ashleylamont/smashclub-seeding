@@ -71,9 +71,10 @@
 .ops-report:focus,
 .ops-pool-order-heading:focus,
 #score-submissions:focus,
+.ops-station-tile:focus,
 #station-controls:focus,
 #match-desk:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 4px;
 }
 @media (max-width: 520px) {
@@ -83,4 +84,8 @@
     flex-direction: column;
     gap: 0.5rem;
   }
+}
+
+.ops-attention:has(> .ops-dispatch-only) {
+  padding-block: var(--s1);
 }

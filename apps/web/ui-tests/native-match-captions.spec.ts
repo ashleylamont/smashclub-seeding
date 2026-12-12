@@ -84,8 +84,10 @@ for (const theme of ['dark', 'light'] as const) {
         await expect(score).toHaveValue('1');
         await ready(page);
         await card.screenshot({ path: testInfo.outputPath('score-card.png') });
+        await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
         await page.getByRole('button', { name: 'Full draw & bracket standings' }).click();
         await expect(page.locator('.event-brackets')).toBeVisible();
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         await expect(score).toHaveValue('1');
         await page.evaluate(() => scrollTo(0, 0));
         await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);

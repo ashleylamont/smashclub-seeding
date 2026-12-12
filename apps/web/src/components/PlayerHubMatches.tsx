@@ -1,17 +1,16 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { ResultArtCredit } from './ResultScoreline';
+import { MatchReportingStatus } from './PlayerEventStatus';
 import { Disclosure } from './ui/Disclosure';
-import { Progress } from './ui/Progress';
 import { Select, SelectItem } from './ui/Select';
 import { Input } from './ui/Input';
 import { Button } from './ui/Button';
-import { EventScoreCard } from './EventScoreCard';
+import { EventScoreCard, ImmediateScoreHint } from './EventScoreCard';
 import { CrowdMatchPicksLink } from './PublicCrowdPicks';
 import { PlayedCharacterReport } from './PlayedCharacterReport';
 import { scoreReportPlayers } from '../lib/scoreReportPlayers';
-import { PlayerMatchFilter } from './PlayerMatchFilter';
-import { PlayerCallAlerts } from './PlayerCallAlerts';
 import { PoolFilter } from './PoolStationQueue';
 import { scoreApprovalPolicy } from '../lib/poolFlow';
+import { attendeeCaption, canReport } from '../lib/attendeeMatches';
 import { matchStatus, matchStation } from '../lib/playerMatchView';
 import { nextMeaningfulMatch } from '../lib/matchPresentation';
 import { publicEventProfilePreviews } from '../lib/playerHubView';
@@ -20,20 +19,17 @@ import type { PlayerEventHub, PublicEventSnapshot } from '../lib/usePlayerEventH
 export function PlayerHubMatches({
   hub,
   data,
-  reportingStatus,
+  showStatus,
+  onReport,
 }: {
+  onReport: (matchId: string) => void;
+  showStatus: boolean;
   hub: PlayerEventHub;
   data: PublicEventSnapshot;
-  reportingStatus: ReactNode;
 }) {
   const {
-    players,
     player,
-    selectedPlayer,
     playerName,
-    journey,
-    usingLinkedDefault,
-    setSelectedPlayer,
     view,
     setView,
     search,
@@ -42,9 +38,6 @@ export function PlayerHubMatches({
     setSelectedPool,
     setSelectedStation,
     setSelectedMatch,
-    playerMatches,
-    completed,
-    nextMatch,
     hiddenHistory,
     visible,
     stationId,
@@ -61,95 +54,16 @@ export function PlayerHubMatches({
     signedIn,
     keepBrowsingScope,
   } = hub;
+  const immediate =
+    canWrite &&
+    playOpen &&
+    !closed &&
+    visible.some(
+      (m) => ['ready', 'playing'].includes(m.status) && scoreApprovalPolicy(data, m) === 'first',
+    );
   const previews = publicEventProfilePreviews(data, closed);
-  const nextMatchId = nextMatch?.id;
-  const matchGrid = useRef<HTMLDivElement>(null);
-  const pendingMatchJump = useRef<string | null>(null);
-  const nextMatchVisible = visible.some((match) => match.id === nextMatchId);
-
-  useLayoutEffect(() => {
-    const requested = pendingMatchJump.current;
-    pendingMatchJump.current = null;
-    if (requested && requested === nextMatchId && nextMatchVisible) {
-      focusMatchCard(matchGrid.current, requested);
-    }
-  }, [nextMatchId, nextMatchVisible]);
-
-  const viewNextMatch = (matchId: string) => {
-    if (focusMatchCard(matchGrid.current, matchId)) return;
-    pendingMatchJump.current = matchId;
-    setView('mine');
-    setSelectedStation('');
-    setSearch('');
-  };
-
   return (
-    <section
-      id="my-matches"
-      aria-label={closed ? 'Match history' : 'Find my matches and report scores'}
-    >
-      {reportingStatus}
-      <PlayerMatchFilter
-        players={players}
-        value={player}
-        usingLinkedDefault={usingLinkedDefault}
-        onChange={(id) => {
-          setSelectedPlayer(id);
-          setView(id ? 'mine' : 'matches');
-          setSelectedPool('');
-          setSelectedStation('');
-          setSelectedMatch(null);
-          setSearch('');
-        }}
-      />
-      {player && !closed && data.callSnapshotVersion !== undefined && (
-        <PlayerCallAlerts
-          key={player}
-          data={data}
-          player={player}
-          connected={hub.online && hub.publicEvent.isSuccess && hub.publicEvent.isFetchedAfterMount}
-          playOpen={playOpen}
-        />
-      )}
-      {selectedPlayer && !player && (
-        <p className="card">
-          Your saved player is not in the current draw. Showing Everyone until their pairings
-          appear. Choose Everyone to clear the saved selection.
-        </p>
-      )}
-      {playerName && (
-        <aside
-          className="card player-event-progress"
-          aria-label="Your progress"
-          data-journey-state={journey?.state}
-        >
-          <h2>{playerName}’s progress</h2>
-          <p>
-            {completed} of {playerMatches.length} matches complete
-          </p>
-          <Progress
-            value={completed}
-            max={Math.max(1, playerMatches.length)}
-            label="Your matches completed"
-          />
-          <p>{journey?.summary}</p>
-          {journey?.consequences.length ? (
-            <dl className="player-event-next-rounds" aria-label="Possible next rounds">
-              {journey.consequences.map((item) => (
-                <div key={`${item.outcome}:${item.label}`}>
-                  <dt>{item.outcome}</dt>
-                  <dd>{item.label}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-          {nextMatch && journey?.state === 'active' && (
-            <Button onClick={() => viewNextMatch(nextMatch.id)}>
-              {nextMatch.status === 'playing' ? 'View current match' : 'View next match'}
-            </Button>
-          )}
-        </aside>
-      )}
+    <section aria-label={closed ? 'Match history' : 'Find my matches and report scores'}>
       <section className="pool-score-selection">
         <div className="player-matches-heading">
           <h2>{playerName ? `${playerName}’s matches` : 'Matches & results'}</h2>
@@ -157,6 +71,24 @@ export function PlayerHubMatches({
             <p>
               {visible.length} {visible.length === 1 ? 'match' : 'matches'} in this view
             </p>
+          )}
+        </div>
+        <div className="player-reporting-context">
+          {hub.claim && (
+            <p>
+              Your linked profile: <strong>{hub.claim.playerName}</strong>. Filtering doesn’t change
+              who reports scores.
+            </p>
+          )}
+          {hub.reporter && !closed && (
+            <p className="muted">
+              {hub.reporter === 'guest'
+                ? 'Reporting with your venue guest pass.'
+                : 'Reporting with your signed-in account.'}
+            </p>
+          )}
+          {showStatus && !hub.closed && (
+            <MatchReportingStatus hub={hub} hasRecordedResults={false} />
           )}
         </div>
         <Disclosure
@@ -233,15 +165,26 @@ export function PlayerHubMatches({
             </div>
           </div>
         </Disclosure>
-        <div className="ops-match-grid" ref={matchGrid} onChangeCapture={keepBrowsingScope}>
+        {immediate && <ImmediateScoreHint />}
+        <div className="ops-match-grid" onChangeCapture={keepBrowsingScope}>
           {visible.map((match) => (
             <EventScoreCard
               key={match.id}
+              caption={match.placement ? attendeeCaption(match, data) : undefined}
+              action={
+                !reporter &&
+                match.status === 'playing' &&
+                canReport(hub, data, match) && (
+                  <Button onClick={() => onReport(match.id)}>Report score</Button>
+                )
+              }
+              showScoreline={view === 'results'}
               reportingIdentity={reportingIdentity}
               scoreDrafts={scoreDrafts}
               enabled={
                 canWrite && !closed && ['ready', 'playing', 'complete'].includes(match.status)
               }
+              sharedScoreHint={immediate}
               unavailableMessage={null}
               pendingMessage={
                 reporter === 'signed-in'
@@ -283,6 +226,7 @@ export function PlayerHubMatches({
             />
           ))}
         </div>
+        {view === 'results' && <ResultArtCredit />}
         {hiddenHistory > 0 && (
           <p className="player-match-history">
             {closed
@@ -313,15 +257,4 @@ export function PlayerHubMatches({
       </section>
     </section>
   );
-}
-
-function focusMatchCard(grid: HTMLDivElement | null, matchId: string) {
-  const card = grid?.querySelector<HTMLElement>(`[data-player-match-id="${CSS.escape(matchId)}"]`);
-  if (!card) return false;
-  card.focus({ preventScroll: true });
-  card.scrollIntoView({
-    block: 'start',
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-  });
-  return true;
 }

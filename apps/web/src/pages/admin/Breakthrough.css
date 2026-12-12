@@ -52,7 +52,7 @@
 }
 .breakthrough-notice {
   padding: var(--s3);
-  border-left: 3px solid var(--accent);
+  border-radius: var(--r2);
   background: var(--bg);
 }
 .breakthrough-sources {

@@ -124,7 +124,7 @@ test('a TO swaps a called broadcast pairing for an independent OBS viewer, retai
     const obs = await publicContext.newPage();
     const obsUrl = `/overlay/${planId}?presentation=gameplay&station=${stationId}&recent=1&captureWidth=74&captureHeight=75&controls=0`;
     await obs.goto(obsUrl);
-    await expect(obs.locator('.broadcast-topline')).toContainText('WAITING FOR A MATCH');
+    await expect(obs.locator('.broadcast-topline')).toContainText('PLAYING NOW');
     await preview.getByRole('button', { name: 'Swap players / sides' }).click();
     await expect(preview.getByRole('group', { name: 'Left player' })).toContainText(
       first.player2Name!,

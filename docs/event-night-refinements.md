@@ -27,7 +27,7 @@ Native history is excluded from both Challonge schedulers and explicit external 
 
 The public event page includes station occupancy, live pool standings, pool progress and allocations, native bracket rounds, results and prizes. Live pool tables are provisional; confirmed pool order remains the advancement authority. Character mains use the existing player character assignments and public names.
 
-The overlay uses the shared Nemesis mark, station-specific current match, game score, other station matches, recent-result animation and timed announcements. Open **Display setup** to choose the station; the URL preserves that choice. Press **S** to show or hide setup, and **Escape** to close it.
+The overlay uses the shared Nemesis mark, station-specific current match, game score, other station matches and recent results. Open **Display setup** to choose the station; the URL preserves that choice. Press **S** to show or hide setup, and **Escape** to close it.
 
 Open **Broadcast → Intermission browser sources** in the TO desk and copy **Follow event overlay** to control that source from the desk. Use **Event-following presentation** to choose Automatic, Gameplay or Progress, then apply it. Following sources update on their next refresh. Automatic, gameplay-only and progress-only links keep their own presentation. Station, rotation interval and other source settings stay with each link.
 
@@ -35,11 +35,11 @@ Under **Display setup → Use with OBS**, select **Copy OBS source URL** to copy
 
 For a standalone browser screen, explicitly choose a shared window/screen or camera/capture card in setup, then fullscreen the display. Video remains local and stops when capture is closed or the page unmounts. This mode is video-only; OBS should handle stream audio. Capture requires HTTPS or localhost and a supported browser/device. Tests simulate browser media streams; physical capture-card and venue audio testing remains a rehearsal task.
 
-## Invitations and announcements
+## Invitations
 
 New guest reporting setups default to an invitation valid until revoked, suitable for [permanent station signs](station-signs.md). Optional rotating invitations remain valid for 60–75 minutes and change every 15 minutes. Scanning either invitation creates reporting access valid until explicitly revoked or the event stops accepting reports, surviving normal browser revisits without an hourly rescan. Existing events retain their invitation mode, and previously issued dated passes retain their expiry. Turning guest reporting off or revoking access invalidates existing passes; scan a current QR to restore access.
 
-Announcements default to five minutes in the TO form, with one-, ten- and thirty-minute options. Expired messages leave the public feed automatically.
+Every intermission shows a QR code. If the source has no active guest invitation to display, its QR opens the public event page. Browsing the event page alone gives no reporting access.
 
 ## Implementation record
 

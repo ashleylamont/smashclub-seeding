@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 
-export function GuestQr({ value }: { value: string }) {
+export function GuestQr({ value, label }: { value: string; label?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -20,12 +20,12 @@ export function GuestQr({ value }: { value: string }) {
       .catch(() => setError(true));
   }, [value]);
   return error ? (
-    <p role="alert">QR unavailable. Use the invitation link.</p>
+    <p role="alert">{label ? 'QR unavailable.' : 'QR unavailable. Use the invitation link.'}</p>
   ) : (
     <canvas
       ref={canvas}
       role="img"
-      aria-label="Scan to report a match score"
+      aria-label={label ?? 'Scan to report a match score'}
       className="guest-qr"
     />
   );

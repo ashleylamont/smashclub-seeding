@@ -50,7 +50,7 @@ Commands are discriminated by `kind`; schemas are in
 
 - Results: `score`, `review`, `progress`. Played scores infer a decisive winner;
   forfeits have null games and an explicit winner. Byes come from the recorded
-  draw. Agreeing reports do not apply a second result; disputes require review.
+  draw. Only a TO can change a recorded result or review a historical report.
 - Scheduling: `dispatch`, `matchControl`, `resources`, `poolResources`,
   `configurePools`, `station`. Match and resource preconditions protect dispatch;
   scheduling and placement revisions are distinct. The shared TO desk sends
@@ -105,16 +105,13 @@ closed or paused events, reporting access and current pairing/result revisions
 still require their normal checks. Reporting does not create a dispatch or claim
 a station retroactively; main-stage broadcast starts remain explicit.
 
-The event's **Approve unless disputed** policy or a self-running pool's immediate
-score policy accepts the first valid result. Either policy permits an agreeing
-confirmation or a different score sent to TO review, preserving the first result
-until a TO rules on the disagreement. TO-review pools retain pending submissions.
-Transport retries retain their request ID, and an automatic first result admits
-the concurrent second report without admitting a stale form after a TO correction.
-An unstarted pairing with a current pending report is omitted from station calls
-and cannot be dispatched by an attendee or TO until review. Rejection restores
-eligibility; approval records the result. Reports for older pairing/result
-revisions remain audit evidence without holding the current pairing or capacity.
+Native snapshots expose `scoreReportingMode: 'first_report'`. The first valid
+attendee report records the result immediately. Reuse its request ID after a
+lost response. A new submission against a completed pairing is rejected, even
+when it agrees. Only the TO correction path can change an official result.
+Historical policy values remain in recorded state for replay. A pending report
+at the current revision still requires an organiser decision. A report against
+an older pairing remains audit evidence without holding the current pairing.
 
 ## Organiser history
 

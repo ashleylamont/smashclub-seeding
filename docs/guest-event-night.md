@@ -1,16 +1,20 @@
-# Guest event night and score approval
+# Guest event night and reporting scores
 
 ## Player entry
 
-The main navigation's **Event night** link (`/play`) lists explicitly published events. An unpublished planner draft never appears. The canonical event hub (`/play/:planId`) opens without an account and contains player matches, progress, station queues, pools, brackets and results. **Find my matches**, **What next**, **Pools**, **Brackets** and **Results** jump within the same event. A bracket without a published draw shows an honest pending message; the hub never infers bracket seeds from pool standings.
+The main navigation's **Event night** link (`/play`) lists explicitly published events. An unpublished planner draft never appears. The canonical event hub (`/play/:planId`) opens without an account and contains player matches, progress, station queues, pools, brackets and results. Start typing a name in **Find your matches** to see a player’s ticket. The ticket shows the opponent, match status and any assigned setup. The **Matches** tab lists the event pairings.
+
+For a ladder, choose a round beside the ticket to follow the player’s movement. Choose **Finals** to jump to their bracket. Round scores use the selected player’s perspective. In an eight-player bracket with two placement sets, both winners tie for fifth and both losers tie for seventh.
+
+For pools, choose a pairing to open its scorecard. The round number identifies the published pairing. Follow the station queue for actual playing order. **Pools** also shows rest rounds and live standings. **Brackets** opens the published draw and **Results** includes recorded sets and confirmed pool placements.
 
 Printed `/live/:planId` and `/guest/:planId` links open this same hub and retain pool, player, station and section context. Existing QR invitation fragments reach the hub before redemption and are then removed from the address. New reporting QR links target `/play/:planId`. The `/overlay/:planId` broadcast remains a separate purpose-built capture surface. The site brand links home.
 
-Players can find their pool, station queues, round schedule, standings and recorded results without signing in. Choosing a player for **My matches** only filters this device's view; it does not verify identity or grant permissions.
+Players can find their pool, station queues, round schedule, standings and recorded results without signing in. Choosing a player only filters this device’s view. Reporting uses the active credential.
 
-Starting eligible self-running matches or reporting scores anonymously still requires the event's QR guest pass. A pass already redeemed on this browser is reused in the player hub, including after closing and reopening the browser. Revocation removes reporting access while leaving a published event browseable; scan the current QR to restore access. Private QR invitations are not exposed by the public event directory. The TO controls whether a QR appears on the overlay.
+Starting eligible self-running matches or reporting scores anonymously still requires the event's QR guest pass. A pass already redeemed on this browser is reused in the player hub, including after closing and reopening the browser. Revocation removes reporting access while leaving a published event browseable; scan the current QR to restore access. Private QR invitations are not exposed by the public event directory. Every intermission includes a QR code. It opens the public event page unless an active guest invitation is enabled for this source. A public event link grants no reporting permission. During gameplay the TO can show or hide the guest invitation.
 
-Signed-in attendees and QR guests use the same match selection, score entry, confirmation, dispute and rejected-report recovery UI. A saved venue pass is selected when present, including when signed-in reporting is disabled. If both credentials are available, **Use signed-in reporting** / **Use venue guest pass** switches attribution explicitly. A guest permission polling failure disables guest writes without silently submitting under the signed-in account.
+Signed-in attendees and QR guests use the same match selection and score entry controls. A saved venue pass is selected when present, including when signed-in reporting is disabled. If both credentials are available, open **Reporting access** and choose **Use signed-in reporting** or **Use venue guest pass** to switch attribution. A guest permission polling failure disables guest writes without silently submitting under the signed-in account.
 
 Private report receipts and score drafts belong to the active reporting credential. Linked-profile details follow the signed-in account. Changing the active credential clears its unsent drafts. With the same credential, drafts survive match filters, section navigation and temporary connection interruptions. If the pairing stays the same and its revision changes, choose **Reload match** before submitting. A new official result clears earlier drafts for that pairing.
 
@@ -22,22 +26,14 @@ Migration `0027_durable_guest_access` makes session expiry nullable and changes 
 
 Native guest score/start validation holds the credential event-row lock through the Act command append. A command committed before a reset remains recorded; reset waits for that command, and a pass validated after reset cannot write. Credentials are never included in the Act journal or public snapshots. Reporting access remains event-scoped and anonymous; choosing a player name only changes this device's view.
 
-## Approve unless disputed
+## Reporting scores
 
-For native Nemesis events, an admin can choose **Score approval → Event score policy → Approve unless disputed** in the event operations page. Existing events retain their previous TO approval / per-pool settings until this is enabled.
+At a native Nemesis event, select **Report score** on your ticket or open **Submit match** and find your name. Check the pairing, choose the winner, then select the winning score. Changing the winner clears your selection. Check the winner and score on the submit button before sending.
 
-- The first valid played score records the result and advances play immediately.
-- An identical follow-up confirms the result without advancing or recording it again.
-- A differing follow-up becomes a pending conflict. The original result stays recorded, including any matches already advanced from it.
-- Completed played matches remain available for attendees to confirm or dispute. This is available to QR guests as well as signed-in attendees with reporting access.
-- Byes, forfeits and authoritative corrections remain TO actions.
+The first valid report records the result immediately. Ask a TO for corrections or forfeits. If someone else has already reported the set, refresh to see the recorded result. A second attendee report cannot change it.
 
-Score submissions put conflicting reports first and show the recorded and proposed scores. **Keep recorded result** rejects that report; **Use submitted result** attempts the normal TO correction. Existing revision and downstream-play checks still apply: if a later bracket match has started, changing its feeder winner may be blocked. The policy does not rewind a bracket automatically. Pending reports must be resolved before finalizing an event; completed or cancelled events no longer accept submissions or review actions.
-
-The policy overrides per-pool immediate acceptance while enabled. Switching policies does not retroactively select a winner among conflicting pending submissions. A subsequent report matching all current pending submissions can approve them together; a disagreement remains a TO decision.
+Organisers can still resolve pending reports from earlier events. Existing checks protect matches that have already advanced. Resolve any outstanding decisions before finalizing.
 
 ## Validation and deployment
 
-Database migration `0018_mean_runaways.sql` adds the optional score mode and report provenance/dispute fields, with backward-compatible defaults. Apply the repository's normal database migration process when deploying.
-
-Server regressions cover first reports, duplicate retries, matching confirmations, disagreements, concurrent forms, stale TO edits, switching policy, guest scope and native downstream/finalization guards. Concurrency tests use PGlite serialization; they do not simulate independent production PostgreSQL connections. Production's existing event row lock remains in place.
+Existing report provenance, request IDs and historical review decisions remain available. No score policy migration is required for this change. Tests cover guest scope, retries, stale and concurrent forms, TO corrections and downstream guards. The local PGlite rehearsal uses one connection and does not reproduce independent production PostgreSQL connections.

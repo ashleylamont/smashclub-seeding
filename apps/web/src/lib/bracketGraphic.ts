@@ -9,7 +9,7 @@ import {
   liveBracketWinner,
 } from './eventBracket';
 import type { LiveMatch } from './eventDisplay';
-import { isUntakenCall, matchPresentation } from './matchPresentation';
+import { matchPresentation } from './matchPresentation';
 import { NEMESIS_MARK_PATHS } from './nemesisMark';
 import { escapeSvg, stripInvalidXmlCharacters } from './svgText';
 
@@ -147,8 +147,7 @@ export function bracketGraphicSvg(
   const layouts = lanes.map((lane) => {
     const cards = new Map(
       lane.matches.map((match) => {
-        const status =
-          !closed && isUntakenCall(match, true) ? 'Called' : liveBracketStatus(match, closed);
+        const status = liveBracketStatus(match, closed);
         const label =
           match.bracketLane === 'reset' && match.status === 'complete'
             ? 'Reset final'

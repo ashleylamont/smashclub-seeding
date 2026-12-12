@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -214,6 +215,7 @@ describe('post-lock plan recovery', () => {
     ).toBeNull();
   });
   it('deletes an underway event with playing matches and pending reports without losing its audit', async () => {
+    historicalReports();
     const { planId, state } = await locked();
     const attendee = { ...nativeAdmin, id: 'attendee', role: 'user' as const };
     await runtime.command(attendee, planId, crypto.randomUUID(), {

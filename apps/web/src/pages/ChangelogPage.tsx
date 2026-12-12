@@ -1,9 +1,12 @@
+import { Smashmas } from '../lib/smashmas';
+import { NorthPolePost } from '../components/SmashmasExtras';
 import { useRouterState } from '@tanstack/react-router';
 import {
   Children,
   cloneElement,
   isValidElement,
   useEffect,
+  useContext,
   useRef,
   type ComponentProps,
   type ReactNode,
@@ -156,6 +159,7 @@ function expand(id: string) {
 }
 
 export function ChangelogPage() {
+  const festive = useContext(Smashmas);
   const page = useRef<HTMLDivElement>(null);
   const hash = useRouterState({ select: (state) => state.location.hash });
   const linkedRelease = releases.findIndex(({ anchor }) => anchor === hash);
@@ -199,7 +203,7 @@ export function ChangelogPage() {
 
   return (
     <div className="page changelog-page" ref={page}>
-      <PageHeader title="Nemesis changelog" />
+      <PageHeader title="Nemesis changelog" actions={festive && <NorthPolePost />} />
       {releases.slice(0, recentReleaseCount).map((release) => (
         <Release key={release.version} release={release} open={release.anchor === hash} />
       ))}

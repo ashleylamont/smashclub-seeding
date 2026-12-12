@@ -1,5 +1,5 @@
 import { Disclosure } from './ui/Disclosure';
-import { tierClass } from '../lib/format';
+import { tierClass, leagueLabel } from '../lib/format';
 
 /**
  * The board's key.
@@ -13,8 +13,7 @@ import { tierClass } from '../lib/format';
  *
  * So the key is a disclosure that lives with the board on every width, closed
  * by default because most visits are just "where am I". It shows the actual
- * marks rather than describing them — the same pips, the same meter, the same
- * league swatches — because a key that renders a different thing from the board
+ * marks rather than describing them — the same pips, percentages and league names — because a key that renders a different thing from the board
  * is a key you have to translate.
  */
 
@@ -41,6 +40,13 @@ export function BoardLegend({ leagues }: Props) {
     >
       <div className="board-legend-body">
         <dl className="legend-terms">
+          <div className="legend-term">
+            <dt>Active rank</dt>
+            <dd>
+              Hide inactive excludes anyone who last played six months ago or earlier. Rank and
+              movement are recalculated among the remaining players.
+            </dd>
+          </div>
           <div className="legend-term">
             <dt>
               <span className="legend-sample num legend-sample-rating">1684</span> Club rating
@@ -103,14 +109,12 @@ export function BoardLegend({ leagues }: Props) {
 
           <div className="legend-term">
             <dt>
-              <span className="legend-sample legend-sample-meter">
-                <span className="certainty-track">
-                  <span className="certainty-fill" style={{ width: '72%' }} />
-                </span>
-              </span>{' '}
-              Confidence
+              <span className="legend-sample legend-sample-meter num">72%</span> Confidence
             </dt>
-            <dd>Fuller means better established — more sets, against more different opponents.</dd>
+            <dd>
+              A higher percentage means a better established rating. Playing more sets against
+              different opponents builds confidence.
+            </dd>
           </div>
 
           <div className="legend-term">
@@ -144,14 +148,10 @@ export function BoardLegend({ leagues }: Props) {
             <ul className="legend-league-list">
               {ordered.map((league) => (
                 <li key={league} className={`legend-league ${tierClass(league)}`}>
-                  <span className="legend-league-swatch" aria-hidden="true" />
-                  {league}
+                  {leagueLabel(league)}
                 </li>
               ))}
             </ul>
-            <p className="legend-leagues-note muted">
-              Each row carries its league on its left edge.
-            </p>
           </div>
         )}
       </div>

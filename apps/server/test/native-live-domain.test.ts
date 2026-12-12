@@ -34,30 +34,19 @@ describe('native tournament decisions', () => {
     );
     expect(before.matches[0]!.outcome).toBeNull();
   });
-  it('accepts unrelated and agreeing stale reports, but retains disputes and rejects TO-corrected stale reports', () => {
+  it('keeps only the first attendee report, including after a TO correction', () => {
     const initial = pureState();
     const target = initial.matches[0]!;
     let state = apply(initial, score(initial.matches[6]!));
     state = apply(state, score(target), 'player-a', false);
-    state = apply(state, score(target), 'player-b', false);
-    state = apply(state, score(target, 0, 2), 'player-c', false);
+    expect(() => apply(state, score(target), 'player-b', false)).toThrow(/already recorded/);
+    expect(() => apply(state, score(target, 0, 2), 'player-c', false)).toThrow(/already recorded/);
     expect(state.matches[0]!.revision).toBe(1);
     expect(
       state.reports.filter((r) => r.matchId === target.id).map((r) => [r.status, r.isDispute]),
-    ).toEqual([
-      ['approved', false],
-      ['approved', false],
-      ['pending', true],
-    ]);
+    ).toEqual([['approved', false]]);
     state = apply(state, score(state.matches[0]!, 2, 1));
-    expect(() => apply(state, score(target), 'player-d', false)).toThrow(/changed/);
-    state = apply(state, {
-      kind: 'review',
-      reportId: state.reports.find((r) => r.actorId === 'player-c')!.id,
-      approve: false,
-      expectedRevision: state.matches[0]!.revision,
-    });
-    expect(state.reports.find((r) => r.actorId === 'player-c')!.status).toBe('rejected');
+    expect(() => apply(state, score(target), 'player-d', false)).toThrow(/already recorded/);
   });
   it('links a score correction to the last applied result after an equal score is resubmitted', () => {
     const initial = pureState();
@@ -77,12 +66,12 @@ describe('native tournament decisions', () => {
     const corrected = decide(resubmitted, envelope(score(resubmitted.matches[0]!, 2, 1)))!;
     expect(corrected.correctionOf).toBe(equal.commandId);
   });
-  it('preserves approval mode and decisive-winner validation', () => {
+  it('applies the first score on old baselines and validates decisive winners', () => {
     const state = pureState();
     state.settings.scoreReportingMode = 'to_review';
-    const pending = apply(state, score(state.matches[0]!), 'player', false);
-    expect(pending.matches[0]!.status).toBe('ready');
-    expect(pending.reports[0]!.status).toBe('pending');
+    const reported = apply(state, score(state.matches[0]!), 'player', false);
+    expect(reported.matches[0]!.status).toBe('complete');
+    expect(reported.reports[0]!.status).toBe('approved');
     expect(() => apply(state, score(state.matches[0]!, 1, 1))).toThrow(/decisive/);
     expect(() =>
       apply(state, { ...score(state.matches[0]!), winnerId: state.matches[0]!.player2Id! }),

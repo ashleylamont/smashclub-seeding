@@ -37,7 +37,7 @@ type PlayerHubBoardProps = {
   journeyState?: PlayerJourney['state'];
   archiveOnly?: boolean;
 };
-type BoardPanel = 'ladder' | 'brackets' | 'standings' | 'results';
+type BoardPanel = 'pools' | 'ladder' | 'brackets' | 'standings' | 'results';
 
 export function PlayerHubBoard({ panel, ...props }: PlayerHubBoardProps & { panel?: BoardPanel }) {
   if (!panel || props.archiveOnly) return <PlayerHubArchiveBoard {...props} />;
@@ -56,11 +56,13 @@ function PlayerHubBoardPanel({ panel, ...props }: PlayerHubBoardProps & { panel:
     showPlayerPreviews,
     profileMemberNames: previews.profileMemberNames,
   };
+  if (panel === 'pools') return <PlayerHubPools {...poolProps} />;
   if (panel === 'ladder') return <PlayerHubPools {...poolProps} panel="rounds" />;
   if (panel === 'brackets' && pipeline?.qualification.kind === 'ladder') {
     return (
       <section
         id="event-brackets"
+        tabIndex={-1}
         aria-label="Brackets"
         className="app-event-board player-event-board-section"
       >
@@ -282,7 +284,8 @@ function PlayerHubArchiveBoard({
   };
   return (
     <>
-      {!runEnded &&
+      {(!sectionsToShow || sectionsToShow.includes('brackets')) &&
+        !runEnded &&
         board.activePools &&
         (board.activeBrackets || (player && board.resolvedPools)) && (
           <p className="card player-event-stage-note">
@@ -317,7 +320,7 @@ function PlayerHubPools({
   return (
     <section
       id={sectionId}
-      aria-label={panel === 'standings' ? 'Standings' : 'Pools'}
+      aria-label={panel === 'standings' ? 'Standings' : panel === 'rounds' ? 'Ladder' : 'Pools'}
       className="app-event-board player-event-board-section"
     >
       {data.qualification?.length ? (
@@ -333,9 +336,15 @@ function PlayerHubPools({
           panel={panel}
           recordedOnly={board.closed}
         />
+      ) : panel === 'rounds' ? (
+        <>
+          <h2>Ladder</h2>
+          <p>No ladder rounds have been published yet.</p>
+        </>
       ) : (
         <EventPools
           matches={board.pools}
+          placements={data.placements}
           schedules={data.poolSchedules ?? []}
           stations={data.stations}
           recordedOnly={board.closed}
@@ -344,7 +353,7 @@ function PlayerHubPools({
           profileMemberNames={profileMemberNames}
         />
       )}
-      {!data.qualification?.length && !board.pools.length && (
+      {panel !== 'rounds' && !data.qualification?.length && !board.pools.length && (
         <>
           <h2>Pools</h2>
           <p>

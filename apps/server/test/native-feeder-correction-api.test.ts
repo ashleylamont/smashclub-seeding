@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import { players, user, type Db } from '@smashclub/db';
@@ -127,6 +128,7 @@ describe('native score reviews during bracket changes through the application AP
   }
 
   it('protects the pending report during a winner change and retries after rejection', async () => {
+    historicalReports();
     const { planId, api, final, feeder } = await readyFinal();
     const report = await pendingFinalReport(planId, final);
     const reported = await runtime.state(planId);
@@ -162,6 +164,7 @@ describe('native score reviews during bracket changes through the application AP
   });
 
   it('preserves the downstream report for approval when reviewing a feeder dispute', async () => {
+    historicalReports();
     const { planId, api, final, feeder, settings } = await readyFinal();
     await api.eventOps.settings({ ...settings, scoreReportingMode: 'approve_unless_disputed' });
     const dispute = await caller(attendee).eventOps.reportScore(score(feeder, 0, 2));
@@ -182,6 +185,7 @@ describe('native score reviews during bracket changes through the application AP
   });
 
   it('requires review of a reported final before withdrawing the reported winner', async () => {
+    historicalReports();
     const { planId, api, final } = await readyFinal();
     const report = await pendingFinalReport(planId, final);
     const input = {
@@ -228,6 +232,7 @@ describe('native score reviews during bracket changes through the application AP
   });
 
   it('rejects a withdrawal preview taken before a report and permits the forfeit after rejection', async () => {
+    historicalReports();
     const { planId, api, final } = await readyFinal();
     const input = {
       planId,
@@ -266,6 +271,7 @@ describe('native score reviews during bracket changes through the application AP
   });
 
   it('protects the pending final from a direct live availability withdrawal', async () => {
+    historicalReports();
     const { planId, api, final } = await readyFinal();
     const report = await pendingFinalReport(planId, final);
     const before = await runtime.state(planId);
@@ -302,6 +308,7 @@ describe('native score reviews during bracket changes through the application AP
   it.each([false, true])(
     'permits withdrawal alongside an unaffected report and a resolved feeder dispute (stale=%s)',
     async (stale) => {
+      historicalReports();
       const { planId, api, final, feeder, settings } = await readyFinal();
       await api.eventOps.settings({ ...settings, scoreReportingMode: 'approve_unless_disputed' });
       const dispute = await caller(attendee).eventOps.reportScore(score(feeder, 0, 2));

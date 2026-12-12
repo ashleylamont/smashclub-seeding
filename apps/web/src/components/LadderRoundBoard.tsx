@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { LadderBrowseContext } from '../lib/ladderBrowse';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { TournamentPipeline } from '@smashclub/shared';
 import { Button } from './ui/Button';
 import { Checkbox } from './ui/Checkbox';
@@ -50,7 +51,11 @@ export function LadderRoundBoard({
 }) {
   const current = field.complete ? field.rounds + 1 : field.round;
   const currentLabel = field.complete ? undefined : recordedOnly ? 'Last active' : 'Current';
-  const [browse, setBrowse] = useState<number>();
+  const navigation = useContext(LadderBrowseContext);
+  const [local, setLocal] = useState<number>();
+  const external = navigation?.field === field;
+  const browse = external ? navigation.browse : local;
+  const setBrowse = external ? navigation.select : setLocal;
   const [manualPin, setManualPin] = useState<Pin>();
   const [opponentMovement, setOpponentMovement] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
@@ -88,31 +93,14 @@ export function LadderRoundBoard({
     (column) => column.round <= current && column.rows.some(({ id }) => id === player),
   )?.round;
   const pinId = manualPin?.id ?? player;
-  const pinRound = manualPin?.round ?? ownRound;
+  const pinRound = manualPin?.round ?? browse ?? ownRound;
   const pin = pinId && pinRound !== undefined ? { id: pinId, round: pinRound } : undefined;
   const pinned = columns
     .find(({ round }) => round === pin?.round)
     ?.rows.find(({ id }) => id && id === pin?.id);
   const name = (id: string) => names.get(id) ?? 'Player';
 
-  // Size every group divider to the tallest natural label across all rounds,
-  // including headings in the hidden mobile columns. The sizing grid follows
-  // the real column width, so wrapping responds to viewport and font changes.
-  useLayoutEffect(() => {
-    const root = grid.current;
-    const sizing = groupSizing.current;
-    if (!root || !sizing) return;
-    const measure = () => {
-      const height = Math.ceil(sizing.getBoundingClientRect().height);
-      if (height) root.style.setProperty('--ladder-group-height', `${height}px`);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(sizing);
-    return () => observer.disconnect();
-  }, [groupLabelsKey]);
-
-  // Re-measure on live updates, viewport changes or when the hidden tab opens.
+  useGroupSizing(grid, groupSizing, groupLabelsKey);
   useLayoutEffect(() => {
     const root = grid.current;
     if (!root || !pinId || pinRound === undefined) {
@@ -158,8 +146,22 @@ export function LadderRoundBoard({
 
   const title = (column: LadderColumn) =>
     column.final ? 'Final standings' : `Round ${column.round}`;
+  const goTo = (index: number) => {
+    const column = columns[index]!;
+    setBrowse(column.round === current ? undefined : column.round);
+    if (manualPin && column.rows.some((row) => row.id === manualPin.id))
+      setManualPin({ id: manualPin.id, round: column.round });
+  };
+  useLayoutEffect(() => {
+    const root = grid.current;
+    if (root) centreRound(root, mobileRound);
+  }, [mobileRound]);
   return (
-    <div className="ladder-round-board">
+    <div
+      className="ladder-round-board"
+      data-path-target={external || undefined}
+      tabIndex={external ? -1 : undefined}
+    >
       <div className="ladder-round-toolbar">
         <div
           className="ladder-round-match-readout"
@@ -168,12 +170,17 @@ export function LadderRoundBoard({
         >
           {pinned && pin ? (
             <p>
+              {pin.round <= field.rounds && `Round ${pin.round} · `}
               <strong>{name(pin.id)}</strong>
               {pinned.opponentId ? (
                 <>
                   {' '}
                   vs <strong>{name(pinned.opponentId)}</strong> ·{' '}
-                  {pinned.result ?? (pinned.reviewPending ? 'Under review' : 'Result pending')}
+                  {(!recordedOnly && pinned.live && !pinned.reviewPending
+                    ? pinned.live
+                    : undefined) ??
+                    pinned.result ??
+                    (pinned.reviewPending ? 'Under review' : 'Result pending')}
                 </>
               ) : (
                 ` · ${pinned.result ?? (pin.round > field.rounds ? 'Final standings' : 'No opponent published')}`
@@ -184,17 +191,17 @@ export function LadderRoundBoard({
             <p>Select any entrant to follow their ladder positions and match.</p>
           )}
         </div>
-        {manualPin && (
-          <Button
-            size="small"
-            onClick={() => {
-              setManualPin(undefined);
-              setOpponentMovement(false);
-            }}
-          >
-            Clear selection
-          </Button>
-        )}
+        <Button
+          className="ladder-clear-pin"
+          disabled={!manualPin}
+          size="small"
+          onClick={() => {
+            setManualPin(undefined);
+            setOpponentMovement(false);
+          }}
+        >
+          Clear selection
+        </Button>
         <label className="ladder-opponent-toggle">
           <Checkbox
             checked={opponentMovement}
@@ -208,27 +215,27 @@ export function LadderRoundBoard({
         <div className="ladder-round-mobile-nav">
           <Button
             disabled={mobileRound === 1}
-            onClick={() => setBrowse(mobileRound - 1)}
+            onClick={() => goTo(mobileRound - 2)}
             aria-label="Previous round"
           >
             ←
           </Button>
-          <strong aria-live="polite">
+          <h4 aria-live="polite">
             {activeColumn && title(activeColumn)}{' '}
             {mobileRound === current && currentLabel && (
               <span className="chip">{currentLabel}</span>
             )}
-          </strong>
+          </h4>
           <Button
             disabled={mobileRound === field.rounds + 1}
-            onClick={() => setBrowse(mobileRound + 1)}
+            onClick={() => goTo(mobileRound)}
             aria-label="Next round"
           >
             →
           </Button>
         </div>
         {mobileRound !== current && (
-          <Button onClick={() => setBrowse(undefined)}>Back to current round</Button>
+          <Button onClick={() => goTo(current - 1)}>Back to current round</Button>
         )}
       </div>
       <div className="ladder-round-scroll" role="region" aria-label="Ladder rounds" tabIndex={0}>
@@ -241,6 +248,7 @@ export function LadderRoundBoard({
                 className="ladder-round-column"
                 key={column.round}
                 data-mobile-hidden={mobileRound !== column.round || undefined}
+                data-chosen={mobileRound === column.round || undefined}
                 aria-label={title(column)}
               >
                 <header className="ladder-round-column-header">
@@ -249,24 +257,16 @@ export function LadderRoundBoard({
                     <span className="chip">{currentLabel}</span>
                   )}
                 </header>
-                <p className="ladder-round-note">
-                  {!column.available
-                    ? recordedOnly
-                      ? 'No standings recorded'
-                      : 'Awaiting prior round standings'
-                    : column.final
-                      ? 'Order at qualification completion'
-                      : 'Order entering round'}
-                </p>
-                {pipeline && (
-                  <p
-                    className="ladder-round-group-caption"
-                    aria-hidden={!groups.length || undefined}
-                  >
-                    {groups.length > 0 &&
-                      (groups.every(({ published }) => published)
-                        ? 'Assigned brackets'
-                        : 'Projected brackets')}
+                {(pipeline || !column.available) && (
+                  <p className="ladder-round-group-caption">
+                    {!column.available
+                      ? recordedOnly
+                        ? 'No standings recorded'
+                        : 'Awaiting prior round standings'
+                      : groups.length > 0 &&
+                        (groups.every(({ published }) => published)
+                          ? 'Assigned brackets'
+                          : 'Projected brackets')}
                   </p>
                 )}
                 <div role="list" aria-label={`${title(column)} places`}>
@@ -274,6 +274,7 @@ export function LadderRoundBoard({
                     <LadderRowView
                       key={row.id ?? row.place}
                       row={row}
+                      recordedOnly={recordedOnly}
                       group={grouped.get(row.place)}
                       name={name}
                       round={column.round}
@@ -334,6 +335,7 @@ export function LadderRoundBoard({
 }
 
 function LadderRowView({
+  recordedOnly,
   row,
   group,
   name,
@@ -344,6 +346,7 @@ function LadderRowView({
   onPin,
 }: {
   row: LadderRow;
+  recordedOnly: boolean;
   group?: LadderGroupBoundary;
   name: (id: string) => string;
   round: number;
@@ -387,6 +390,7 @@ function LadderRowView({
           </span>
           <span className="ladder-round-result">
             {row.result && <span>{row.result}</span>}
+            {!recordedOnly && !row.reviewPending && row.live && <strong>{row.live}</strong>}
             {row.reviewPending && <small>Under review</small>}
           </span>
         </Button>
@@ -398,4 +402,37 @@ function LadderRowView({
       )}
     </div>
   );
+}
+
+function centreRound(root: HTMLElement, round: number) {
+  const frame = root.parentElement;
+  const target = root.querySelectorAll<HTMLElement>('.ladder-round-column')[round - 1];
+  if (frame && target && frame.scrollWidth > frame.clientWidth)
+    frame.scrollLeft +=
+      target.getBoundingClientRect().left -
+      frame.getBoundingClientRect().left -
+      (frame.clientWidth - target.offsetWidth) / 2;
+}
+
+function useGroupSizing(
+  grid: React.RefObject<HTMLDivElement | null>,
+  groupSizing: React.RefObject<HTMLDivElement | null>,
+  groupLabelsKey: string,
+) {
+  // Size every group divider to the tallest natural label across all rounds,
+  // including headings in the hidden mobile columns. The sizing grid follows
+  // the real column width, so wrapping responds to viewport and font changes.
+  useLayoutEffect(() => {
+    const root = grid.current;
+    const sizing = groupSizing.current;
+    if (!root || !sizing) return;
+    const measure = () => {
+      const height = Math.ceil(sizing.getBoundingClientRect().height);
+      if (height) root.style.setProperty('--ladder-group-height', `${height}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(sizing);
+    return () => observer.disconnect();
+  }, [groupLabelsKey, grid, groupSizing]);
 }

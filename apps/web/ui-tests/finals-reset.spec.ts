@@ -249,7 +249,8 @@ for (const theme of ['dark', 'light'] as const)
           },
         ],
       };
-      Object.assign(overview, { operatorDispatch: desk });
+      const sharedDispatch = { active: desk.active, capacity: desk.capacity, overCapacity: 0 };
+      Object.assign(overview, { operatorDispatch: desk, sharedDispatch });
       const preview: StrengthPreview = {
         seedPolicy: 'pool_place_whr_v1',
         existing: true,
@@ -289,6 +290,7 @@ for (const theme of ['dark', 'light'] as const)
         Object.assign(call, { status: 'ready', called: false, revision: call.revision + 1 });
         desk.queue = [];
         desk.active = 0;
+        sharedDispatch.active = 0;
         Object.assign(preview, {
           allowed: true,
           revisionToken: 'new-draw',

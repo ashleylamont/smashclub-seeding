@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { describe, expect, it } from 'vitest';
 import { captureBaseline, decide, reduceDecision, stableId } from '../src/tournament/domain';
 import { envelope, pureBaseline, pureState } from './helpers/nativeLiveFixture';
@@ -27,6 +28,7 @@ const score = (match: TournamentState['matches'][number], score1 = 2, score2 = 0
 const attendee = { actorId: 'attendee', operator: false };
 
 function awaitingReview() {
+  historicalReports();
   const baseline = pureBaseline();
   baseline.settings.scoreReportingMode = 'to_review';
   baseline.stations.push({
@@ -113,15 +115,15 @@ describe('reporting native played results independently of dispatch', () => {
     },
   );
 
-  it('retains TO review when per-pool immediate acceptance is disabled', () => {
+  it('accepts the first score independently of old pool preferences', () => {
     const state = pureState();
     state.settings.scoreReportingMode = 'to_review';
     state.pools[0]!.selfRun = true;
     const target = state.matches[0]!;
     const reported = apply(state, score(target), attendee);
-    expect(reported.reports[0]).toMatchObject({ status: 'pending', autoApproved: false });
-    expect(reported.matches[0]).toEqual(target);
-    expect(reported.settings.resourceRevision).toBe(state.settings.resourceRevision);
+    expect(reported.reports[0]).toMatchObject({ status: 'approved', autoApproved: true });
+    expect(reported.matches[0]).toMatchObject({ status: 'complete', winnerId: target.player1Id });
+    expect(reported.settings.resourceRevision).toBe(state.settings.resourceRevision + 1);
   });
 
   it('blocks pending played-score calls for TOs and attendees without consuming capacity or blocking another match', () => {
@@ -159,7 +161,7 @@ describe('reporting native played results independently of dispatch', () => {
   });
 
   it.each(['to_review', 'approve_unless_disputed'] as const)(
-    'uses the pairing revision after unrelated dispatch, preserving confirmations and disputes (%s)',
+    'uses the pairing revision after unrelated dispatch, rejecting duplicate confirmations and disputes (%s)',
     (mode) => {
       let state = pureState();
       state.settings.scoreReportingMode = mode;
@@ -175,12 +177,12 @@ describe('reporting native played results independently of dispatch', () => {
         stationId: null,
       });
       state = apply(state, score(target), attendee);
-      state = apply(state, score(target), { ...attendee, actorId: 'confirming-attendee' });
-      state = apply(state, score(target, 0, 2), {
-        ...attendee,
-        actorId: 'guest:disputing-attendee',
-        guest: true,
-      });
+      expect(() => apply(state, score(target), { ...attendee, actorId: 'other' })).toThrow(
+        /already recorded/,
+      );
+      expect(() =>
+        apply(state, score(target, 0, 2), { ...attendee, actorId: 'guest:other', guest: true }),
+      ).toThrow(/already recorded/);
       expect(state.matches[0]).toMatchObject({
         score1: 2,
         score2: 0,
@@ -188,15 +190,11 @@ describe('reporting native played results independently of dispatch', () => {
         revision: target.revision + 1,
         started: false,
       });
-      expect(state.reports.map((r) => [r.status, r.isDispute])).toEqual([
-        ['approved', false],
-        ['approved', false],
-        ['pending', true],
-      ]);
+      expect(state.reports.map((r) => [r.status, r.isDispute])).toEqual([['approved', false]]);
       expect(state.matches.find((m) => m.id === other.id)!.status).toBe('playing');
       state = apply(state, score(state.matches[0]!, 2, 1));
       expect(() => apply(state, score(target), { ...attendee, actorId: 'stale-attendee' })).toThrow(
-        /changed/,
+        /already recorded/,
       );
     },
   );

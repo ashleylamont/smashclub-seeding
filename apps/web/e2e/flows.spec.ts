@@ -255,9 +255,8 @@ test.describe('on a phone', () => {
 
     await expect(legend).toContainText('Movement');
     await expect(legend).toContainText('Confidence');
-    // The samples are the real marks, so they have to actually render — an
-    // unscoped rule hiding the board's meter once blanked this one too.
-    await expect(legend.locator('.legend-sample-meter .certainty-fill')).toBeVisible();
+    await expect(legend.locator('.legend-sample-meter')).toHaveText('72%');
+    await expect(legend.locator('.legend-sample-meter')).toBeVisible();
     await expect(legend.locator('.legend-league')).not.toHaveCount(0);
   });
 
@@ -265,6 +264,7 @@ test.describe('on a phone', () => {
     await page.goto('/');
     await settle(page);
 
+    await page.getByRole('button', { name: /^Stats ·/ }).click();
     await page.locator('.hero-meta .info-tip-button').click();
     const panel = page.locator('.info-tip-panel');
     // It can open a long way from the mark that opened it, so it names itself.

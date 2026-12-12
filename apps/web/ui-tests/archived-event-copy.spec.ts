@@ -84,11 +84,8 @@ for (const theme of ['dark', 'light'] as const) {
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(`/play/${cancelled.id}`);
       await expect(page.getByRole('heading', { name: cancelled.name, level: 1 })).toBeVisible();
-      await expect(
-        page
-          .getByRole('navigation', { name: 'Event sections' })
-          .getByRole('link', { name: 'Results', exact: true }),
-      ).toHaveAttribute('href', '#event-results');
+      await expect(page.getByRole('tab', { name: 'Results', exact: true })).toBeVisible();
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       const emptyMatches = page.getByText('No matches in this view. Change the filters or go to');
       const emptyResultsLink = emptyMatches.getByRole('link', { name: 'Recorded results' });
       await expect(emptyResultsLink).toHaveAttribute('href', '#event-results');
@@ -105,9 +102,13 @@ for (const theme of ['dark', 'light'] as const) {
           await page.goto(`/play/${completed.id}#event-results`);
           await expect(page.getByRole('heading', { name: completed.name, level: 1 })).toBeVisible();
         }
+        await expect(results).toBeVisible();
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         await expect(emptyResultsLink).toBeVisible();
+        await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
         await expect(brackets).toContainText('No bracket is recorded for this event.');
         await expect(brackets).not.toContainText('Brackets will appear here');
+        await page.getByRole('tab', { name: 'Results', exact: true }).click();
         await expect(results.getByRole('heading', { name: 'Recorded results' })).toBeVisible();
         await expect(results).toContainText(played.label);
         await expect(results.getByRole('heading', { name: 'Prizes', exact: true })).toBeVisible();
@@ -122,9 +123,8 @@ for (const theme of ['dark', 'light'] as const) {
       }
       Object.assign(fixture.snapshot.plan, { structure: 'round_robin' });
       await page.reload();
-      await expect(brackets).toContainText(
-        'This event uses pool standings to decide the result; there is no finals bracket.',
-      );
+      await expect(page.getByRole('tab', { name: 'Pools', exact: true })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Brackets', exact: true })).toHaveCount(0);
       expect(fixture.unexpected).toEqual([]);
       expect(fixture.submissions).toEqual([]);
     });
@@ -141,6 +141,7 @@ for (const theme of ['dark', 'light'] as const) {
       Object.assign(fixture.snapshot.plan, { structure: 'dual_division' });
       await page.goto(`/play/${cancelled.id}`);
       await expect(page.getByRole('heading', { name: cancelled.name, level: 1 })).toBeVisible();
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       const emptyMatches = page.getByText('No matches in this view. Change the filters or go to');
       const emptyResultsLink = emptyMatches.getByRole('link', { name: 'Recorded results' });
       const results = page.getByRole('region', { name: 'Results', exact: true });
@@ -150,7 +151,7 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(results).toContainText('No recorded sets in this view.');
       await expect(results).not.toContainText('Results appear here once confirmed.');
       await expect(
-        page.getByText('This event is closed. Score reporting is unavailable.', { exact: true }),
+        page.getByText('Event cancelled · reporting closed', { exact: true }),
       ).toBeVisible();
       await expect(page.getByText('Results remain available.', { exact: false })).toHaveCount(0);
       await expect(page.getByText('Recorded tournament results', { exact: true })).toHaveCount(0);
@@ -161,12 +162,7 @@ for (const theme of ['dark', 'light'] as const) {
       const schedule = page.getByRole('region', { name: 'Event schedule' });
       await expect(schedule).toContainText('No matches are recorded for this event.');
       await expect(schedule).not.toContainText('will publish pairings');
-      const next = page
-        .getByRole('navigation', { name: 'Event sections' })
-        .getByRole('link', { name: 'What next', exact: true });
-      await expect(next).toHaveAttribute('href', '#what-next');
-      await next.press('Enter');
-      await expect(page).toHaveURL(/#what-next$/);
+      await page.getByRole('region', { name: 'What next', exact: true }).scrollIntoViewIfNeeded();
       await expect(page.getByRole('region', { name: 'What next', exact: true })).toBeInViewport();
       await reviewRoute(page, testInfo, 'hub-cancelled-no-matches');
 

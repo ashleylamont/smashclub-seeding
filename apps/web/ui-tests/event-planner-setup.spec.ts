@@ -183,6 +183,7 @@ for (const theme of ['dark', 'light'] as const)
       await button('Open').press('Enter');
       const roster = heading(/Roster 8\/8 matched/);
       await expect(roster).toBeVisible();
+      await expect(page.getByText(/Draft · Roster blocked/)).toBeVisible();
       await capture('blocked-roster');
       const actions = page.getByRole('navigation', { name: 'Planner steps' });
       await expect(actions.getByRole('button', { name: 'Roster' })).toHaveAttribute(
@@ -217,6 +218,7 @@ for (const theme of ['dark', 'light'] as const)
       await expect(affectedRow).toBeFocused();
       await chooseOption(affectedRow.getByRole('combobox'), 'upper');
       await expect(freeze).toBeEnabled();
+      await expect(page.getByText(/Draft · Roster blocked/)).toHaveCount(0);
       await freeze.press('Enter');
       const generate = button('Generate pools');
       await expect(generate).toBeEnabled();

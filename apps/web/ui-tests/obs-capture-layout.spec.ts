@@ -1,4 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
+import { readObsQr } from './obsQr';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { mockEvent, PLAN_ID, ready, type FixtureOptions } from './fixtures';
 
@@ -657,6 +658,9 @@ for (const [width, height] of [
     await expect(qr).toBeVisible();
     expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(64);
     const gameBox = await inspectScene(page, testInfo, 'large-camera-and-qr', 16 / 9, 9 / 16);
+    expect(await readObsQr(qr)).toBe(
+      new URL(`/play/${PLAN_ID}#token=fixture-guest-invitation`, page.url()).href,
+    );
     const cameraBox = (await camera(page).boundingBox())!;
     expect(cameraBox.height).toBeGreaterThanOrEqual(height * 0.24);
     await expect(page.getByLabel('Recent match outcomes')).toBeVisible();
@@ -707,6 +711,8 @@ test('the two openings survive an interruption and disappear together in automat
       return interruption.isVisible();
     })
     .toBe(true);
+  await expect(page.locator('.broadcast-topline')).toContainText('CONNECTION INTERRUPTED');
+  await expect(page.locator('.broadcast-topline')).not.toContainText('PLAYING NOW');
   await inspectScene(page, testInfo, 'interrupted', 4 / 3, 1);
   await expect(page.locator('.broadcast-fighter b')).toHaveText(['1', '2']);
 
@@ -729,6 +735,9 @@ test('the two openings survive an interruption and disappear together in automat
   await expect(camera(page)).toBeHidden();
   const qr = progress.getByRole('img', { name: 'Scan to report a match score' });
   await expect(qr).toBeVisible();
+  expect(await readObsQr(qr)).toBe(
+    new URL(`/play/${PLAN_ID}#token=fixture-guest-invitation`, page.url()).href,
+  );
   const pixels = await capture(page, testInfo, 'automatic-intermission');
   expect(await pixels([centre(gameBox), centre(cameraBox)])).toEqual([255, 255]);
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(settings);
@@ -736,6 +745,8 @@ test('the two openings survive an interruption and disappear together in automat
   await page.goto(path({ ...settings, guestQr: '0' }));
   await expect(progress).toBeVisible();
   await expect(qr).toHaveCount(0);
+  const publicQr = progress.getByRole('img', { name: 'Scan to view the event' });
+  expect(await readObsQr(publicQr)).toBe(new URL(`/play/${PLAN_ID}`, page.url()).href);
 
   await page.goto(path({ ...settings, presentation: 'gameplay' }));
   await expect(page.getByText('WAITING FOR A MATCH', { exact: true })).toBeVisible();

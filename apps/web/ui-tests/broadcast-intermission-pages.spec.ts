@@ -1,3 +1,4 @@
+import { readObsQr } from './obsQr';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { mockEvent, PLAN_ID, ready } from './fixtures';
@@ -156,3 +157,105 @@ test('a source limited to recent results shows tournament progress while waiting
   await expect(progress.getByText('Event info & results', { exact: false })).toBeVisible();
   expect(fixture.unexpected).toEqual([]);
 });
+
+test('a single recent result keeps the whole portrait in proportion on a wide source', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const { snapshot, responses, unexpected } = await mockEvent(page, { idle: true });
+  const played = snapshot.matches.find((match) => match.player1Id && match.player2Id)!;
+  responses['eventOps.snapshot'] = {
+    ...snapshot,
+    nativeBrackets: [],
+    matches: [
+      {
+        ...played,
+        status: 'complete',
+        outcome: 'played',
+        score1: 1,
+        score2: 2,
+        winnerId: played.player2Id,
+        player1Characters: ['ness'],
+        player2Characters: ['dark-pit'],
+        resultUpdatedAt: '2026-10-04T00:12:00.000Z',
+      },
+    ],
+  };
+  await page.goto(`${path}?presentation=progress&progressContent=recent&controls=0`);
+  const results = page.getByRole('region', { name: 'Recent results' });
+  await expect(results.getByRole('article')).toHaveCount(1);
+  const portraits = results.locator('img');
+  await expect(portraits).toHaveCount(2);
+  await ready(page);
+  await expect(results).toBeInViewport({ ratio: 0.99 });
+  for (const portrait of await portraits.all()) {
+    const bounds = (await portrait.boundingBox())!;
+    expect(bounds.width).toBeGreaterThan(200);
+    expect(bounds.width).toBeLessThanOrEqual(bounds.height + 1);
+  }
+  await expect(results.locator('[data-winner]').getByLabel('Score 2')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('single-recent-result.png') });
+  expect(unexpected).toEqual([]);
+});
+
+for (const width of [1280, 1920])
+  test(`eight recent sets fit two rows at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: (width * 9) / 16 });
+    const { snapshot, responses } = await mockEvent(page, { idle: true });
+    const base = snapshot.matches.find((m) => m.player1Id && m.player2Id)!;
+    responses['eventOps.snapshot'] = {
+      ...snapshot,
+      plan: { ...snapshot.plan, name: 'Nemesis · Rehearsal Night' },
+      publicCode: 1000427,
+      announcements: [{ id: 'greeting', message: 'Welcome to Nemesis.', expiresAt: null }],
+      nativeBrackets: [],
+      matches: Array.from({ length: 9 }, (_, i) => ({
+        ...base,
+        id: `set-${i}`,
+        label: `Ladder round 3 · Set ${i}`,
+        status: 'complete',
+        outcome: 'played',
+        score1: 1,
+        score2: 2,
+        winnerId: base.player2Id,
+        player1Name: 'Ice C',
+        player2Name: 'Dark P',
+        player1Characters: ['ness'],
+        player2Characters: ['dark-pit'],
+        resultUpdatedAt: new Date(1800000000000 + i * 1000).toISOString(),
+      })),
+    };
+    await page.goto(`${path}?presentation=progress&progressContent=recent&controls=0`);
+    const results = page.getByRole('region', { name: 'Recent results' });
+    const cards = results.getByRole('article');
+    const progress = page.getByRole('region', { name: 'Tournament progress' });
+    await expect(progress.getByRole('heading', { level: 1, name: 'Recent results' })).toBeVisible();
+    await expect(progress).not.toContainText(/Welcome|Nemesis/);
+    const publicQr = progress.getByRole('img', { name: 'Scan to view the event' });
+    expect(await readObsQr(publicQr)).toBe(new URL('/e/1000427', page.url()).href);
+    await expect(results.getByText(/Fighter artwork © Nintendo/)).toBeVisible();
+    await expect(cards).toHaveCount(8);
+    await expect(cards.first()).toHaveAttribute('data-match-id', 'set-8');
+    await expect(cards.last()).toHaveAttribute('data-match-id', 'set-1');
+    await expect(results.locator('img')).toHaveCount(16);
+    await ready(page);
+    expect(
+      await cards.evaluateAll(
+        (items) => new Set(items.map((el) => el.getBoundingClientRect().y)).size,
+      ),
+    ).toBe(2);
+    for (const score of await results.getByLabel(/^Score /).all())
+      await expect(score).toBeInViewport({ ratio: 0.99 });
+    expect(
+      await results
+        .locator('.intermission-recent-players')
+        .evaluateAll((items) => items.every((el) => el.scrollHeight <= el.clientHeight + 1)),
+    ).toBe(true);
+    await page.screenshot({ path: info.outputPath('recent-eight.png') });
+    await page.goto(`${path}?presentation=progress&progressContent=standings&controls=0`);
+    await expect(
+      progress.getByRole('heading', { name: 'Nemesis · Rehearsal Night' }),
+    ).toBeVisible();
+    await expect(progress.getByText('Welcome to Nemesis.')).toHaveCount(0);
+    await expect(publicQr).toBeVisible();
+  });

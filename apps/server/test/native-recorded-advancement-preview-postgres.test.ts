@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { postgresCluster } from './helpers/postgres';
+import { historicalReports } from './helpers/historicalScore';
 import { nativeAdmin } from './helpers/nativeLiveFixture';
 import { nativeFinalsSlotReplayFixture } from './helpers/nativeFinalsSlotReplay';
 import { createPostgresNativeRuntime, type NativeRuntime } from '../src/tournament/runtime';
@@ -160,7 +161,7 @@ describe('recorded advancement evidence on PostgreSQL', () => {
     expect(await state()).toEqual(before);
   });
 
-  it('requires a review for a newly disputed route and identifies missing opening-slot evidence', async () => {
+  it('rejects new disputes, flags historical ones and identifies missing opening-slot evidence', async () => {
     const context = await prepareAffectedRoute();
     await context.report(context.descendant, context.alice);
     const before = await context.state();
@@ -173,12 +174,16 @@ describe('recorded advancement evidence on PostgreSQL', () => {
       throw new Error('Expected recorded advancement evidence before the report.');
     const descendant = before.matches.find(({ id }) => id === context.descendant.id)!;
     const attendee = fixture.caller({ ...nativeAdmin, id: crypto.randomUUID(), role: 'user' });
-    const report = await attendee.eventOps.reportScore(
-      fixture.score(
-        descendant,
-        descendant.player1Id === context.alice ? descendant.player2Id! : descendant.player1Id!,
-      ),
+    const conflict = fixture.score(
+      descendant,
+      descendant.player1Id === context.alice ? descendant.player2Id! : descendant.player1Id!,
     );
+    await expect(attendee.eventOps.reportScore(conflict)).rejects.toThrow(/already recorded/);
+    expect(await context.state()).toEqual(before);
+    expect(await context.review()).toEqual(reviewed);
+
+    historicalReports();
+    const report = await attendee.eventOps.reportScore(conflict);
     expect(report.status).toBe('pending');
     const disputed = await context.state();
     const refreshed = await context.review();

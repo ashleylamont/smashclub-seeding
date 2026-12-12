@@ -11,7 +11,7 @@ async function linkedPlayer(page: Page) {
   const match = fixture.snapshot.matches.find((item) => item.status === 'playing')!;
   const claim = { status: 'approved', playerId: match.player1Id!, playerName: PLAYER_NAME };
   fixture.responses['me.claims'] = [claim];
-  const filter = page.getByLabel('Show matches for');
+  const filter = page.getByRole('combobox', { name: 'Find your matches' });
   const profile = page.getByText('Your linked profile:', { exact: false });
   return { fixture, match, claim, filter, profile };
 }
@@ -40,14 +40,17 @@ for (const theme of ['dark', 'light'] as const)
       await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
       const { fixture, match, claim, filter, profile } = await linkedPlayer(page);
       await page.goto(route);
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       await expect(profile).toContainText(PLAYER_NAME);
       await expect(filter).toHaveAttribute('data-value', claim.playerId);
       await expect(page.getByText('Choose your name to find your matches.')).toHaveCount(0);
       await expect(
-        page.getByText('Changing this filter does not change your reporting identity.'),
+        page.getByText('Filtering doesn’t change who reports scores.', { exact: false }),
       ).toBeVisible();
       await expect(page.getByRole('heading', { name: `${PLAYER_NAME}’s matches` })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'View current match' })).toBeVisible();
+      await expect(
+        page.locator('#my-matches').getByRole('button', { name: 'Report score' }),
+      ).toBeVisible();
       expect(await page.evaluate((key) => localStorage.getItem(key), preferenceKey)).toBeNull();
       await expect(page).toHaveURL(new RegExp(`${route}$`));
       const card = page.locator(`article[data-player-match-id="${match.id}"]`);
@@ -57,7 +60,7 @@ for (const theme of ['dark', 'light'] as const)
       await expect(card.getByRole('button', { name: /Submit score/ })).toBeEnabled();
       await page.getByRole('button', { name: /Match filters/ }).press('Enter');
       await expect(page.getByLabel('Match view')).toHaveAttribute('data-value', 'mine');
-      await page.getByRole('link', { name: 'Brackets', exact: true }).press('Enter');
+      await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
       await page.getByRole('button', { name: 'Full draw & bracket standings' }).press('Enter');
       await expect(page.locator('.event-brackets')).toBeVisible();
       await ready(page);
@@ -74,27 +77,28 @@ for (const theme of ['dark', 'light'] as const)
       await ready(page);
       await page.screenshot({ path: testInfo.outputPath('personal-hub.png'), fullPage: true });
 
-      await filter.press('Enter');
-      await page.keyboard.press('Home');
-      await expect(page.getByRole('option', { name: 'Everyone' })).toBeFocused();
-      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: 'Clear player' }).press('Enter');
       await expect(filter).toBeFocused();
       await expect(filter).toHaveAttribute('data-value', '');
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       await expect(card.getByRole('spinbutton').first()).toHaveValue('2');
       await page.reload();
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       await expect(profile).toContainText(PLAYER_NAME);
       await expect(filter).toHaveAttribute('data-value', '');
       expect(fixture.submissions).toEqual([]);
       expect(fixture.unexpected).toEqual([]);
     });
 
-test('late account data leaves an explicit Everyone choice in place', async ({ page }) => {
+test('late account data leaves an explicit cleared selection in place', async ({ page }) => {
   const { fixture, filter, profile } = await linkedPlayer(page);
   const releaseAuth = await deferResponse(page);
   try {
     await page.goto(route);
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(filter).toHaveAttribute('data-value', '');
-    await chooseOption(filter, '');
+    await chooseOption(filter, fixture.snapshot.matches[0]!.player1Id!);
+    await page.getByRole('button', { name: 'Clear player' }).press('Enter');
     await expect(page.getByLabel('Match view')).toHaveAttribute('data-value', 'matches');
   } finally {
     releaseAuth();
@@ -110,6 +114,7 @@ test('late account data preserves a pool selected while browsing', async ({ page
   const pool = page.getByRole('combobox', { name: 'Your pool' });
   try {
     await page.goto(route);
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(filter).toHaveAttribute('data-value', '');
     await chooseOption(pool, 'lower:0');
     await expect(page).toHaveURL(/pool=lower%3A0/);
@@ -129,6 +134,7 @@ test('late account data preserves an in-progress match search', async ({ page })
   const search = page.getByRole('textbox', { name: 'Search matches' });
   try {
     await page.goto(route);
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(filter).toHaveAttribute('data-value', '');
     await search.fill('Bowser');
   } finally {
@@ -158,6 +164,7 @@ test('late claim data leaves an unrelated score draft visible and editable', asy
   const score = card.getByRole('spinbutton').first();
   try {
     await page.goto(route);
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(filter).toHaveAttribute('data-value', '');
     await expect(page.getByText('Reporting with your signed-in account.')).toBeVisible();
     await score.fill('2');
@@ -183,12 +190,15 @@ test('a saved player and a printed player link both take precedence', async ({ p
     [preferenceKey, saved],
   );
   await page.goto(route);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(profile).toContainText(PLAYER_NAME);
   await expect(filter).toHaveAttribute('data-value', saved);
   await page.goto(`${route}?player=${printed}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(profile).toContainText(PLAYER_NAME);
   await expect(filter).toHaveAttribute('data-value', printed);
   await page.goto(`${route}?player=`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(profile).toContainText(PLAYER_NAME);
   await expect(filter).toHaveAttribute('data-value', '');
   expect(fixture.unexpected).toEqual([]);
@@ -197,6 +207,7 @@ test('a saved player and a printed player link both take precedence', async ({ p
 test('a printed pool and a guest pass retain event-wide browsing', async ({ page }) => {
   const { fixture, filter, profile } = await linkedPlayer(page);
   await page.goto(`${route}?pool=upper%3A0`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(profile).toContainText(PLAYER_NAME);
   await expect(filter).toHaveAttribute('data-value', '');
   await expect(page.getByLabel('Your pool')).toHaveAttribute('data-value', 'upper:0');
@@ -206,11 +217,13 @@ test('a printed pool and a guest pass retain event-wide browsing', async ({ page
   };
   fixture.responses['eventOps.guests.matches'] = { ...fixture.snapshot, reports: [] };
   await page.goto(`${route}#token=local-fixture-guest-invitation`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(
     page.getByText('Reporting with your venue guest pass.', { exact: true }),
   ).toBeVisible();
   await expect(filter).toHaveAttribute('data-value', '');
   await page.reload();
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(profile).toContainText(PLAYER_NAME);
   await expect(
     page.getByText('Reporting with your venue guest pass.', { exact: true }),
@@ -223,16 +236,18 @@ test('a public archive link keeps event-wide records for a linked account', asyn
   const { fixture, filter, profile } = await linkedPlayer(page);
   fixture.snapshot.plan.status = 'complete';
   await page.goto(`${route}#event-archive`);
-  await expect(profile).toContainText(PLAYER_NAME);
   await expect(filter).toHaveAttribute('data-value', '');
   await expect(page.getByText('Good games award', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
+  await expect(profile).toContainText(PLAYER_NAME);
   expect(fixture.unexpected).toEqual([]);
 });
 
-test('an approved profile outside the draw leaves Everyone selected', async ({ page }) => {
+test('an approved profile outside the draw leaves no player selected', async ({ page }) => {
   const { fixture, claim, filter, profile } = await linkedPlayer(page);
   claim.playerId = 'entrant-not-in-this-event';
   await page.goto(route);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(profile).toContainText(PLAYER_NAME);
   await expect(filter).toHaveAttribute('data-value', '');
   await expect(page.getByRole('heading', { name: 'Matches & results' })).toBeVisible();
@@ -253,6 +268,7 @@ test('an approved doubles member opens the recorded team’s matches', async ({ 
   // Only the team is entered; its member's personal ID does not occur in the match list.
   fixture.snapshot.matches = [match];
   await page.goto(route);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(profile).toContainText(PLAYER_NAME);
   await expect(filter).toHaveAttribute('data-value', teamId);
   await expect(page.getByRole('heading', { name: `${teamName}’s matches` })).toBeVisible();

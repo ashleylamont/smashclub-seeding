@@ -9,7 +9,7 @@
    * rank · movement · identity · rating · certainty · form · spark · record ·
    * events · last seen
    */
-  --cols: 42px 34px minmax(0, 1fr) 112px 56px 66px 52px 52px 30px 82px;
+  --cols: 42px 34px minmax(0, 1fr) 112px 92px 66px 52px 52px 30px 82px;
   --row-gap: var(--s3);
 }
 
@@ -27,15 +27,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--s1);
-}
-
-.control-label {
-  font-family: var(--display);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--text-soft);
-  font-weight: 500;
 }
 
 .control-input {
@@ -81,14 +72,13 @@
 
 .sort-direction {
   flex: none;
+  min-width: var(--touch-target);
   padding-inline: var(--s2);
 }
 
 .board-count {
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   margin: 0 0 0 auto;
-  letter-spacing: 0.04em;
   text-align: end;
 }
 
@@ -181,11 +171,6 @@
   width: 56px;
 }
 
-.legend-sample-meter .certainty-track {
-  width: 100%;
-  --tier: var(--tier-2);
-}
-
 .legend-leagues-label {
   font-family: var(--display);
   font-size: var(--fs-xs);
@@ -212,29 +197,6 @@
   color: var(--text-h);
 }
 
-/* Same 3px edge the rows carry, so the swatch and the board match exactly. */
-.legend-league-swatch {
-  width: 3px;
-  height: 14px;
-  flex: none;
-  background: var(--tier-4);
-}
-
-.legend-league.tier-1 .legend-league-swatch {
-  background: var(--tier-1);
-}
-.legend-league.tier-2 .legend-league-swatch {
-  background: var(--tier-2);
-}
-.legend-league.tier-3 .legend-league-swatch {
-  background: var(--tier-3);
-}
-
-.legend-leagues-note {
-  margin-top: var(--s2);
-  font-size: var(--fs-xs);
-}
-
 /*
  * ── header row: also the sort control ─────────────────────────
  * Column headers carry the sort, so the measures are named once instead of
@@ -254,9 +216,7 @@
   top: var(--nav-h, 0px);
   z-index: 2;
   background: var(--bg);
-  padding: var(--s2) var(--s2) 5px 0;
-  /* Matches the rows' tier edge so the label sits over its own column. */
-  border-left: 3px solid transparent;
+  padding: var(--s2) var(--s4) 5px;
   border-bottom: 2px solid var(--border-strong);
 }
 
@@ -310,26 +270,11 @@
 }
 
 .board-row {
-  --tier: var(--tier-4);
-  --tier-bg: var(--tier-4-bg);
   border-bottom: 1px solid var(--border);
 }
 
 .board-row-preview {
   display: none;
-}
-
-.board-row.tier-1 {
-  --tier: var(--tier-1);
-  --tier-bg: var(--tier-1-bg);
-}
-.board-row.tier-2 {
-  --tier: var(--tier-2);
-  --tier-bg: var(--tier-2-bg);
-}
-.board-row.tier-3 {
-  --tier: var(--tier-3);
-  --tier-bg: var(--tier-3-bg);
 }
 
 .board-row:hover {
@@ -342,15 +287,7 @@
   align-items: center;
   gap: var(--row-gap);
   /* Tight rows: ~30 players per screen on a laptop. */
-  padding: var(--s1) var(--s2) var(--s1) 0;
-  /*
-   * The league, as a rung on the ladder. This used to appear on hover only,
-   * which meant that on a touch screen — where the league is not written
-   * anywhere else on the board either — it was simply invisible. It is quiet
-   * enough at 3px to sit under the whole field without becoming a stripe
-   * pattern, and it is what the key's swatches point at.
-   */
-  border-left: 3px solid var(--tier);
+  padding: var(--s2) var(--s4);
 }
 
 .rank {
@@ -377,8 +314,9 @@
 
 .identity {
   display: flex;
-  align-items: baseline;
-  gap: var(--s2);
+  flex-direction: column;
+  align-items: start;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -407,35 +345,24 @@
   font-size: var(--fs-xs);
 }
 
-.provisional {
-  flex-shrink: 0;
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--text-soft);
-  border: 1px solid var(--border-strong);
-  border-radius: 2px;
-  padding: 1px 3px;
-}
-
 .identity-meta {
   font-family: var(--mono);
   font-size: var(--fs-xs);
   color: var(--text-soft);
   white-space: nowrap;
-  flex-shrink: 0;
-  /* The company tag and the head icons sit on one line beside the name. The
-     row aligns on the baseline, but icons have none, so this inner box
-     centres them against the tag instead. */
+  flex-wrap: wrap;
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
-  gap: var(--s2);
+  gap: 0 var(--s2);
 }
 
-/* Redundant at board width, where the left edge and the key answer it; the
-   narrow layout turns it on because neither of those is to hand there. */
-.identity-league,
+.identity-league {
+  font-family: var(--sans);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .identity-sortkey {
   display: none;
 }
@@ -509,30 +436,10 @@
   color: var(--warn);
 }
 
-/* Segmented meter: fuller = better established. Reads as a gauge, not a bar
-   chart, and cannot be mistaken for a magnitude. */
 .certainty-track {
-  display: block;
-  height: 8px;
-  background: repeating-linear-gradient(
-    to right,
-    var(--border-strong) 0px,
-    var(--border-strong) 3px,
-    transparent 3px,
-    transparent 5px
-  );
-}
-
-.certainty-fill {
-  display: block;
-  height: 100%;
-  background: repeating-linear-gradient(
-    to right,
-    var(--tier) 0px,
-    var(--tier) 3px,
-    transparent 3px,
-    transparent 5px
-  );
+  text-align: right;
+  font-size: var(--fs-sm);
+  color: var(--text);
 }
 
 /* ── form + spark ─────────────────────────────────────────────── */
@@ -581,11 +488,10 @@
 .is-podium .board-link {
   padding-top: var(--s3);
   padding-bottom: var(--s3);
-  border-left-color: var(--tier);
 }
 
 /* The podium numerals carry the brand, not the league ramp — the league is
-   already stated by the left edge and the tag. */
+   already stated by the player marker and the tag. */
 .is-podium .rank {
   font-size: var(--fs-2xl);
   font-weight: 700;
@@ -604,7 +510,10 @@
 }
 
 .board-empty {
-  padding: var(--s6);
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+  padding: var(--s4);
   text-align: center;
   color: var(--text-soft);
   border: 1px solid var(--border);
@@ -613,17 +522,14 @@
 }
 
 /* ── narrow screens ──────────────────────────────────────────── */
-/*
- * Between the full board and the two-line layout, the last-seen column is the
- * first thing to go: it is the only column whose content is fully repeated
- * elsewhere on the row (the penalty marker, and the tooltip on the rating).
- */
-@media (max-width: 1040px) {
+/* Keep all sort keys available on tablets. The sparkline has no sort action. */
+@media (min-width: 861px) and (max-width: 1040px) {
   .board {
-    --cols: 42px 34px minmax(0, 1fr) 112px 56px 66px 52px 52px 30px;
+    --cols: 36px 30px minmax(0, 1fr) 106px 92px 60px 48px 30px 82px;
+    --row-gap: var(--s2);
   }
-  .last-seen,
-  .head-lastSeen {
+  .board-link > .spark,
+  .head-spark {
     display: none;
   }
 }
@@ -634,6 +540,17 @@
    * the layout — the values are labelled in place instead, and the sort moves
    * into the controls strip where the header used to carry it.
    */
+  .board {
+    gap: var(--s1);
+  }
+  .board-controls {
+    gap: var(--s2) var(--s3);
+    padding-block: 0 var(--s2);
+  }
+  .board-count {
+    flex-basis: 100%;
+    text-align: start;
+  }
   .board-head {
     display: none;
   }
@@ -643,21 +560,6 @@
   .board-list {
     border-top: 1px solid var(--border);
   }
-  /*
-   * Every child of the row has to be placed. The previous grid named five areas
-   * for eight visible children, and `.certainty-track` — neither placed nor
-   * dropped — was auto-flowed into a third row, where it drew an unexplained
-   * dashed stub under every rank. Movement takes the space it was occupying,
-   * which is the better trade anyway: "am I climbing" is a question a phone
-   * should answer, and the ± band beside the rating already says how firm the
-   * number is.
-   */
-  /*
-   * Scoped to the row's direct children throughout. The key below the controls
-   * draws the same marks with the same class names, and an unscoped
-   * `.certainty-track { display: none }` here blanked the sample in the very
-   * legend that was added to explain it.
-   */
   .board-link {
     grid-template-columns: 38px minmax(0, 1fr) auto auto;
     grid-template-areas:
@@ -665,7 +567,7 @@
       'rank form     movement record';
     column-gap: var(--s2);
     row-gap: 2px;
-    padding: var(--s2) var(--s2) var(--s2) 0;
+    padding: var(--s3) var(--s2);
   }
   .board-link > .rank {
     grid-area: rank;
@@ -676,6 +578,11 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0;
+  }
+  .board-link .identity-meta {
+    flex-wrap: wrap;
+    row-gap: 0;
+    max-width: 100%;
   }
   .identity-league {
     display: inline;
@@ -703,7 +610,7 @@
     justify-self: end;
   }
   /* Dropped rather than allowed to overflow: the trend needs width to say
-     anything, the event count is the least-asked figure on the row, the meter
+     anything, the event count is the least-asked figure on the row, confidence
      restates the ± band, and the last-seen chip restates the penalty marker
      that stays on the row beneath the rating. */
   .board-link > .certainty-track,
@@ -723,7 +630,18 @@
     width: 100%;
   }
   .control {
+    min-width: 0;
     flex: 1 1 130px;
+  }
+  @media (max-width: 560px) {
+    .board-controls {
+      display: grid;
+      grid-template-columns: minmax(120px, 0.9fr) minmax(0, 1.1fr);
+    }
+    .board-count {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
   }
   .board-legend-body {
     grid-template-columns: minmax(0, 1fr);
@@ -752,5 +670,71 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 0;
+  }
+}
+
+@media screen {
+  .board {
+    .head-cell {
+      font-family: var(--sans);
+      letter-spacing: normal;
+      text-transform: none;
+      font-size: var(--fs-label);
+      font-weight: 700;
+      line-height: var(--control-height-small);
+      @media (pointer: coarse) {
+        line-height: var(--touch-target);
+      }
+    }
+    .legend-term dd {
+      font-size: var(--fs-sm);
+    }
+    .legend-term dt,
+    .legend-leagues-label,
+    .board-legend-summary {
+      font-family: var(--sans);
+      font-size: var(--fs-sm);
+      text-transform: none;
+      font-weight: 600;
+      letter-spacing: normal;
+    }
+    .board-head {
+      background: var(--surface-2);
+      border-bottom: 0;
+      border-radius: var(--r2);
+      padding-block: var(--s1);
+    }
+    .board-list {
+      background: var(--bg-elev);
+      border-radius: var(--r2);
+    }
+    .board-row:first-child,
+    .board-row:first-child .board-link {
+      border-radius: var(--r2) var(--r2) 0 0;
+    }
+    .board-row:last-child,
+    .board-row:last-child .board-link {
+      border-radius: 0 0 var(--r2) var(--r2);
+      border-bottom: none;
+    }
+    .identity-name {
+      font-family: var(--sans);
+      text-transform: none;
+      font-weight: 600;
+      letter-spacing: normal;
+    }
+    .is-podium .identity-name {
+      font-size: var(--fs-md);
+      font-weight: 700;
+    }
+    .is-podium .rank {
+      color: var(--text-h);
+    }
+    .rank.rank-1 {
+      color: var(--highlight);
+    }
+    .board-row:focus-within {
+      background-color: var(--surface-hover);
+    }
   }
 }

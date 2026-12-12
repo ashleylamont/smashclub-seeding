@@ -16,6 +16,7 @@ export function ScorePolicyControls({
   act: (work: () => Promise<unknown>, message?: string) => Promise<void>;
 }) {
   const mode = data.settings.scoreReportingMode ?? 'to_review';
+  if (mode === 'first_report') return null;
   const hasDisputes = data.reports.some(
     (report) => report.status === 'pending' && report.isDispute,
   );

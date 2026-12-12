@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { buildRoundRobin } from '@smashclub/tournament-formats';
@@ -171,6 +172,7 @@ describe('native rolling-finals progression', () => {
   });
 
   it('suspends unconsumed partial qualification for a current review and recomputes a corrected band', () => {
+    historicalReports();
     let state = apply(withPools([4, 4]), { kind: 'drawFinals' });
     const pool = state.pools[0]!;
     state = completePool(state, pool.id, 1);
@@ -334,6 +336,7 @@ describe('native rolling-finals progression', () => {
   });
 
   it('accepts a consumed-pool dispute, retains actual IDs, blocks future relevant calls, and restores on rejection', () => {
+    historicalReports();
     let state = shared(initial());
     state = completePool(state, state.pools[0]!.id);
     state = apply(state, { kind: 'drawFinals' });
@@ -385,6 +388,7 @@ describe('native rolling-finals progression', () => {
   });
 
   it('ignores unrelated and obsolete reviews without holding eligible finals', () => {
+    historicalReports();
     let state = shared(initial());
     state = apply(state, { kind: 'drawFinals' });
     state = completePool(state, state.pools[0]!.id);
@@ -411,6 +415,7 @@ describe('native rolling-finals progression', () => {
 
   for (const held of [false, true])
     it(`preserves released actual play and ${held ? 'an explicit TO hold' : 'ready status'} across a pool review`, () => {
+      historicalReports();
       let state = shared(initial());
       state = completePool(state, state.pools[0]!.id);
       state = apply(state, { kind: 'drawFinals' });

@@ -142,7 +142,7 @@ describe('recorded match presentation', () => {
       poolSchedules: [],
     };
     expect(matchStatus(data, { ...match, status: 'playing', called: true } as PoolFlowMatch)).toBe(
-      'Called',
+      'Playing now',
     );
     expect(matchStatus(data, { ...match, status: 'playing', called: false } as PoolFlowMatch)).toBe(
       'Playing now',

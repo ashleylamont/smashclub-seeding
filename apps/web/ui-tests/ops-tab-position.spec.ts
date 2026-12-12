@@ -202,3 +202,73 @@ test('activating a tab supersedes a smooth jump to an organiser control', async 
   await page.screenshot({ path: testInfo.outputPath('settings-after-interrupted-jump.png') });
   expect(unexpected).toEqual([]);
 });
+
+for (const theme of ['dark', 'light'] as const)
+  for (const width of [390, 1440]) {
+    test(`Event setup keeps configuration out of Run matches at ${width}px in ${theme}`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.emulateMedia({ colorScheme: theme });
+      const { unexpected, starts, submissions } = await mockEvent(page, { role: 'admin' });
+      await page.goto(`/operate/${PLAN_ID}`);
+      const run = page.getByRole('tabpanel', { name: 'Run matches' });
+      const setup = page.getByRole('tabpanel', { name: 'Event setup' });
+      await expect(run.getByRole('button', { name: 'Score match' }).first()).toBeVisible();
+      await expect(
+        run.getByRole('button', { name: /Prepare \/ refresh|Add stations|Rename|Pool queues/ }),
+      ).toHaveCount(0);
+      await run.getByRole('button', { name: 'Finish match', exact: true }).first().click();
+      await run.getByLabel(PLAYER_NAME, { exact: true }).fill('2');
+      await page.getByRole('button', { name: 'Stations', exact: true }).press('Enter');
+      await expect(setup.locator('#station-controls')).toBeFocused();
+      await expect(page).toHaveURL(/view=setup/);
+      await expect(setup.getByRole('button', { name: 'Prepare / refresh matches' })).toBeVisible();
+      await setup.getByRole('button', { name: 'Add stations', exact: true }).press('Enter');
+      await setup.getByRole('button', { name: 'Pool queues and stations' }).press('Enter');
+      const name = setup.getByRole('textbox', { name: 'Station name', exact: true });
+      await name.fill('Setup near the big window');
+      await ready(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.ops-event-setup')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      await page.screenshot({ path: info.outputPath('event-setup.png'), fullPage: true });
+      await page.getByRole('tab', { name: 'Run matches' }).press('Enter');
+      await expect(run.getByLabel(PLAYER_NAME, { exact: true })).toHaveValue('2');
+      await page.getByRole('tab', { name: 'Event setup' }).press('Enter');
+      await expect(name).toHaveValue('Setup near the big window');
+      await page.reload();
+      await expect(setup).toBeVisible();
+      expect(unexpected).toEqual([]);
+      expect(starts).toEqual([]);
+      expect(submissions).toEqual([]);
+    });
+  }
+
+test('existing station bookmarks open setup and live dispatch links return to a specific station', async ({
+  page,
+}) => {
+  const { overview, unexpected } = await mockEvent(page, { role: 'admin' });
+  const station = overview.stations.find((item) => !item.currentMatchId)!;
+  const match = overview.matches.find((item) => item.status === 'ready')!;
+  Object.assign(match.availability, { canStart: true });
+  Object.assign(overview, {
+    stationQueues: [
+      { stationId: station.id, currentMatchId: null, nextMatchId: match.id, upcoming: [] },
+    ],
+  });
+  await page.goto(`/operate/${PLAN_ID}?view=run#station-controls`);
+  await expect(page.getByRole('tabpanel', { name: 'Event setup' })).toBeVisible();
+  await page.getByRole('button', { name: /Ready to dispatch/ }).press('Enter');
+  await page.getByRole('button', { name: 'Station controls', exact: true }).press('Enter');
+  const run = page.getByRole('tabpanel', { name: 'Run matches' });
+  await expect(run.locator('.ops-station-tile').filter({ hasText: station.name })).toBeFocused();
+  await expect(run.getByRole('button', { name: 'Start next match' })).toBeEnabled();
+  expect(unexpected).toEqual([]);
+});

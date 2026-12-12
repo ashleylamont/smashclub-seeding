@@ -44,7 +44,7 @@ for (const theme of ['dark', 'light'] as const) {
             ];
           }
           await page.goto(`/play/${PLAN_ID}?player=${current.player1Id}`);
-          const progress = page.getByRole('complementary', { name: 'Your progress' });
+          const progress = page.getByRole('region', { name: 'Your progress' });
           await expect(progress).toBeVisible();
           await expect(
             page.getByRole('progressbar', { name: 'Your matches completed' }),
@@ -57,11 +57,12 @@ for (const theme of ['dark', 'light'] as const) {
             'border-radius',
             '0px',
           );
-          await expect(page.getByRole('link', { name: 'Brackets', exact: true })).toBeVisible();
+          await expect(page.getByRole('tab', { name: 'Brackets', exact: true })).toBeVisible();
+          await page.getByRole('tab', { name: 'Matches', exact: true }).click();
           if (closed) {
             await expect(progress).toContainText('This event is closed');
             await expect(
-              page.getByText('Recorded tournament results', { exact: true }),
+              page.getByText(/(Recorded tournament results|Event cancelled) · reporting closed/),
             ).toBeVisible();
             await expect(page.getByText('This event is closed', { exact: false })).toHaveCount(1);
             await expect(
@@ -70,9 +71,7 @@ for (const theme of ['dark', 'light'] as const) {
             await expect(
               page.getByText('Showing your upcoming matches', { exact: false }),
             ).toHaveCount(0);
-            await expect(
-              page.getByRole('button', { name: /^View (current|next) match$/ }),
-            ).toHaveCount(0);
+            await expect(page.getByRole('button', { name: 'Report score' })).toHaveCount(0);
             await expect(page.locator('article.ops-match').getByRole('spinbutton')).toHaveCount(0);
           } else {
             await expect(
@@ -82,8 +81,8 @@ for (const theme of ['dark', 'light'] as const) {
                 .getByRole('spinbutton'),
             ).toHaveCount(2);
           }
-          await page.getByRole('link', { name: 'Brackets', exact: true }).click();
-          await expect(page).toHaveURL(/#event-brackets$/);
+          await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
+          await expect(page.getByRole('tab', { selected: true })).toHaveText('Brackets');
           await page
             .getByRole('button', { name: 'Full draw & bracket standings', exact: true })
             .click();

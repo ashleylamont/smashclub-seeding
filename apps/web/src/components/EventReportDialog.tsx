@@ -8,10 +8,10 @@ import { playerMatchProgress } from '../lib/playerHubView';
 import { matchPresentation } from '../lib/matchPresentation';
 import type { PublicPlayer } from '../lib/playerSelection';
 import type { PlayerEventHub, PublicEventSnapshot } from '../lib/usePlayerEventHub';
-import { canReport, ladderAttendeeCaption, latestFirst } from '../lib/ladderAttendeeMatches';
-import { LadderScoreCard } from './LadderEventAttendee';
+import { canReport, attendeeCaption, latestFirst } from '../lib/attendeeMatches';
+import { AttendeeScoreCard } from './AttendeeScoreCard';
 
-export function LadderReportDialog({
+export function EventReportDialog({
   hub,
   data,
   matchId,
@@ -23,13 +23,16 @@ export function LadderReportDialog({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState('');
+  const target = data.matches.find(({ id }) => id === matchId);
+  const first = data.settings.scoreReportingMode === 'first_report';
+  const [selected, setSelected] = useState(() =>
+    target && hub.player && includesPlayer(target, hub.player) && first ? hub.player : '',
+  );
   const [selectedMatchId, setSelectedMatchId] = useState<string>();
   const [opener] = useState(() => document.activeElement);
   const input = useRef<HTMLInputElement>(null);
   const selectedHeading = useRef<HTMLElement>(null);
   const suggestions = useRef<HTMLDivElement>(null);
-  const target = data.matches.find(({ id }) => id === matchId);
   const candidates = matchId
     ? hub.players.filter(({ id }) => target && includesPlayer(target, id))
     : hub.players;
@@ -53,9 +56,11 @@ export function LadderReportDialog({
   const pairingChanged =
     Boolean(matchId || selectedMatchId) && (!current || !includesPlayer(current, selected));
   if (selected && !selectedMatchId && current) setSelectedMatchId(current.id);
-  const recent = latestFirst(
-    ownMatches.filter(({ status, id }) => status === 'complete' && id !== current?.id),
-  ).slice(0, 3);
+  const recent = first
+    ? []
+    : latestFirst(
+        ownMatches.filter(({ status, id }) => status === 'complete' && id !== current?.id),
+      ).slice(0, 3);
   const choose = (player: PublicPlayer) => {
     setSelected(player.id);
     const matches = sortPlayerMatches(
@@ -68,14 +73,15 @@ export function LadderReportDialog({
   return (
     <Dialog
       title="Submit match"
-      description="Choose your name to find the pairing."
+      description={selected ? undefined : 'Choose your name to find the pairing.'}
       open
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
       onOpenAutoFocus={(event) => {
         event.preventDefault();
-        input.current?.focus();
+        if (selected) selectedHeading.current?.focus();
+        else input.current?.focus();
       }}
       onCloseAutoFocus={(event) => {
         if (
@@ -93,8 +99,8 @@ export function LadderReportDialog({
       }}
       className="ladder-submit-dialog"
     >
-      {!hub.canWrite && (
-        <Notice tone="warning">
+      {!hub.canWrite && !(first && selected && current && !pairingChanged) && (
+        <Notice tone={hub.reporter ? 'warning' : 'info'}>
           {hub.redeeming
             ? 'Opening your guest pass…'
             : !hub.playOpen
@@ -145,9 +151,17 @@ export function LadderReportDialog({
         <div className="ladder-report-body">
           <div className="ladder-report-selection">
             <strong ref={selectedHeading} tabIndex={-1}>
-              {selectedName}
+              {first && current && !pairingChanged ? (
+                <>
+                  <small>{attendeeCaption(current, data)}</small>
+                  <span className="ladder-pairing">{matchPresentation(current).title}</span>
+                </>
+              ) : (
+                selectedName
+              )}
             </strong>
             <Button
+              size="small"
               onClick={() => {
                 setSelected('');
                 setSelectedMatchId(undefined);
@@ -159,7 +173,14 @@ export function LadderReportDialog({
             </Button>
           </div>
           {current && !pairingChanged ? (
-            <LadderScoreCard hub={hub} data={data} match={current} edit />
+            <AttendeeScoreCard
+              hub={hub}
+              data={data}
+              match={current}
+              selectedPlayer={selected}
+              inline={first}
+              edit
+            />
           ) : (
             <p>
               {pairingChanged
@@ -173,7 +194,7 @@ export function LadderReportDialog({
               {recent.map((match) => (
                 <div key={match.id}>
                   <small>
-                    {ladderAttendeeCaption(match)} · {matchPresentation(match).title} ·{' '}
+                    {attendeeCaption(match, data)} · {matchPresentation(match).title} ·{' '}
                     {matchPresentation(match).result ?? `${match.score1}–${match.score2}`}
                   </small>
                   {!matchId && canReport(hub, data, match) && (

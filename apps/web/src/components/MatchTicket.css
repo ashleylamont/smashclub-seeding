@@ -1,0 +1,115 @@
+.ticket-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s1) var(--s2);
+}
+.match-ticket {
+  display: grid;
+  color: var(--text-h);
+  background: var(--surface-2);
+  border-radius: var(--r1);
+  overflow-wrap: anywhere;
+}
+.match-ticket[data-live] {
+  background: var(--action-fill);
+  color: var(--action-ink);
+}
+.match-ticket .ticket-call {
+  display: grid;
+  padding: var(--s4);
+  gap: var(--s2);
+}
+.match-ticket .ticket-call :is(strong, h3, small) {
+  color: inherit;
+}
+.match-ticket .ticket-meta strong {
+  font-family: var(--display);
+  font-size: var(--fs-lg);
+  text-transform: uppercase;
+}
+.match-ticket .ticket-call h3 {
+  font: 700 clamp(1.85rem, 7cqi, 3.25rem)/1.15 var(--display);
+  margin: 0;
+  text-transform: none;
+}
+.match-ticket .ticket-call h3 span {
+  font-size: 0.62em;
+  font-weight: 400;
+}
+.ticket-stub {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+  justify-content: space-between;
+  padding: var(--s3) var(--s4);
+  border-block-start: 1px dashed color-mix(in srgb, currentColor 50%, transparent);
+  position: relative;
+  font-size: var(--fs-sm);
+}
+.ticket-stub strong {
+  color: inherit;
+}
+.ticket-stub::before,
+.ticket-stub::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.ticket-stub::before {
+  left: -7px;
+}
+.ticket-stub::after {
+  right: -7px;
+}
+.ticket-destination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.ticket-destination strong {
+  font-size: var(--fs-lg);
+}
+
+.match-ticket .ticket-meta:only-child strong {
+  text-transform: none;
+  font: 600 var(--fs-md)/1.5 var(--body, sans-serif);
+}
+.ticket-stub > progress {
+  flex: 1 1 6rem;
+  max-width: 45%;
+}
+.ticket-stub :is(p, h2) {
+  margin: 0;
+}
+.match-ticket[data-live] .ticket-stub .ui-progress {
+  --meter-fill: var(--action-ink);
+  background: transparent;
+}
+.match-ticket[data-live] .ticket-stub .ui-progress::-webkit-progress-bar {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.match-ticket[data-live] .ticket-stub .ui-progress::-webkit-progress-value {
+  background: var(--action-ink);
+}
+.match-ticket[data-live] .ticket-stub .ui-progress::-moz-progress-bar {
+  background: var(--action-ink);
+}
+
+.ticket-destination > .ui-button:only-child {
+  margin-inline-start: auto;
+}
+@container (max-width:23rem) {
+  .ticket-stub > progress {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}

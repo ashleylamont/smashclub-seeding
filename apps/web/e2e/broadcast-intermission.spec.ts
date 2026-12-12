@@ -138,13 +138,9 @@ test('independent OBS and player views follow native play, confirmed results and
     await expect(panel.getByRole('button', { name: 'Finish match', exact: true })).toBeVisible();
     await expect(panel.getByRole('combobox', { name: 'Ready pairing' })).toHaveCount(0);
     await obs.reload();
-    await expect(progress).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Mark playing' })).toHaveCount(0);
     await expect(
       panel.getByRole('button', { name: 'Return untaken call', exact: true }),
-    ).toBeVisible();
-    await panel.getByRole('button', { name: 'Mark playing', exact: true }).press('Enter');
-    await expect(
-      panel.getByRole('button', { name: 'Release capacity', exact: true }),
     ).toBeVisible();
     await expect(progress).not.toBeVisible();
     const capture = obs.getByRole('region', { name: 'Transparent game capture area', exact: true });
@@ -313,6 +309,7 @@ test('independent OBS and player views follow native play, confirmed results and
       /No result recorded/,
     );
     await expect(hub.locator(`[data-match-id="${first.id}"]`).getByLabel('Score 2')).toBeVisible();
+    await hub.getByRole('tab', { name: 'Results', exact: true }).press('Enter');
     await expect(results.getByRole('heading', { name: 'Recorded results' })).toBeVisible();
     await hub.evaluate(() => scrollTo(0, 0));
     await hub.screenshot({

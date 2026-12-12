@@ -359,7 +359,7 @@ describe('standard native lifecycle uses Act without adoption', () => {
     });
     expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
   });
-  it('reviews an attendee report without replacing the chosen match identity', async () => {
+  it('applies an attendee report without replacing the chosen match identity', async () => {
     const planId = await seedNativeDraft(db);
     const operator = caller();
     await operator.eventOps.softLockPools({ planId, confirm: true });
@@ -387,7 +387,7 @@ describe('standard native lifecycle uses Act without adoption', () => {
       characterPicks: [{ playerId: match.player1Id!, characters: ['fox', 'falco'] }],
     };
     const report = await attendee.eventOps.reportScore(input);
-    expect(report).toMatchObject({ status: 'pending', characterPicks: input.characterPicks });
+    expect(report).toMatchObject({ status: 'approved', characterPicks: input.characterPicks });
     expect(await attendee.eventOps.reportScore(input)).toEqual(report);
     await expect(
       attendee.eventOps.reportScore({
@@ -396,7 +396,7 @@ describe('standard native lifecycle uses Act without adoption', () => {
       }),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(report.id).not.toBe(match.id);
-    await operator.eventOps.reviewReport({ reportId: report.id, approve: true });
+
     const after = await runtime.state(planId);
     expect(after.matches.map((m) => [m.id, m.sourceKey, m.player1Id, m.player2Id])).toEqual(
       before.matches.map((m) => [m.id, m.sourceKey, m.player1Id, m.player2Id]),
@@ -419,16 +419,14 @@ describe('standard native lifecycle uses Act without adoption', () => {
       score2: 1,
       outcome: 'played' as const,
     };
-    const rejected = await attendee.eventOps.reportScore(retryInput);
-    await operator.eventOps.reviewReport({ reportId: rejected.id, approve: false });
-    const replacement = await attendee.eventOps.reportScore({
-      ...retryInput,
-      requestId: 'new-report',
-    });
+    const second = await attendee.eventOps.reportScore(retryInput);
+    await expect(
+      attendee.eventOps.reportScore({ ...retryInput, requestId: 'new-report' }),
+    ).rejects.toThrow(/already recorded/);
     expect(
       (await attendee.eventOps.myReports({ planId })).find((r) => r.matchId === next.id),
-    ).toMatchObject({ id: replacement.id, status: 'pending' });
-    expect(replacement.characterPicks).toBeUndefined();
+    ).toMatchObject({ id: second.id, status: 'approved' });
+    expect(second.characterPicks).toBeUndefined();
     expect(JSON.stringify(await caller(null).eventOps.snapshot({ planId }))).not.toContain(
       'characterPicks',
     );
@@ -526,23 +524,25 @@ describe('standard native lifecycle uses Act without adoption', () => {
     expect(first.status).toBe('approved');
     expect(await publicApi.eventOps.guests.submit(submission)).toEqual(first);
     const disputing = await publicApi.eventOps.guests.redeem({ planId, token: invite.token });
-    const dispute = await publicApi.eventOps.guests.submit({
-      ...submission,
-      sessionToken: disputing.sessionToken,
-      requestId: 'different-score',
-      score1: 1,
-      score2: 2,
-    });
-    expect(dispute).toMatchObject({ isDispute: true, status: 'pending' });
+    await expect(
+      publicApi.eventOps.guests.submit({
+        ...submission,
+        sessionToken: disputing.sessionToken,
+        requestId: 'different-score',
+        score1: 1,
+        score2: 2,
+      }),
+    ).rejects.toThrow(/already recorded/);
     const confirming = await publicApi.eventOps.guests.redeem({ planId, token: invite.token });
-    const agreement = await publicApi.eventOps.guests.submit({
-      ...submission,
-      sessionToken: confirming.sessionToken,
-      requestId: 'official-score',
-      expectedRevision: match.revision + 1,
-      characterPicks: [{ playerId: match.player2Id!, characters: ['yoshi'] }],
-    });
-    expect(agreement).toMatchObject({ isDispute: false, status: 'approved' });
+    await expect(
+      publicApi.eventOps.guests.submit({
+        ...submission,
+        sessionToken: confirming.sessionToken,
+        requestId: 'official-score',
+        expectedRevision: match.revision + 1,
+        characterPicks: [{ playerId: match.player2Id!, characters: ['yoshi'] }],
+      }),
+    ).rejects.toThrow(/already recorded/);
     view = await operator.eventOps.overview({ planId });
     expect(view.reports.find((r) => r.id === first.reportId)).toMatchObject({
       reporterLabel: 'Guest',
@@ -551,12 +551,7 @@ describe('standard native lifecycle uses Act without adoption', () => {
     expect(
       (await publicApi.eventOps.guests.matches({ planId, sessionToken: confirming.sessionToken }))
         .reports,
-    ).toMatchObject([
-      {
-        id: agreement.reportId,
-        characterPicks: [{ playerId: match.player2Id, characters: ['yoshi'] }],
-      },
-    ]);
+    ).toEqual([]);
     const events: unknown[] = [];
     await runtime.app.query({ stream: `native:${planId}` }, (e) => {
       events.push(e);

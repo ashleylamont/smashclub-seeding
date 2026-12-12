@@ -41,6 +41,7 @@ for (const theme of ['dark', 'light'] as const) {
         await route.abort('connectionreset');
       });
       await page.goto(`/play/${PLAN_ID}`);
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       const card = page.getByRole('article', {
         name: `${match.player1Name} vs ${match.player2Name}`,
       });

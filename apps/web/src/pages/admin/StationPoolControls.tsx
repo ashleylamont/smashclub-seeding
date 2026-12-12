@@ -10,22 +10,148 @@ import { BracketBackupSheets } from './BracketBackupSheets';
 import { trpc } from '../../lib/trpc';
 import { poolStandings } from '../../lib/eventQueue';
 import { poolLabel } from '../../lib/poolStationPlan';
+import { stationQueueId } from '../../lib/opsWorkspace';
 import { stationScoreText } from '../../lib/matchPresentation';
 type Overview = Awaited<ReturnType<typeof trpc.eventOps.overview.query>>;
 type Action = (work: () => Promise<unknown>, message?: string) => Promise<void>;
+
+export function LiveStationBoard({
+  data,
+  disabled,
+  act,
+  onMatch,
+}: {
+  data: Overview;
+  disabled: boolean;
+  act: Action;
+  onMatch: (id: string) => void;
+}) {
+  if (!data.stations.length) return null;
+  return (
+    <section className="card ops-live-stations" id="station-board" tabIndex={-1}>
+      <div className="ops-section-heading">
+        <h3>Station queues</h3>
+        <span>
+          {data.stations.filter((station) => station.status === 'free').length} of{' '}
+          {data.stations.length} free
+        </span>
+      </div>
+      <div className="ops-station-board">
+        {data.stations.map((station) => {
+          const match = data.matches.find((match) => match.id === station.currentMatchId);
+          const queue = data.stationQueues.find((queue) => queue.stationId === station.id);
+          const next = data.matches.find((match) => match.id === queue?.nextMatchId);
+          const upcoming =
+            queue?.upcoming.slice(0, 2).flatMap((item) => {
+              const match = data.matches.find((match) => match.id === item.matchId);
+              return match ? [{ ...item, match }] : [];
+            }) ?? [];
+          return (
+            <article
+              className={`ops-station-tile ${match ? 'is-playing' : 'is-free'}`}
+              key={station.id}
+              id={stationQueueId(station.id)}
+              tabIndex={-1}
+            >
+              <strong>{station.name}</strong>
+              {queue?.poolKey && (
+                <p className="ops-station-owner">
+                  {poolLabel({
+                    division: queue.poolKey.split(':')[0]!,
+                    poolIndex: Number(queue.poolKey.split(':')[1]),
+                  })}
+                </p>
+              )}
+              <span className="chip">{match ? 'Playing now' : 'Free'}</span>
+              {match ? (
+                <>
+                  <p>
+                    {match.player1Name} <b>{stationScoreText(match, data.plan.liveOwned)}</b>{' '}
+                    {match.player2Name}
+                  </p>
+                  <small>{match.label}</small>
+                  <Button
+                    size="small"
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onMatch(match.id)}
+                  >
+                    Score match
+                  </Button>
+                </>
+              ) : (
+                !next && !queue?.waitingReason && <p>Available for the next match</p>
+              )}
+              {next && (
+                <div className="ops-station-next">
+                  <small>Up next</small>
+                  <p>
+                    <strong>
+                      {next.player1Name} vs {next.player2Name}
+                    </strong>
+                  </p>
+                  <small>{next.label}</small>
+                  <Button
+                    size="small"
+                    type="submit"
+                    disabled={disabled}
+                    onClick={() =>
+                      void act(
+                        () =>
+                          trpc.eventOps.updateMatch.mutate({
+                            matchId: next.id,
+                            expectedRevision: next.revision,
+                            expectedResourceRevision: next.resourceRevision,
+                            status: 'playing',
+                            stationId: station.id,
+                          }),
+                        'Next pool match started',
+                      )
+                    }
+                  >
+                    Start next match
+                  </Button>
+                </div>
+              )}
+              {queue?.waitingReason && !next && <p className="muted">{queue.waitingReason}</p>}
+              {upcoming.length > 0 && (
+                <div className="ops-station-coming">
+                  <small>Projected order</small>
+                  <ol>
+                    {upcoming.map((item) => (
+                      <li key={item.matchId}>
+                        {item.match.player1Name} vs {item.match.player2Name}{' '}
+                        <small>· Round {item.round}</small>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              <a
+                href={`/overlay/${data.plan.id}?station=${encodeURIComponent(station.id)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open this station’s display ↗
+              </a>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 export function StationPoolControls({
   data,
   disabled,
   act,
   onPool,
-  onMatch,
 }: {
   data: Overview;
   disabled: boolean;
   act: Action;
   onPool: (key: string) => void;
-  onMatch: (id: string) => void;
 }) {
   const confirmAction = useConfirmation();
   const [stationName, setStationName] = useState('');
@@ -43,102 +169,13 @@ export function StationPoolControls({
             {data.stations.length} free
           </span>
         </div>
-        <div className="ops-station-board">
+        <div className="ops-station-inventory">
           {data.stations.map((station) => {
-            const match = data.matches.find((match) => match.id === station.currentMatchId);
-            const queue = data.stationQueues.find((queue) => queue.stationId === station.id);
-            const next = data.matches.find((match) => match.id === queue?.nextMatchId);
-            const upcoming =
-              queue?.upcoming.slice(0, 2).flatMap((item) => {
-                const match = data.matches.find((match) => match.id === item.matchId);
-                return match ? [{ ...item, match }] : [];
-              }) ?? [];
+            const match = station.currentMatchId;
             return (
-              <article
-                className={`ops-station-tile ${match ? 'is-playing' : 'is-free'}`}
-                key={station.id}
-              >
+              <article className="ops-station-item" key={station.id}>
                 <strong>{station.name}</strong>
-                {queue?.poolKey && (
-                  <p className="ops-station-owner">
-                    {poolLabel({
-                      division: queue.poolKey.split(':')[0]!,
-                      poolIndex: Number(queue.poolKey.split(':')[1]),
-                    })}
-                  </p>
-                )}
-                <span className="chip">{match ? 'Playing now' : 'Free'}</span>
-                {match ? (
-                  <>
-                    <p>
-                      {match.player1Name} <b>{stationScoreText(match, data.plan.liveOwned)}</b>{' '}
-                      {match.player2Name}
-                    </p>
-                    <small>{match.label}</small>
-                    <Button
-                      size="small"
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => onMatch(match.id)}
-                    >
-                      Score match
-                    </Button>
-                  </>
-                ) : (
-                  <p>Available for the next match</p>
-                )}
-                {next && (
-                  <div className="ops-station-next">
-                    <small>PLAY NEXT</small>
-                    <p>
-                      <strong>
-                        {next.player1Name} vs {next.player2Name}
-                      </strong>
-                    </p>
-                    <small>{next.label}</small>
-                    <Button
-                      size="small"
-                      type="submit"
-                      disabled={disabled}
-                      onClick={() =>
-                        void act(
-                          () =>
-                            trpc.eventOps.updateMatch.mutate({
-                              matchId: next.id,
-                              expectedRevision: next.revision,
-                              expectedResourceRevision: next.resourceRevision,
-                              status: 'playing',
-                              stationId: station.id,
-                            }),
-                          'Next pool match started',
-                        )
-                      }
-                    >
-                      Start next match
-                    </Button>
-                  </div>
-                )}
-                {queue?.waitingReason && !next && <p className="muted">{queue.waitingReason}</p>}
-                {upcoming.length > 0 && (
-                  <div className="ops-station-coming">
-                    <small>COMING UP · PROJECTED ORDER</small>
-                    <ol>
-                      {upcoming.map((item) => (
-                        <li key={item.matchId}>
-                          {item.match.player1Name} vs {item.match.player2Name}{' '}
-                          <small>· Round {item.round}</small>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                )}
-                <a
-                  href={`/overlay/${data.plan.id}?station=${encodeURIComponent(station.id)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open this station’s display ↗
-                </a>
+                <span>{match ? 'In use' : 'Free'}</span>
                 <div className="ops-station-actions">
                   <Button
                     size="small"
@@ -220,7 +257,11 @@ export function StationPoolControls({
         {!data.stations.length && (
           <p>Add the stations available tonight. Matches can then be assigned to a free station.</p>
         )}
-        <Disclosure title="Add stations" className="ops-station-settings">
+        <Disclosure
+          title="Add stations"
+          defaultOpen={!data.stations.length}
+          className="ops-station-settings"
+        >
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -425,14 +466,16 @@ function PoolSchedule({
         />
         Players can start queued matches
       </label>
-      <label className="ops-check">
-        <Checkbox
-          checked={selfRun && autoAcceptScores}
-          disabled={disabled || done || !selfRun}
-          onCheckedChange={setAutoAcceptScores}
-        />
-        Accept scores immediately, without TO approval
-      </label>
+      {!native && (
+        <label className="ops-check">
+          <Checkbox
+            checked={selfRun && autoAcceptScores}
+            disabled={disabled || done || !selfRun}
+            onCheckedChange={setAutoAcceptScores}
+          />
+          Accept scores immediately, without TO approval
+        </label>
+      )}
       {selfRun && !selected.length && (
         <p className="error-text">Assign stations before allowing players to run this pool.</p>
       )}

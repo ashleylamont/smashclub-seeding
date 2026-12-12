@@ -99,8 +99,15 @@ test('a synced linked final keeps its identifier and score across player, TO, pa
       String(match.score2),
     ]);
     await toCard.screenshot({ path: testInfo.outputPath('linked-import-to-card.png') });
-    await run.getByRole('button', { name: 'Pool queues and stations', exact: true }).press('Enter');
-    const trigger = run.getByRole('button', { name: 'Print bracket backup sheets', exact: true });
+    await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
+    const setupPanel = page.getByRole('tabpanel', { name: 'Event setup' });
+    await setupPanel
+      .getByRole('button', { name: 'Pool queues and stations', exact: true })
+      .press('Enter');
+    const trigger = setupPanel.getByRole('button', {
+      name: 'Print bracket backup sheets',
+      exact: true,
+    });
     await trigger.press('Enter');
     const print = page.getByRole('dialog', { name: 'Print bracket backup sheets' });
     const sheet = print.locator('.bracket-backup-page').filter({

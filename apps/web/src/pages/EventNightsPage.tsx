@@ -1,3 +1,5 @@
+import { PageHeader } from '../components/ui/PageHeader';
+import { LoadingState, Notice } from '../components/ui/Feedback';
 import { Button } from '../components/ui/Button';
 import { Disclosure } from '../components/ui/Disclosure';
 import { Link } from '@tanstack/react-router';
@@ -11,22 +13,23 @@ export function EventNightsPage() {
   const finished = events.data?.filter((event) => closed(event.status)) ?? [];
   return (
     <div className="event-nights">
-      <header>
-        <h1>Events</h1>
-        <p>Choose an event to find your matches and results.</p>
-        <p className="muted">Scan the event QR to report scores as a guest.</p>
-        <Button asChild>
-          <Link to="/crowd-picks">Crowd Picks</Link>
-        </Button>
-      </header>
-      {events.isPending && <p>Loading published events…</p>}
+      <PageHeader
+        title="Events"
+        description="Choose an event to find your matches and results. Scan the event QR to report scores as a guest."
+        actions={
+          <Button asChild>
+            <Link to="/crowd-picks">Crowd Picks</Link>
+          </Button>
+        }
+      />
+      {events.isPending && <LoadingState>Loading published events…</LoadingState>}
       {events.isError && (
-        <p role="alert">
+        <Notice tone="danger">
           The event list could not be refreshed.{' '}
-          <Button type="submit" onClick={() => void events.refetch()}>
+          <Button size="small" onClick={() => void events.refetch()}>
             Try again
           </Button>
-        </p>
+        </Notice>
       )}
       <section aria-label="Open event nights">
         <h2>Open events</h2>

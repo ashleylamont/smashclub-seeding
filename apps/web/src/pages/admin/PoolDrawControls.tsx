@@ -23,7 +23,11 @@ export function MatchDeskDrawCue({
   if (knockout && !canSoftLockDraw(plan)) return <p>{waitForPreparation}</p>;
   return (
     <p>
-      {knockout ? 'Soft-lock the bracket in' : 'Soft-lock pools in'}{' '}
+      {knockout
+        ? 'Soft-lock the bracket in'
+        : plan.structureOptions?.pipeline?.qualification.kind === 'ladder'
+          ? 'Soft-lock the ladder in'
+          : 'Soft-lock pools in'}{' '}
       <Button size="small" type="submit" onClick={onOpenDraw}>
         Standings / draw
       </Button>{' '}
@@ -50,7 +54,8 @@ export function PoolDrawControls({
   const paused = data.plan.drawPaused;
   const softLocked = data.plan.softLockedAt;
   const knockout = isKnockout(data.plan.structure);
-  const drawHeading = knockout ? 'Knockout draw' : 'Pool draw';
+  const ladder = data.plan.structureOptions?.pipeline?.qualification.kind === 'ladder';
+  const drawHeading = knockout ? 'Knockout draw' : ladder ? 'Ladder draw' : 'Pool draw';
   const drawName = drawHeading.toLowerCase();
   const canSoftLock = (!knockout || !closed) && (paused || canSoftLockDraw(data.plan));
   let state = paused ? 'Paused' : softLocked ? 'Soft-locked' : 'Draft';
@@ -62,6 +67,10 @@ export function PoolDrawControls({
       description = canSoftLock
         ? 'Soft-lock the bracket before starting play.'
         : waitForPreparation;
+  } else if (ladder) {
+    if (closed) state = data.plan.status === 'cancelled' ? 'Cancelled' : 'Finalized';
+    else if (paused) description = 'Play is paused. Review the roster before resuming.';
+    else if (!softLocked) description = 'Soft-lock the draw to prepare ladder pairings.';
   } else {
     description = paused
       ? 'Play is paused. Adjust attendance in this desk, then resume the draw.'
@@ -118,7 +127,9 @@ export function PoolDrawControls({
               !(await confirmAction(
                 knockout
                   ? 'Soft-lock this knockout draw? The current bracket and pairings will be prepared for play.'
-                  : 'Soft-lock this pool draw? Existing players will keep their pools and opponents, and the initial match queue will be prepared.',
+                  : ladder
+                    ? 'Soft-lock this ladder draw? The opening pairings will be prepared for play.'
+                    : 'Soft-lock this pool draw? Existing players will keep their pools and opponents, and the initial match queue will be prepared.',
               ))
             )
               return;
@@ -140,10 +151,14 @@ export function PoolDrawControls({
                 data.plan.liveOwned
                   ? knockout
                     ? 'Pause this unplayed knockout draw? The bracket and match history stay recorded.'
-                    : 'Pause this unplayed draw? Pool assignments and match history stay recorded. You can adjust attendance before resuming.'
+                    : ladder
+                      ? 'Pause the unplayed ladder? You can adjust attendance before resuming.'
+                      : 'Pause this unplayed draw? Pool assignments and match history stay recorded. You can adjust attendance before resuming.'
                   : knockout
                     ? 'Return this knockout draw to draft? This clears unplayed matches. Recorded play and linked brackets cannot be cleared this way.'
-                    : 'Return this pool draw to draft? This clears unplayed matches, saved pool assignments, and pool station settings. The planner may rebalance the pools. Recorded play and linked brackets cannot be cleared this way.',
+                    : ladder
+                      ? 'Return the ladder draw to draft? This clears unplayed pairings and station settings.'
+                      : 'Return this pool draw to draft? This clears unplayed matches, saved pool assignments, and pool station settings. The planner may rebalance the pools. Recorded play and linked brackets cannot be cleared this way.',
               )
             )
               void act(
@@ -154,7 +169,9 @@ export function PoolDrawControls({
                     : 'Unplayed draw paused. Adjust attendance here before resuming.'
                   : knockout
                     ? 'Knockout draw returned to draft. Review it in the planner.'
-                    : 'Pool draw returned to draft. You can rebalance it in the planner.',
+                    : ladder
+                      ? 'Ladder draw returned to draft.'
+                      : 'Pool draw returned to draft. You can rebalance it in the planner.',
               );
           }}
         >

@@ -107,7 +107,7 @@ for (const theme of ['dark', 'light'] as const)
         'aria-selected',
         'true',
       );
-      await expect(page.getByText('Please bring your own controller.')).toBeVisible();
+      await expect(page.getByText('Please bring your own controller.')).toHaveCount(0);
       const personal = page.getByRole('region', { name: 'Your next match' });
       await chooseOption(
         personal.getByRole('combobox', { name: 'Find your matches' }),
@@ -125,6 +125,8 @@ for (const theme of ['dark', 'light'] as const)
       await page.screenshot({ path: info.outputPath('ladder-attendee.png') });
       if (width === 390) {
         const inline = personal.getByRole('button', { name: 'Report score' });
+        await expect(inline).toBeInViewport({ ratio: 1 });
+        await expect(personal.locator('.ladder-personal-current h3')).toBeInViewport();
         await expect(inline).toHaveAttribute('aria-expanded', 'false');
         await inline.click();
         await expectAttendeeScoreFields(personal, match.player1Name!, match.player2Name!);
@@ -253,7 +255,7 @@ test('ladder reporting QR opens the name-first dialog with guest access and no t
   expect(fixture.unexpected).toEqual([]);
 });
 
-test('a called but not started match still tells the attendee to find their assigned setup', async ({
+test('calling a match shows Playing now and the assigned station immediately', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 900 });
@@ -266,7 +268,9 @@ test('a called but not started match still tells the attendee to find their assi
     personal.getByRole('combobox', { name: 'Find your matches' }),
     match.player1Id!,
   );
-  await expect(personal.getByText('Head to the assigned setup.')).toBeVisible();
+  await expect(personal.getByText('Playing now', { exact: true })).toBeVisible();
+  await expect(personal.locator('.ticket-destination')).toContainText('Stage');
+  await expect(personal).not.toContainText('Called');
   await ready(page);
   await personal.evaluate((element) => element.scrollIntoView({ block: 'start' }));
   await personal.screenshot({ path: info.outputPath('called-match.png') });
@@ -626,3 +630,258 @@ for (const mode of ['to_review', 'approve_unless_disputed'] as const)
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(fixture.unexpected).toEqual([]);
   });
+
+test('phone player search is reversible and pinning a ladder row keeps round navigation in place', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fixture = await mockEvent(page, { role: 'player' });
+  const { match } = ladderEvent(fixture);
+  const snapshot = fixture.responses['eventOps.snapshot'] as PublicEventSnapshot;
+  snapshot.announcements = [];
+  await page.goto(`/play/${PLAN_ID}`);
+  const picker = page.getByRole('combobox', { name: 'Find your matches' });
+  await picker.fill(match.player1Name!);
+  await expect(page.getByRole('option', { name: 'Everyone' })).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ticket-call')).toContainText(match.player2Name!);
+  await expect(page.getByText('Reporting access', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('No announcements right now.')).toHaveCount(0);
+  await picker.fill('Missing player');
+  await expect(page.getByText('No matches. Try a different name.')).toBeVisible();
+  await picker.press('Escape');
+  await expect(picker).toHaveValue(new RegExp(match.player1Name!));
+  await page.getByRole('button', { name: 'Clear player' }).click();
+  await expect(picker).toHaveValue('');
+  const row = page.locator('.ladder-round-row:visible').first();
+  await row.scrollIntoViewIfNeeded();
+  await ready(page);
+  const nav = page.locator('.ladder-round-mobile-nav');
+  const position = () => nav.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const top = await position();
+  await row.click();
+  await expect(page.getByRole('button', { name: 'Clear selection' })).toBeVisible();
+  expect(await position()).toBe(top);
+  await page.screenshot({ path: info.outputPath('pinned.png') });
+  await page.getByRole('button', { name: 'Clear selection' }).click();
+  expect(await position()).toBe(top);
+});
+
+test('ladder waiting for its first published field never presents empty pools', async ({
+  page,
+}) => {
+  const fixture = await mockEvent(page, { role: 'player' });
+  ladderEvent(fixture);
+  const snapshot = fixture.responses['eventOps.snapshot'] as PublicEventSnapshot;
+  snapshot.qualification = [];
+  snapshot.matches = [];
+  await page.goto(`/play/${PLAN_ID}`);
+  await expect(page.getByText('No ladder rounds have been published yet.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pools', exact: true })).toHaveCount(0);
+});
+
+for (const theme of ['light', 'dark'] as const)
+  test(`TO draw shows the real ladder order on ${theme} paper`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const fixture = await mockEvent(page, { role: 'admin' });
+    const { field } = ladderEvent(fixture);
+    const { plan } = fixture.responses['eventOps.snapshot'] as PublicEventSnapshot;
+    Object.assign(fixture.overview.plan, {
+      structure: plan.structure,
+      structureOptions: plan.structureOptions,
+    });
+    Object.assign(fixture.overview, { qualification: [field] });
+    await page.goto(`/operate/${PLAN_ID}?view=draw`);
+    const standings = page.getByRole('region', { name: 'Qualification standings', exact: true });
+    await expect(standings.getByRole('heading', { name: 'Live ladder' })).toBeVisible();
+    await expect(standings).toContainText('Standings through round 1');
+    await expect(page.getByRole('heading', { name: 'Pool standings' })).toHaveCount(0);
+    await ready(page);
+    await standings.getByRole('button', { name: 'Explain: Standings key' }).click();
+    await expect(page.getByRole('dialog', { name: 'Standings key' })).toContainText(
+      'games won minus games lost',
+    );
+    await page.keyboard.press('Escape');
+    await standings.screenshot({ path: info.outputPath('to-ladder-standings.png') });
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('.qualification-progress')
+          .withTags(['wcag2a', 'wcag2aa'])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+  });
+
+for (const theme of ['dark', 'light'])
+  for (const width of [390, 1440])
+    test(`live ticket follows results and switches winner at ${width}px in ${theme}`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
+      const fixture = await mockEvent(page, { role: 'player' });
+      const { match, ownPrevious } = ladderEvent(fixture);
+      const data = fixture.responses['eventOps.snapshot'] as PublicEventSnapshot;
+      Object.assign(data.settings, { scoreReportingMode: 'first_report' });
+      Object.assign(data, { sharedDispatch: true, announcements: [] });
+      Object.assign(match, {
+        nativeRound: 2,
+        stage: 'group',
+        stationId: null,
+        callLocation: 'Back table',
+        player2Name: 'The Unstoppable Controller Collector',
+      });
+      Object.assign(ownPrevious, { nativeRound: 1, stage: 'group' });
+      await page.goto(`/play/${PLAN_ID}?player=${match.player1Id}`);
+      const ticket = page.getByRole('region', { name: 'Your next match' });
+      await expect(ticket).toContainText('Back table');
+      const rounds = ticket.getByRole('navigation', { name: 'Browse tournament rounds' });
+      await expect(rounds.getByRole('button', { name: /R1.*W 2–1/ })).toBeEnabled();
+      await expect(rounds.getByRole('button', { name: /R3/ })).toBeDisabled();
+      await rounds.getByRole('button', { name: /R1/ }).press('Enter');
+      await expect(page.locator('[data-path-target]')).toBeFocused();
+      await expect(rounds.getByRole('button', { name: /R2/ })).toHaveAttribute(
+        'aria-current',
+        'step',
+      );
+      await ticket.getByRole('button', { name: 'Report score' }).click();
+      const form = width === 390 ? ticket : page.getByRole('dialog', { name: 'Submit match' });
+      await expect(form.getByText('Recent results')).toHaveCount(0);
+      const winner = form.getByRole('group', { name: 'Who won?' });
+      await winner.getByRole('button').last().press('Enter');
+      await form.getByRole('button', { name: '2–1', exact: true }).click();
+      const submit = form.getByRole('button', { name: 'Submit result' });
+      await expect(submit).toHaveAccessibleDescription(`${match.player2Name} wins 2–1`);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      ).toBe(true);
+      await page.screenshot({ path: info.outputPath('ticket-winner.png') });
+      await winner.getByRole('button').first().click();
+      await expect(submit).toBeDisabled();
+      await expect(form.getByRole('button', { name: '2–1', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      const audit = await new AxeBuilder({ page })
+        .include(width === 390 ? '#my-matches' : '[role=dialog]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze();
+      expect(audit.violations).toEqual([]);
+    });
+
+for (const width of [390, 1440])
+  test(`signed-out ticket has one route back from sign-in at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    const fixture = await mockEvent(page);
+    const { match } = ladderEvent(fixture);
+    const data = fixture.responses['eventOps.snapshot'] as PublicEventSnapshot;
+    Object.assign(data.settings, { scoreReportingMode: 'first_report' });
+    Object.assign(data, { sharedDispatch: true, announcements: [] });
+    Object.assign(match, { nativeRound: 2, stage: 'group', stationId: null });
+    const streams: string[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/api/live') streams.push(r.url());
+    });
+    await page.goto(`/play/${PLAN_ID}?player=${match.player1Id}`);
+    const ticket = page.getByRole('region', { name: 'Your next match' });
+    await ticket.getByRole('button', { name: 'Report score' }).press('Enter');
+    const surface = width === 390 ? ticket : page.getByRole('dialog', { name: 'Submit match' });
+    const signIn = surface.getByRole('link', { name: 'Sign in to report' });
+    await expect(signIn).toBeVisible();
+    const url = new URL(await signIn.evaluate((el) => (el as HTMLAnchorElement).href));
+    expect(url.pathname).toBe('/login');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      play: PLAN_ID,
+      player: match.player1Id,
+    });
+    await expect(surface.getByText(/Scan the event QR/)).toHaveCount(1);
+    await expect(
+      surface.getByText(/Reporting is unavailable|Recent results|Who won\?/),
+    ).toHaveCount(0);
+    await expect(page.getByText('Order entering round')).toHaveCount(0);
+    expect(streams).toEqual([]);
+    await page.screenshot({ path: info.outputPath('sign-in-ticket.png') });
+  });
+
+for (const [width, theme] of [
+  [390, 'light'],
+  [1440, 'dark'],
+] as const)
+  test(`live ladder scorelines at ${width}px retain scores when a portrait is missing`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
+    const fixture = await mockEvent(page, { role: 'player' });
+    const { match, ownPrevious } = ladderEvent(fixture);
+    Object.assign(fixture.snapshot.settings, { scoreReportingMode: 'first_report' });
+    Object.assign(fixture.snapshot, {
+      sharedDispatch: { capacity: 5, active: 1, overCapacity: 0 },
+    });
+    Object.assign(match, { called: true, started: false, stationId: null, callLocation: null });
+    Object.assign(ownPrevious, { player1Characters: ['bowser'], player2Characters: [] });
+    await page.goto(`/play/${PLAN_ID}?player=${match.player1Id}`);
+    const ticket = page.getByRole('region', { name: 'Your next match' });
+    await expect(ticket).toContainText('Playing now');
+    await expect(ticket).not.toContainText(/ordinary setup|open setup|Called/);
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
+    const playing = page.locator(`[data-player-match-id="${match.id}"]`);
+    await expect(playing.locator('.ops-match-meta')).toContainText('Playing now');
+    await expect(playing).not.toContainText(/ordinary setup|open setup|Called/);
+    await page.getByRole('tab', { name: 'Results', exact: true }).click();
+    const result = page.locator(`[data-player-match-id="${ownPrevious.id}"]`);
+    await expect(result.locator('.event-scoreline-art b')).toHaveText([
+      String(ownPrevious.score1),
+      String(ownPrevious.score2),
+    ]);
+    const art = result.locator('.event-scoreline-art img');
+    await expect(art).toHaveCount(1);
+    await art.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => art.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(result.locator('[data-winner] b')).toHaveText('2');
+    await ready(page);
+    await page.screenshot({ path: info.outputPath('scoreline.png') });
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('.ladder-matches')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    expect(fixture.unexpected).toEqual([]);
+  });
+
+test('Smashmas labels switch in place without changing a player’s call or the active tab', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  const fixture = await mockEvent(page, { role: 'player' });
+  const { match } = ladderEvent(fixture);
+  await page.addInitScript(() => localStorage.setItem('nemesis.smashmas', 'on'));
+  await page.goto(`/play/${PLAN_ID}`);
+  const personal = page.getByRole('region', { name: 'Your next match' });
+  await chooseOption(
+    personal.getByRole('combobox', { name: 'Find your matches' }),
+    match.player1Id!,
+  );
+  const call = personal.locator('.ticket-call');
+  await expect(call).toContainText(match.player2Name!);
+  await ready(page);
+  await page.screenshot({ path: info.outputPath('smashmas-ticket.png'), fullPage: true });
+  await expect(call).toContainText('Playing now');
+  await personal.getByRole('button', { name: 'Time to sleigh!' }).press('Enter');
+  await expect(personal.getByRole('button', { name: 'Your matches', exact: true })).toBeFocused();
+  await expect(personal.getByRole('button', { name: 'Report score' })).toBeVisible();
+  await page.getByRole('button', { name: 'Climb the tree' }).click();
+  await expect(page.getByRole('heading', { name: 'Ladder rounds' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Stage 1 – Ladder', selected: true })).toBeVisible();
+  await expect(call).toContainText(match.player2Name!);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(fixture.unexpected).toEqual([]);
+});

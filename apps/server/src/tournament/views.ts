@@ -69,6 +69,7 @@ type MatchViewFields = Pick<
 > & { labelFromStructure?: true; scoreReviewPending?: boolean };
 export type EventSnapshot = Omit<
   SqlSnapshot,
+  | 'settings'
   | 'placements'
   | 'matches'
   | 'nativeBrackets'
@@ -76,6 +77,7 @@ export type EventSnapshot = Omit<
   | 'twitchBroadcast'
   | 'broadcastPresentation'
 > & {
+  settings: SqlSnapshot['settings'] | ReturnType<typeof publicSettings>;
   publicCode?: number;
   callSnapshotVersion?: number;
   crowdPicksRehearsal?: boolean;

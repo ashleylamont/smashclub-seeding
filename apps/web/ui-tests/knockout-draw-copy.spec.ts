@@ -30,7 +30,10 @@ for (const [width, theme, structure] of [
       await expect(matchDesk.getByRole('button', { name: 'Standings / draw' })).toHaveCount(0);
       await expect(
         matchDesk.getByRole('button', { name: 'Prepare / refresh matches' }),
-      ).toBeDisabled();
+      ).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
+      await expect(page.getByRole('button', { name: 'Prepare / refresh matches' })).toBeDisabled();
+      await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
       await expect(page.getByRole('link', { name: 'Planner', exact: true })).toHaveCount(0);
       await matchDesk.screenshot({ path: testInfo.outputPath(`run-${status}.png`) });
 
@@ -50,7 +53,10 @@ for (const [width, theme, structure] of [
       await expect(matchDesk.getByRole('button', { name: 'Standings / draw' })).toHaveCount(0);
       await expect(
         matchDesk.getByRole('button', { name: 'Prepare / refresh matches' }),
-      ).toBeDisabled();
+      ).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
+      await expect(page.getByRole('button', { name: 'Prepare / refresh matches' })).toBeDisabled();
+      await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
     }
     expect(unexpected).toEqual([]);
   });

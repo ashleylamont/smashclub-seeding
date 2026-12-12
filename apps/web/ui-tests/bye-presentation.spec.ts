@@ -97,6 +97,7 @@ for (const adapter of ['signed-in', 'guest'] as const)
     await page.goto(
       `/play/${PLAN_ID}?player=${bye.winnerId}${adapter === 'guest' ? '#token=fixture-invitation' : ''}`,
     );
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     for (const label of [bye.label, propagated.label]) {
       const card = page.locator('article.ops-match').filter({ hasText: label });
       await expect(card).toContainText('Bye');
@@ -112,6 +113,7 @@ for (const adapter of ['signed-in', 'guest'] as const)
       .locator('article.ops-match')
       .filter({ has: page.locator('.ops-match-meta').filter({ hasText: pending.label }) });
     await expect(pendingCard).toContainText('Awaiting opponent');
+    await expect(pendingCard.getByText(/Awaiting opponent/)).toHaveCount(1);
     await expect(pendingCard).not.toContainText('Bye');
     await expect(pendingCard.getByRole('spinbutton')).toHaveCount(0);
     const forfeitCard = page.locator('article.ops-match').filter({ hasText: forfeit.label });
@@ -211,6 +213,7 @@ for (const theme of ['dark', 'light'] as const) {
       fixture.snapshot.poolRounds = [];
 
       await page.goto(`/play/${PLAN_ID}`);
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       await chooseOption(page.getByRole('combobox', { name: 'Match view' }), 'results');
       const neutral = 'Bye recorded. No advancing entrant identified.';
       const results = page.getByRole('region', { name: 'Results', exact: true });
@@ -221,6 +224,9 @@ for (const theme of ['dark', 'light'] as const) {
         await expect(card).not.toContainText(/TBD|advanced automatically|Next:/);
         await expect(card.getByRole('button')).toHaveCount(0);
         await expect(card.getByRole('spinbutton')).toHaveCount(0);
+      }
+      await page.getByRole('tab', { name: 'Results', exact: true }).click();
+      for (const match of [missing, mismatched]) {
         const recorded = results.getByRole('article').filter({ hasText: match.label });
         await expect(recorded).toContainText(PLAYER_NAME);
         await expect(recorded).toContainText(neutral);
@@ -245,14 +251,12 @@ for (const theme of ['dark', 'light'] as const) {
         fullPage: true,
       });
 
-      const resultsLink = page
-        .getByRole('navigation', { name: 'Event sections' })
-        .getByRole('link', { name: 'Results', exact: true });
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
+      const resultsLink = page.getByRole('tab', { name: 'Results', exact: true });
       await resultsLink.focus();
       await expect(resultsLink).toBeFocused();
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(`/play/${PLAN_ID}#event-results`);
-
+      await expect(resultsLink).toHaveAttribute('aria-selected', 'true');
       await page.setViewportSize(
         width === 390 ? { width: 1280, height: 720 } : { width: 1920, height: 1080 },
       );

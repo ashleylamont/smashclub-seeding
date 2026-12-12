@@ -106,7 +106,7 @@ test('native event progresses from pools through reviewed finals to public club 
   await page.goto(`/live/${planId}`);
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await expect(page.locator('.event-pool')).toHaveCount(4);
-  await expect(page.getByRole('link', { name: 'Find my matches', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Matches', exact: true })).toBeVisible();
   type Pool = {
     poolIndex: number;
     members: { playerId: string }[];
@@ -206,6 +206,7 @@ test('native event progresses from pools through reviewed finals to public club 
   };
   await confirmPools('upper');
   await page.goto(`/live/${planId}`);
+  await page.getByRole('tab', { name: 'Results', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Confirmed pool standings' })).toBeVisible();
   await expect(page.locator('.event-pool-results .event-prize')).toHaveCount(2);
   await page.goto(`/admin/event-operations?plan=${planId}`);
@@ -333,9 +334,10 @@ test('native event progresses from pools through reviewed finals to public club 
     page.getByText('Live play ended. Score corrections are in Standings / draw.', { exact: true }),
   ).toBeVisible();
   await page.goto(`/live/${planId}`);
+  await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
   await expect(page.locator('.event-bracket')).toHaveCount(4);
   await expect(page.getByText('The next set is coming.', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Report your match score →' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Report score', exact: true })).toHaveCount(0);
   await expect(page.locator('.event-bracket').first()).toContainText('Winner');
   await expect(page.locator('a[href*="challonge.com"]')).toHaveCount(0);
   await page.screenshot({
@@ -357,6 +359,7 @@ test('native event progresses from pools through reviewed finals to public club 
   await expect(page).toHaveURL(
     (url) => url.pathname === `/play/${planId}` && url.hash === '#results',
   );
+  await expect(page.getByRole('tab', { name: 'Results', selected: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Recorded results' })).toBeVisible();
   await page.goto('/admin/tournaments');
   const resultRow = page.getByRole('row').filter({ hasText: `${name} Upper Main` });

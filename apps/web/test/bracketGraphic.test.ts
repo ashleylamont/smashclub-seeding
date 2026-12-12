@@ -120,7 +120,7 @@ describe('public bracket graphics', () => {
     );
   });
 
-  it('shows a recorded reset only when that match exists and preserves an untaken call', () => {
+  it('shows a recorded reset only when that match exists and shows an untaken call as playing', () => {
     const matches = bracketFixture(4);
     const called = matches.find(({ status }) => status === 'ready')!;
     Object.assign(called, { status: 'playing', started: false, called: false });
@@ -138,8 +138,8 @@ describe('public bracket graphics', () => {
       score2: 2,
     });
     const played = bracketGraphicSvg(context, matches, measure)!;
-    expect(played.svg).toContain('· Called');
-    expect(played.svg).not.toContain('Playing now');
+    expect(played.svg).toContain('· Playing now');
+    expect(played.svg).not.toContain('Called');
     expect(played.svg).not.toContain('if needed');
     const noReset = bracketGraphicSvg(
       { ...context, state: 'closed' },

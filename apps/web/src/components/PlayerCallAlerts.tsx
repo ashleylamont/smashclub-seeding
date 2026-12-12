@@ -1,10 +1,7 @@
-import { useId, useState } from 'react';
-import { Switch } from './ui/Switch';
+import { useState } from 'react';
 import { Notice } from './ui/Feedback';
 import { includesPlayer, matchStation } from '../lib/playerMatchView';
 import type { PublicEventSnapshot } from '../lib/usePlayerEventHub';
-
-const preferenceKey = 'smashclub:player-call-alerts';
 
 type Call = {
   sequence: number;
@@ -12,13 +9,13 @@ type Call = {
   player1Id: string;
   player2Id: string;
   opponent: string;
-  location: string;
+  location: string | null;
 };
 
 type EndedCallStatus = 'returned' | 'cancelled';
 type CallNotice = { call: Call; status: 'called' | EndedCallStatus };
 type Observation = { version: number; call?: Call; notice?: CallNotice };
-type AlertMode = 'off' | 'paused' | 'live';
+type AlertMode = 'paused' | 'live';
 
 function currentCall(data: PublicEventSnapshot, player: string, version: number): Call | undefined {
   const match = data.matches.find(
@@ -34,7 +31,7 @@ function currentCall(data: PublicEventSnapshot, player: string, version: number)
   const firstSide = match.player1Id === player || match.player1MemberIds?.includes(player);
   const opponent = firstSide ? match.player2Name : match.player1Name;
   const location = matchStation(data, match).name;
-  if (!opponent || !location) return;
+  if (!opponent || (!location && !data.sharedDispatch)) return;
   return {
     sequence: match.callSequence,
     matchId: match.id,
@@ -105,7 +102,6 @@ function updateObservation(
   mode: AlertMode,
   previous: Observation | null,
 ): Observation | null {
-  if (mode === 'off') return null;
   if (source && mode === 'live') return observe(source, player, previous);
 
   // A fresh paused snapshot is a baseline for new calls after relock.
@@ -128,17 +124,8 @@ export function PlayerCallAlerts({
   connected: boolean;
   playOpen: boolean;
 }) {
-  const scope = JSON.stringify([data.plan.id, player]);
-  const [enabled, setEnabled] = useState(() => {
-    try {
-      return sessionStorage.getItem(preferenceKey) === scope;
-    } catch {
-      return false;
-    }
-  });
-  const hintId = useId();
-  const mode: AlertMode = !enabled ? 'off' : playOpen ? 'live' : 'paused';
-  const source = enabled && connected ? data : null;
+  const mode: AlertMode = playOpen ? 'live' : 'paused';
+  const source = connected ? data : null;
   const [record, setRecord] = useState<{
     source: typeof source;
     mode: AlertMode;
@@ -151,27 +138,9 @@ export function PlayerCallAlerts({
       observation: updateObservation(source, player, mode, record?.observation ?? null),
     });
 
-  const toggle = (checked: boolean) => {
-    setEnabled(checked);
-    try {
-      if (checked) sessionStorage.setItem(preferenceKey, scope);
-      else if (sessionStorage.getItem(preferenceKey) === scope)
-        sessionStorage.removeItem(preferenceKey);
-    } catch {
-      // The current page can still announce calls when storage is unavailable.
-    }
-  };
-
   const notice = mode === 'live' && source ? record?.observation?.notice : undefined;
   return (
     <div className="player-call-alerts">
-      <label className="ui-actions">
-        <Switch checked={enabled} onCheckedChange={toggle} aria-describedby={hintId} />
-        Match call alerts
-      </label>
-      <p className="muted" id={hintId}>
-        Show new calls for this player while this page is open.
-      </p>
       <div
         role="status"
         aria-label="Player call announcements"
@@ -183,7 +152,7 @@ export function PlayerCallAlerts({
             {notice.status === 'called' ? (
               <>
                 <strong>Match called.</strong>{' '}
-                {`Play ${notice.call.opponent} at ${notice.call.location}.`}
+                {`Play ${notice.call.opponent}${notice.call.location ? ` at ${notice.call.location}` : ''}.`}
               </>
             ) : notice.status === 'returned' ? (
               <>

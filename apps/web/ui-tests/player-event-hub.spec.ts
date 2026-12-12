@@ -16,10 +16,11 @@ for (const alias of ['live', 'guest'])
     });
     await page.goto(`/${alias}/${PLAN_ID}?${params}`);
     await expect(page).toHaveURL(new RegExp(`/play/${PLAN_ID}\\?`));
-    await expect(page.getByLabel('Show matches for')).toHaveAttribute(
+    await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
       'data-value',
       match.player1Id!,
     );
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(page.getByLabel('Your pool')).toHaveAttribute(
       'data-value',
       `${match.division}:${match.poolIndex}`,
@@ -37,14 +38,19 @@ for (const alias of ['live', 'guest'])
       ['Pools', 'event-pools'],
       ['Brackets', 'event-brackets'],
       ['Results', 'event-results'],
-      ['Find my matches', 'my-matches'],
     ]) {
-      await page.getByRole('link', { name: label, exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`#${id}$`));
-      await expect(page.locator(`#${id}`)).toBeInViewport();
+      const tab = page.getByRole('tab', { name: label, exact: true });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator(`#${id}`)).toBeVisible();
+      if (label === 'Pools')
+        await expect(
+          page.getByRole('heading', { name: 'Pool progress & standings' }),
+        ).toBeVisible();
+      if (label === 'Brackets')
+        await expect(page.locator('#event-brackets')).toContainText('Brackets will appear here');
     }
-    await expect(page.getByRole('heading', { name: 'Pool progress & standings' })).toBeVisible();
-    await expect(page.locator('#event-brackets')).toContainText('Brackets will appear here');
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(page.locator('article.ops-match input')).toHaveCount(0);
     expect(fixture.unexpected).toEqual([]);
   });
@@ -55,11 +61,14 @@ test('phone hub retains score drafts through section navigation, offline recover
   await page.setViewportSize({ width: 390, height: 844 });
   const fixture = await mockEvent(page, { role: 'player' });
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   const match = fixture.snapshot.matches.find((item) => item.status === 'playing')!;
   const card = page.locator('article.ops-match').filter({ hasText: match.label });
   await card.getByRole('spinbutton').nth(0).fill('2');
-  for (const section of ['Pools', 'Brackets', 'Results', 'What next', 'Find my matches']) {
-    await page.getByRole('link', { name: section, exact: true }).click();
+  for (const section of ['Pools', 'Brackets', 'Results']) {
+    await page.getByRole('tab', { name: section, exact: true }).click();
+    await expect(page.getByRole('tabpanel', { name: section, exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(card.getByRole('spinbutton').nth(0)).toHaveValue('2');
   }
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
@@ -82,7 +91,7 @@ test('phone hub retains score drafts through section navigation, offline recover
   await expect(card.getByRole('spinbutton').nth(0)).toHaveValue('2');
   await expect(recovery).toHaveCount(0);
   fixture.snapshot.plan.drawPaused = true;
-  const paused = matches.getByText('The draw is paused. Reporting reopens when play resumes.');
+  const paused = page.getByText('The draw is paused. Reporting reopens when play resumes.');
   await expect(paused).toHaveCount(1);
   await expect(card.getByRole('spinbutton')).toHaveCount(0);
   await expect(recovery).toHaveCount(0);
@@ -119,6 +128,7 @@ test('signed-in attendee redeems old QR into guest adapter when account reportin
   const urls: string[] = [];
   page.on('request', (request) => urls.push(request.url()));
   await page.goto(`/guest/${PLAN_ID}?pool=upper%3A0#token=${invitation}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/play/${PLAN_ID}\\?pool=upper%3A0$`));
   await expect(
     page.getByText('Reporting with your venue guest pass.', { exact: true }),
@@ -128,8 +138,9 @@ test('signed-in attendee redeems old QR into guest adapter when account reportin
   await card.getByRole('spinbutton').nth(0).fill('2');
   await card.getByRole('button', { name: /Submit score/ }).click();
   await expect(card).toContainText('Thanks! A TO will review your score.');
-  await page.getByRole('link', { name: 'Pools', exact: true }).click();
+  await page.getByRole('tab', { name: 'Pools', exact: true }).click();
   await page.reload();
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(page.locator('.guest-pass-expiry')).toContainText('valid until revoked');
   expect(urls.some((url) => url.includes(invitation) || url.includes(sessionToken))).toBe(false);
   expect(fixture.unexpected).toEqual([]);
@@ -157,17 +168,15 @@ for (const theme of ['dark', 'light'] as const)
       const scores = card.getByRole('spinbutton');
       await scores.nth(0).fill('2');
       await scores.nth(1).fill('1');
-      const filter = page.getByLabel('Show matches for');
+      const filter = page.getByRole('combobox', { name: 'Find your matches' });
       await chooseOption(filter, other.player1Id!);
       await expect(card).toHaveCount(0);
 
-      await filter.press('Enter');
-      await page.keyboard.press('Home');
-      await expect(page.getByRole('option', { name: 'Everyone' })).toBeFocused();
-      await page.keyboard.press('Enter');
+      await page.getByRole('button', { name: 'Clear player' }).press('Enter');
       await expect(filter).toBeFocused();
       await expect(scores.nth(0)).toHaveValue('2');
       await expect(scores.nth(1)).toHaveValue('1');
+      await expect(card.locator('.ops-match-meta')).toContainText('Draft');
       await expect(card.getByRole('button', { name: /Submit score/ })).toBeEnabled();
       await expect(card).toContainText('Alex with a long tournament alias');
       expect(fixture.submissions).toEqual([]);
@@ -213,6 +222,7 @@ test('retry keeps the same report request and scores after a transport failure a
     });
   });
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   const match = fixture.snapshot.matches.find((item) => item.status === 'playing')!;
   const card = page.locator('article.ops-match').filter({ hasText: match.label });
   await card.getByRole('spinbutton').nth(0).fill('2');
@@ -222,13 +232,13 @@ test('retry keeps the same report request and scores after a transport failure a
   await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
   await card.getByRole('button', { name: /Submit score/ }).click();
   await expect(card.getByRole('alert')).toContainText('Temporary reporting failure');
-  const filter = page.getByLabel('Show matches for');
+  const filter = page.getByRole('combobox', { name: 'Find your matches' });
   const other = fixture.snapshot.matches.find(
     ({ player1Id }) => player1Id && player1Id !== match.player1Id && player1Id !== match.player2Id,
   )!;
   await chooseOption(filter, other.player1Id!);
   await expect(card).toHaveCount(0);
-  await chooseOption(filter, '');
+  await page.getByRole('button', { name: 'Clear player' }).press('Enter');
   await expect(card.getByRole('spinbutton').nth(0)).toHaveValue('2');
   await expect(card.getByRole('spinbutton').nth(1)).toHaveValue('1');
   await expect(card.getByRole('button', { name: 'Edit characters (1)' })).toBeVisible();
@@ -257,16 +267,17 @@ test('a draft restored by a filter still requires reloading after a revision cha
     ({ player1Id }) => player1Id && player1Id !== match.player1Id && player1Id !== match.player2Id,
   )!;
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   const card = page.locator('article.ops-match').filter({ hasText: match.label });
   const scores = card.getByRole('spinbutton');
   await scores.nth(0).fill('2');
   await scores.nth(1).fill('1');
-  const filter = page.getByLabel('Show matches for');
+  const filter = page.getByRole('combobox', { name: 'Find your matches' });
   await chooseOption(filter, other.player1Id!);
   await expect(card).toHaveCount(0);
   match.revision++;
   await page.waitForResponse((response) => response.url().includes('eventOps.snapshot'));
-  await chooseOption(filter, '');
+  await page.getByRole('button', { name: 'Clear player' }).press('Enter');
   await expect(scores.nth(0)).toHaveValue('2');
   await expect(scores.nth(1)).toHaveValue('1');
   await expect(card.getByRole('button', { name: /Submit score/ })).toBeDisabled();
@@ -287,12 +298,13 @@ test('an official result recorded while filtered out clears the open score draft
     ({ player1Id }) => player1Id && player1Id !== match.player1Id && player1Id !== match.player2Id,
   )!;
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   const card = page.locator('article.ops-match').filter({ hasText: match.label });
   await card.getByRole('spinbutton').first().fill('2');
   await card.getByRole('button', { name: 'Add characters (optional)' }).click();
   await chooseOption(page.getByRole('dialog').getByRole('combobox').first(), 'fox');
   await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
-  const filter = page.getByLabel('Show matches for');
+  const filter = page.getByRole('combobox', { name: 'Find your matches' });
   await chooseOption(filter, other.player1Id!);
   await expect(card).toHaveCount(0);
   Object.assign(match, {
@@ -304,7 +316,7 @@ test('an official result recorded while filtered out clears the open score draft
     revision: match.revision + 1,
   });
   await page.waitForResponse((response) => response.url().includes('eventOps.snapshot'));
-  await chooseOption(filter, '');
+  await page.getByRole('button', { name: 'Clear player' }).press('Enter');
   await expect(card).toContainText('1 – 3');
   await expect(card.getByRole('button', { name: 'Add characters (optional)' })).toBeVisible();
   await card.getByRole('button', { name: 'Report a different score' }).click();
@@ -335,6 +347,7 @@ test('an authoritative report receipt replaces feedback from a completed score s
     });
   });
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await chooseOption(page.getByLabel('Match view', { exact: true }), 'matches');
   const card = page.locator('article.ops-match').filter({ hasText: match.label });
   await card.getByRole('button', { name: 'Report a different score' }).click();
@@ -348,13 +361,13 @@ test('an authoritative report receipt replaces feedback from a completed score s
   await expect(card).toContainText('Your report: 3 – 2 · Different score awaiting TO review');
   await expect(transient).toHaveCount(0);
 
-  const filter = page.getByLabel('Show matches for');
+  const filter = page.getByRole('combobox', { name: 'Find your matches' });
   await chooseOption(filter, other.player1Id!);
   await expect(card).toHaveCount(0);
   report.status = 'rejected';
   report.isDispute = false;
   await page.waitForResponse((response) => response.url().includes('eventOps.myReports'));
-  await chooseOption(filter, '');
+  await page.getByRole('button', { name: 'Clear player' }).press('Enter');
   await expect(card).toContainText('Your report: 3 – 2 · Rejected by a TO');
   await expect(card.getByText('awaiting TO review', { exact: false })).toHaveCount(0);
   await expect(transient).toHaveCount(0);
@@ -380,6 +393,7 @@ test('reloading a stale match keeps a reopened rejected report editable', async 
     },
   ];
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   const card = page.locator('article.ops-match').filter({ hasText: match.label });
   const restart = card.getByRole('button', { name: 'Start a new report' });
   await restart.click();
@@ -450,6 +464,7 @@ test('a reviewed dispute supersedes an earlier confirmation with a lost acknowle
   });
 
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await chooseOption(page.getByLabel('Match view', { exact: true }), 'matches');
   const card = page.locator('article.ops-match').filter({ hasText: match.label });
   const confirm = card.getByRole('button', { name: 'Confirm recorded score' });
@@ -474,13 +489,13 @@ test('a reviewed dispute supersedes an earlier confirmation with a lost acknowle
   await expect(card).toContainText('Your report: 2 – 1 · Different score awaiting TO review');
   await expect(card.getByRole('status')).toHaveCount(1);
   const dispute = reports.get(inputs[3]!.requestId)!;
-  const filter = page.getByLabel('Show matches for');
+  const filter = page.getByRole('combobox', { name: 'Find your matches' });
   await chooseOption(filter, other.player1Id!);
   await expect(card).toHaveCount(0);
   dispute.status = 'rejected';
   dispute.isDispute = false;
   await page.waitForResponse((response) => response.url().includes('eventOps.myReports'));
-  await chooseOption(filter, '');
+  await page.getByRole('button', { name: 'Clear player' }).press('Enter');
   await expect(card).toContainText('Your report: 2 – 1 · Rejected by a TO');
 
   await confirm.click();
@@ -558,6 +573,7 @@ test('account expiry and replacement keep private reports, feedback and drafts i
     }),
   );
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await chooseOption(page.getByLabel('Match view', { exact: true }), 'matches');
   const rejectedCard = page.locator('article.ops-match').filter({ hasText: rejected.label });
   const submittedCard = page.locator('article.ops-match').filter({ hasText: submitted.label });
@@ -618,12 +634,14 @@ test('switching between guest and account reporting clears the previous draft', 
   };
   fixture.responses['eventOps.guests.matches'] = { ...fixture.snapshot, reports: [] };
   await page.goto(`/play/${PLAN_ID}#token=venue-invitation`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(page.getByText('Reporting with your venue guest pass.')).toBeVisible();
   const match = fixture.snapshot.matches.find((item) => item.status === 'playing')!;
   const card = page.locator('article.ops-match').filter({ hasText: match.label });
   const scores = card.getByRole('spinbutton');
   await scores.nth(0).fill('2');
   await scores.nth(1).fill('1');
+  await page.getByRole('button', { name: 'Reporting access' }).click();
   await page.getByRole('button', { name: 'Use signed-in reporting' }).click();
   await expect(scores.nth(0)).toHaveValue('0');
   await expect(scores.nth(1)).toHaveValue('0');
@@ -660,14 +678,14 @@ test('guest permission polling failure disables writes without switching to the 
     });
   });
   await page.goto(`/play/${PLAN_ID}#token=venue-invitation`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(
     page.getByText('Reporting with your venue guest pass.', { exact: true }),
   ).toBeVisible();
   const card = page.locator('article.ops-match').first();
   await card.getByRole('spinbutton').nth(0).fill('2');
   interrupted = true;
-  const reporting = page.getByRole('region', { name: 'Find my matches and report scores' });
-  const interruption = reporting.getByText('Reporting connection interrupted.', { exact: false });
+  const interruption = page.getByText('Reporting connection interrupted.', { exact: false });
   await expect(interruption).toHaveCount(1);
   await expect(interruption).toContainText('Your pass and score draft are kept.');
   await expect(card.getByText('Your score draft is kept', { exact: false })).toHaveCount(0);
@@ -684,7 +702,7 @@ test('guest permission polling failure disables writes without switching to the 
 });
 
 for (const durablePass of [false, true])
-  test(`${durablePass ? 'durable guest pass' : 'anonymous viewer'} expires public announcements without another event update`, async ({
+  test(`${durablePass ? 'durable guest pass' : 'anonymous viewer'} skips old announcements before and after expiry`, async ({
     page,
   }) => {
     const fixture = await mockEvent(page);
@@ -707,9 +725,12 @@ for (const durablePass of [false, true])
       );
     }
     await page.goto(`/play/${PLAN_ID}`);
-    await expect(page.getByText('Timed venue announcement', { exact: true })).toBeVisible();
-    if (durablePass)
+    await expect(page.getByRole('region', { name: 'Your next match' })).toBeVisible();
+    await expect(page.getByText('Timed venue announcement', { exact: true })).toHaveCount(0);
+    if (durablePass) {
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       await expect(page.locator('.guest-pass-expiry')).toContainText('valid until revoked');
+    }
     await page.clock.setFixedTime(new Date('2026-10-04T00:01:00Z'));
     await expect(page.getByText('Timed venue announcement', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: 'Announcements' })).toHaveCount(0);
@@ -725,6 +746,7 @@ for (const drawn of [false, true])
       brackets: [{ division: 'upper', stage: 'main', slug: 'stale-external-draw' }],
     });
     await page.goto(`/play/${PLAN_ID}`);
+    await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
     if (drawn) {
       await expect(page.locator('.event-brackets')).toContainText('Semi-final A');
       await expect(page.locator('#event-brackets')).not.toContainText('Brackets will appear here');
@@ -756,7 +778,7 @@ for (const role of [undefined, 'player'] as const)
     await expect(page.getByRole('region', { name: 'Pool station queues' })).toHaveCount(0);
     await expect(page.getByRole('progressbar', { name: 'Sets completed' })).toHaveCount(0);
     for (const section of ['Pools', 'Brackets', 'Results', 'What next']) {
-      await page.getByRole('link', { name: section, exact: true }).click();
+      await page.getByRole('region', { name: section, exact: true }).scrollIntoViewIfNeeded();
       await expect(page.getByRole('region', { name: section, exact: true })).toBeInViewport();
     }
     expect(fixture.unexpected).toEqual([]);
@@ -815,7 +837,8 @@ for (const theme of ['dark', 'light'] as const)
       await expect(
         recorded.getByText('A different score has been reported.', { exact: false }),
       ).toHaveCount(1);
-      await page.getByRole('link', { name: 'Find my matches' }).press('Enter');
+      await matches.getByRole('button', { name: /Match filters/ }).press('Enter');
+      await page.getByRole('tab', { name: 'Matches', exact: true }).press('Enter');
       await ready(page);
       const access = matches.getByText(/scan a guest reporting QR or ask a TO/);
       const firstMatchName = open.first().getByRole('heading', { level: 3 });
@@ -826,7 +849,7 @@ for (const theme of ['dark', 'light'] as const)
       await page.screenshot({ path: testInfo.outputPath('open-matches.png') });
       await recorded.first().scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath('recorded-matches.png') });
-      await page.getByRole('link', { name: 'Find my matches' }).press('Enter');
+      await page.getByRole('tab', { name: 'Matches', exact: true }).press('Enter');
 
       await expect(access).toHaveCount(1);
       await expect(matches.getByRole('heading', { name: /report a score/i })).toHaveCount(0);

@@ -75,17 +75,22 @@ for (const theme of ['dark', 'light'] as const)
         ],
       };
       await page.goto(`/play/${PLAN_ID}?player=${winner!.id}#event-brackets`);
-      await expect(page.locator('#event-brackets')).toContainText(
-        'This event uses pool standings to decide the result; there is no finals bracket.',
-      );
+      await expect(page.getByRole('tab', { name: 'Pools', exact: true })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Brackets', exact: true })).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Pools', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Your bracket path' })).toHaveCount(0);
       await expect(page.getByText(/Confirmed championship place/)).toHaveCount(0);
       await expect(page.locator('.event-pool-ranking li')).toHaveText(
         order.map(({ name }, i) => `${i + 1} ${name}`),
       );
+      await expect(page.locator('.event-pool-table tbody th')).toHaveText(
+        order.map(({ name }) => name),
+      );
+      await page.getByRole('tab', { name: 'Results', exact: true }).click();
       await expect(
         page.getByRole('link', { name: 'Final standings and club results →' }),
       ).toHaveAttribute('href', '/events/open-round-robin-r1');
+      await page.getByRole('tab', { name: 'Pools', exact: true }).click();
       await ready(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,

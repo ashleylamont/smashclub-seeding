@@ -140,3 +140,98 @@ The placement regression starts from a published eight-entrant bracket with lose
 Intermission shows contiguous columns of place and entrant, with the latest completed played ladder score alongside each entrant when available. The score is from the entrant’s perspective and may come from a round newer than the settled standings. Rendered checks cover all 12 entrants in two columns and all 40 in four columns at 720p and 1080p. Gameplay automatically cycles through complete rows. The source still lays out the expanded camera beside the QR, shows 0–0 at the start of a live set, and keeps the capture transparent. The app and overlay fixtures use synthetic data. The 40-entrant real API rehearsal passed from venue QR through approval, all 95 played sets, finals and finalization. The initial normal macOS comparison (run 48907696200) passed with the existing references.
 
 The final typography pass enlarged both place and entrant text to about 17 px at 720p and 26 px at 1080p. Fresh renders at both resolutions show all 40 places and their latest scores in frame with a long alias in the first column. The broadcast fixture checks the rendered text size alongside the full-page fit and accessibility checks. The 12-entrant fixture checks latest-round ordering, both score perspectives and the absence of scores for entrants without a completed played ladder match.
+
+## Smashmas
+
+The footer’s Smashmas setting previews the decorations year-round. OBS Display setup stores its own choice in the copied source URL. Automatic uses the viewing device’s local December.
+
+Reviewed Chromium captures of rankings at 390px and 1440px in both themes, the phone comparison, long doubles podium names, phone score entry, the operator desk and copied intermission sources at 720p and 1080p. The hat clears the viewport edge and the light strand scrolls away below the sticky navigation. Keyboard and Axe checks covered the rankings and comparison. The fixtures exercise the calendar boundaries, saved preferences, reduced motion, the tree and present, five logo presses, preserving a score draft when switching off and leaving gameplay undecorated. No Darwin references were changed.
+
+The Smashmas rankings captures also cover 320px and 900px with both palettes. The moon clears the upper edge and the climb arrow stays beside the number. Expanded gallery controls at 390px and 1440px passed keyboard selection and Axe checks in each theme. The podium shows “1st place” alongside the seasonal caption, with the numeric result retained in print. Both doubles fixtures check that the caption is hidden in print media.
+
+### Year-round controls, tournament night and broadcast
+
+The refreshed controls and palettes stay active throughout the year. In Automatic mode only the festive layer follows the local calendar. Reviewed a seeded rehearsal at phone and desktop widths, including event entry, search, ranking history, profiles, account, tournament archive, admin registry and rating settings. Compared dark and light captures. On the seeded 390px phone the first ranking row now fits in the first 844px. The player picker precedes announcements and Crowd Picks. The operator desk keeps its ordinary navigation and controls in December.
+
+Reviewed ladder station calls, inline and dialog score entry, restored drafts, pool filters, concurrent pools, pending finals, knockout and conditional reset, and closed round robin. The ladder opponent, station and Report score appear together beneath personal progress. Tests cover keyboard selection, report focus, stale and restored scores, pending pairings and the organiser's confirmed order in both archived tables. The planner fixture checks a fully matched roster that still needs a division decision. The blocked status clears once the organiser resolves it.
+
+Compared 720p and 1080p OBS gameplay and intermission captures, including side swaps, doubles corrections, interrupted updates, ladder standings, linked finals, qualification and a cancelled native draw. A no contest supplies no entrant to an empty downstream slot. Recent-set scores have a separate explanation from ladder places. Verified actual rendered camera-layout invitation codes with jsQR at 640×360, 1280×720 and 1920×1080. These are Chromium fixtures. Physical QR scanning, video compression and hardware OBS capture remain untested. Linux captures were used for inspection only. No Darwin visual baselines were updated.
+
+Follow-up review should cover long ladder aliases in a dense 40-player stream, phone travel to the last column of wide admin tables, and the number of simultaneous forms in the Everyone view. Eligible forms remain directly accessible by keyboard.
+
+
+### Club night rehearsal
+
+Reviewed a synthetic 36-player rolling ladder on Chromium in dark and light at 390 and 1440 pixels. The ongoing rehearsal used eight stations. The isolated end-to-end run used a venue guest invitation and a score approved by an organiser, four rounds with 72 ladder sets and 40 finals sets. Four groups had eight players and one had four. Nine placement sets took opening-round losers. These sets do not establish every individual placing in a group of eight.
+
+The organiser’s qualification standings initially inherited a dark broadcast surface under light text-theme rules. The draw now uses the shared app board section. The regression fixture opens the standings key, checks the published round and tests contrast in both palettes. Phone checks exercise selection with the keyboard, clearing, long names, the unpublished ladder and the round navigator’s position while pinning. The TO setup form follows current work when stations have individual assignments. A station wait for a future round explains which matches get priority.
+
+The separate floor, draw and member studies use simulated states. Their data and progression rules are illustrative. They are excluded from production bundles and visual baselines.
+
+## 12 December 2026 · Event tickets and the shared queue
+
+Reviewed the app served on port 5173 in Chromium at 390 and 1440 pixels in both palettes. The player check covered the empty finder, a called player, an active set, placement stakes, score entry with and without access, and returning to the selected player after sign-in. The live ladder retained previous scores, the current call, movement lines and projected brackets. Following a player into finals brought the selected match into view. The shared queue check covered expanded call options, keyboard focus in the score dialog, Escape and draft recovery. Eight simultaneous event and login tabs loaded after removing unrelated club subscriptions on event routes.
+
+The independent 36-player rehearsal used seven shared setups and a reserved Main stage. A QR guest chose a winner on a phone, changed the winner, chose a score and submitted the first official result. The run completed 72 rolling ladder sets and 40 finals sets, including nine placement matches across four eight-player brackets and a final group of four. Historical pending reports remain available to organisers. New native results require a TO for corrections.
+
+The default rehearsal on port 5173 showed eight recent results in two rows at 1280 × 720 and 1920 × 1080 with the invitation QR visible. The initial large portraits extended beyond the score area in the dense grid. The revised fixture checks the newest eight of nine results, both rows, visible scores and content height. Separate fixtures exercise long aliases, incomplete art, forfeits and a single result. These checks used Chromium. Physical OBS output and the platform-specific screenshot baselines were outside this pass.
+
+## 12 December 2026 · Cross-format rehearsal
+
+Reviewed the live preview on port 5173 in Chromium at 390 × 844 and 1440 × 900 in both themes. The same finder, ticket and reporting action covered the shared ladder and station-based pools. The ladder displayed four rounds plus finals. The five-round pool showed a rest and a live fifth pairing while earlier pairings waited. Following a step focused the corresponding card. Closing the signed-out report dialog returned focus to the card. The signed-in check selected the winner and game count without submitting to the shared sandbox.
+
+The finals preview grouped the two placement sets under one explanation. With eight entrants their winners share fifth and their losers share seventh. With four entrants the single placement set decides third and fourth. The simulated events used both 36 and 40 players, with the 36-player run covering the last group of four.
+
+The desk check covered the shared queue overview, Playing now, Enter score and Event setup with a reserved Main stage. The mobile rehearsal also checked snoozing, returning a call, restoring a score draft and recording a result. The broadcast retry reused the original request ID after a lost response. Shared calls appeared in the broadcast without a second start action.
+
+Intermission checks covered the eight-result grid, standings and the fallback to a public event link when a guest invitation was unavailable. QR images decoded in browser captures at 720p and 1080p. Venue announcements are absent from the player, operator and broadcast views. No hardware OBS or camera scan was performed. The macOS reference images were left untouched.
+
+The final browser pass covered 1,145 portable cases across the main runs and targeted reruns. The mixed-stage rehearsal verified that a conflicting player score left the called finals pairing and source result unchanged. The organiser replay preserved the original match in history. On the single-page OBS sources, removing the page counter left room for eight results or all 36 ladder places at both 1280 × 720 and 1920 × 1080. Multi-page sources retained their page and rotation controls.
+
+With Smashmas off, the live Bowser ticket retained its round navigation, score action and progress in both themes and at both widths. The lights and festive logo treatment disappeared. A separate offline review page contains 56 captures from the live rehearsal, outside the application bundle.
+
+### Club menu and interaction polish
+
+Checked the home board, live Bowser ticket and signed-in account on port 5173 in Chromium at 390 and 1440 pixels in both themes. The menu retains its links, with text beside the exit icon where space allows. On the smallest screens the icon keeps the accessible name “Sign out”. The mobile report action uses the secondary disclosure on the panel. The desktop action sits inside the gold ticket.
+
+The navigation fixture covers 320, 390, 861 and 1440 pixels with an admin account, a long name, keyboard theme changes and reduced motion. The gallery checks include Axe, disclosure and tab navigation. In a separate motion check the hat tipped, the lights brightened in sequence and the theme icon turned. Chromium reported none of these animations with reduced motion enabled.
+
+### Rankings, profiles and release checks
+
+Checked the live home page and public profile in both themes on desktop and phone. The recent singles strip follows match log order. Keyboard activation of the log link brought the heading below the sticky menu in all four views. The fixture run covered 95 cases including long aliases, multiple live tournaments, loading, refresh errors and empty events.
+
+Compared expected, actual and difference images for all 38 changed captures from the macOS visual job in [CI run 48962474181](https://github.com/ashleylamont/smashclub-seeding/actions/runs/48962474181). Changes covered the control gallery, organiser desk, history, team planning, bracket connectors and text, pool schedules, player tickets and navigation, and broadcast sources. Checked the game area, long names, QR placement, phone wrapping and selected tabs. Each previous image matched the checked-in Darwin reference byte for byte. Only the corresponding reviewed macOS captures were used for the update.
+
+The next macOS run matched all updated images. Its keyboard check exposed the additional Event setup stop between Players and Standings / draw. The updated sequence asserts focus at each stop. Eight targeted browser rehearsals passed locally across the phone stats disclosure, live broadcast sides, organiser attendance and attention, public event discovery, match names, progress and automatic advancement. The bye rehearsal caught a placeholder opponent in the ticket history. It now checks for “Advanced automatically” and rejects “TBD” on that row.
+
+### Progression and rankings
+
+Reviewed the seeded rankings and the Ice C and Daisy profiles at 390 and 1440 pixels in both themes on port 5173. Checked the live event strip, first-place star, league text, confidence percentages, mains, chart key, selected date and keyboard jump to the match log. Missing emoji glyphs on Linux prompted a text treatment for the default league names. The chart uses the night estimate. The published club rating stays separate in the header.
+
+The focused browser run passed 116 cases and the browsing and administration flow passed 19. Added checks for direct comparisons with known opponents and for selecting a chart date after a keyboard selection. The latter exposed stale tooltip data. The chart now resolves a tap against its horizontal scale. Verified the change from November to January in all four Daisy views and checked the stored calendar day independently of month abbreviation.
+
+### Smashmas motion and crackers
+
+Checked the home page on port 5173 at 390 and 1440 pixels in light and dark mode. Compared the hat brim’s bounding box before hover and after the tilt finished. The resting coordinates match. The test repeats the comparison under reduced motion and checks that twinkling stops. The score entry fixture also checks for a static strand.
+
+Opened all twelve crackers at each size in both themes, checked for dialog overflow and reviewed all three paper colours. The mobile screenshot rehearsal now follows the actual top-ranked row instead of a stats link inside a closed disclosure. All four viewport and theme runs passed. The signed-in transport retry rehearsal now waits for the second lost response before checking the committed score. Both repeated runs passed.
+
+### Pulling a cracker
+
+On port 5173, inspected the closed and open crackers, the repaired light and the profile parcel in both themes on phone and desktop. A Chromium touch swipe exposed a missed reveal when the browser suppressed click. The pull now completes on horizontal pointer release. The regression checks keyboard activation, dragging past the edge with a mouse and revealing one joke per swipe or tap. The motion check covers the repair switch and the parcel dropped by the sleigh.
+
+After the copy review, replayed the final six jokes and checked wraparound on the live 390 and 1440 pixel previews in both themes. No dialog overflow occurred.
+
+### Cabin and snowman
+
+After adding the club’s jokes, played through all 19 crackers on port 5173 at 320 dark, 390 light and 1440 in both themes. All 76 reveals fit the dialog. Checked the longest lines, the reset from 19 to 1, the cabin lights and all four states of the footer snowman. The tree switches a second illustration layer on and off. The snowman has keyboard controls and can be rebuilt after losing all three stocks.
+
+### Smashmas surprises and reversible labels
+
+Reviewed the live preview on port 5173 at 390 and 1440 pixels in both themes. Opened stockings, followed the snow globe to an actual recap, tried the podium popper and swapped the head-to-head players. Inspected the profile chart hat, changelog postmark and expanded Rankings stats. Used Enter and Space to switch each dotted label on these pages both ways and checked focus. The motion tests check the idle parcel wobble and its absence under reduced motion.
+
+Checked the local calendar artwork for 25, 26 and 31 December. The Boxing Day punch initially overlapped the parcel on small screens. Rechecked the separate caption line at 320 dark and 390 light. The browser test covers 24 December and turning decorations off as well.
+
+On the same preview, checked the 36-player shared ladder and the pool ticket in both themes on phone and desktop. Inspected the ladder rounds, projected bracket, Matches, Crowd Picks and Standings. The dotted headings leave the section tabs, call, opponent, score and reporting action intact. A 320-pixel fixture with a long alias switches ticket and ladder terms in place, checks focus and the selected tab and verifies the opponent and page width. The archive fixture covers touch, keyboard and accessibility checks.
+
+Rechecked the call heading on port 5173 in both themes at 390 and 1440 pixels. Bowser’s active ladder ticket showed “Time to sleigh!” above “Playing now”. The waiting pool ticket kept “Sleigh ticket” and the wait instruction. The 320-pixel long alias fixture wraps the search onto its own line, with both the heading and the call visible.

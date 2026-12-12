@@ -8,6 +8,7 @@ import {
   tournaments,
 } from '@smashclub/db';
 import { postgresCluster } from './helpers/postgres';
+import { historicalReports } from './helpers/historicalScore';
 import { nativeAdmin } from './helpers/nativeLiveFixture';
 import { nativeFinalsSlotReplayFixture } from './helpers/nativeFinalsSlotReplay';
 import {
@@ -84,6 +85,15 @@ describe('reviewed native finals slot replay on PostgreSQL', () => {
       sessionToken: guest.sessionToken,
       ...fixture.score(actual, alice),
     };
+    const otherUser = fixture.caller({ ...nativeAdmin, id: crypto.randomUUID(), role: 'user' });
+    const signedInput = fixture.score(actual, alice);
+    await expect(publicApi.eventOps.guests.submit(guestInput)).rejects.toThrow(/already recorded/);
+    await expect(otherUser.eventOps.reportScore(signedInput)).rejects.toThrow(/already recorded/);
+    expect(await state()).toEqual(before);
+
+    // Existing streams can have agreeing guest and account receipts. Replaying
+    // the slot must retain those receipts and their original access boundaries.
+    historicalReports();
     const guestReport = await publicApi.eventOps.guests.submit(guestInput);
     expect(guestReport.status).toBe('approved');
 
@@ -103,8 +113,6 @@ describe('reviewed native finals slot replay on PostgreSQL', () => {
       downstream: [{ id: oldRoute.id }],
     });
     if (!approved.allowed) throw new Error(approved.issues.join(' '));
-    const otherUser = fixture.caller({ ...nativeAdmin, id: crypto.randomUUID(), role: 'user' });
-    const signedInput = fixture.score(actual, alice);
     const signedReport = await otherUser.eventOps.reportScore(signedInput);
     expect(signedReport.status).toBe('approved');
     await expect(
@@ -789,6 +797,7 @@ describe('reciprocal finals routes on PostgreSQL', () => {
     const afterHold = await reviewCommand();
     const attendee = fixture.caller({ ...nativeAdmin, id: crypto.randomUUID(), role: 'user' });
     const ready = (await state()).matches.find(({ id }) => id === consolationRoot.id)!;
+    historicalReports();
     const pending = await attendee.eventOps.reportScore(fixture.score(ready, ready.player1Id!));
     expect(pending.status).toBe('pending');
     const submitted = await state();
@@ -961,7 +970,7 @@ describe('single finals replay archives on PostgreSQL', () => {
     }
   });
 
-  it('keeps a downstream report as a blocker after the report is rejected', async () => {
+  it('keeps a historical downstream report as a blocker after the report is rejected', async () => {
     const {
       planId,
       original,
@@ -987,6 +996,7 @@ describe('single finals replay archives on PostgreSQL', () => {
     const preview = await review();
     if (!preview.allowed) throw new Error(preview.issues.join(' '));
     const attendee = fixture.caller({ ...nativeAdmin, id: crypto.randomUUID(), role: 'user' });
+    historicalReports();
     const pending = await attendee.eventOps.reportScore(fixture.score(match, match.player1Id!));
     expect(pending.status).toBe('pending');
     const command = reviewedCommand(preview.revisionToken);

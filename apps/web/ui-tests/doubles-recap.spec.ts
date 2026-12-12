@@ -104,5 +104,17 @@ for (const [width, theme] of [
       [],
     );
     await page.screenshot({ path: testInfo.outputPath('doubles-recap.png') });
+    await page.clock.setFixedTime(new Date('2026-12-12'));
+    await page.reload();
+    await expect(page.locator('.place-1 .smashmas-cheer')).toBeVisible();
+    await expect(page.locator('.place-1 .smashmas-cheer')).toHaveText(
+      /1st place.*Season’s beatings!/,
+    );
+    await ready(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: testInfo.outputPath('smashmas-recap.png'), fullPage: true });
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.smashmas-cheer')).toBeHidden();
+    await expect(page.locator('.podium-rank')).toHaveText('1');
   });
 }

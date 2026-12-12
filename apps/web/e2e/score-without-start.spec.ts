@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { chooseOption, matchCard } from '../test-support/controls';
+import { chooseScore, chooseOption, matchCard } from '../test-support/controls';
 
 type Match = {
   id: string;
@@ -23,6 +23,7 @@ type Snapshot = {
   stations: { id: string; name: string }[];
   stationQueues: {
     stationId: string;
+    currentMatchId: string | null;
     nextMatchId: string | null;
     upcoming: { matchId: string }[];
   }[];
@@ -120,7 +121,7 @@ async function freshSelfRunningEvent(request: APIRequestContext, autoAcceptScore
 
 for (const actor of ['guest', 'signed-in'] as const)
   for (const automatic of [true, false])
-    test(`${actor} reports an out-of-order self-running match without Start (${automatic ? 'immediate' : 'TO review'})`, async ({
+    test(`${actor} reports an out-of-order self-running match without Start (${automatic ? 'old immediate preference' : 'old review preference'})`, async ({
       page,
       browser,
       baseURL,
@@ -140,16 +141,16 @@ for (const actor of ['guest', 'signed-in'] as const)
             ? `/guest/${planId}#token=${encodeURIComponent(token)}`
             : `/play/${planId}`,
         );
-        await chooseOption(reporting.getByLabel('Show matches for'), target.player1Id);
+        await chooseOption(reporting.getByLabel('Find your matches'), target.player1Id);
+        await reporting.getByRole('tab', { name: 'Matches', exact: true }).click();
+
         const card = matchCard(reporting, target.id);
         const submit = card.getByRole('button', {
-          name: automatic ? 'Confirm result' : /^Submit score for (TO )?approval$/,
+          name: 'Confirm result',
           exact: true,
         });
-        await expect(card.getByRole('spinbutton')).toHaveCount(2);
         await expect(submit).toBeDisabled();
-        await card.getByRole('spinbutton').nth(0).fill('2');
-        await card.getByRole('spinbutton').nth(1).fill('0');
+        await chooseScore(card, 0, '2–0');
         await expect(submit).toBeEnabled();
 
         // A different match can be dispatched while this result form is open.
@@ -163,40 +164,28 @@ for (const actor of ['guest', 'signed-in'] as const)
           stationId: main.id,
         });
         await expect(submit).toBeEnabled();
-        await expect(card.getByRole('spinbutton').nth(0)).toHaveValue('2');
-        await submit.click();
-        if (automatic) await expect(card).toContainText(/Confirmed(?: result)?: 2 – 0/);
-        else
-          await expect(card.getByRole('status')).toHaveText(
-            'Your report: 2 – 0 · Awaiting TO approval',
-          );
-        let after = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
-        expect(after.matches.find((match) => match.id === target.id)).toMatchObject(
-          automatic
-            ? {
-                status: 'complete',
-                started: false,
-                stationId: null,
-                score1: 2,
-                score2: 0,
-                winnerId: target.player1Id,
-              }
-            : {
-                status: 'ready',
-                started: false,
-                stationId: null,
-                score1: null,
-                score2: null,
-                winnerId: null,
-              },
+        await expect(card.getByRole('button', { name: '2–0', exact: true })).toHaveAttribute(
+          'aria-pressed',
+          'true',
         );
+        await submit.click();
+        await expect(card).toContainText('Confirmed result: 2 – 0');
+        const after = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
+        expect(after.matches.find((m) => m.id === target.id)).toMatchObject({
+          status: 'complete',
+          started: false,
+          stationId: null,
+          score1: 2,
+          score2: 0,
+          winnerId: target.player1Id,
+        });
         expect(after.matches.find((match) => match.id === lower.id)).toMatchObject({
           status: 'playing',
           stationId: main.id,
         });
         const live = await query<LiveOverview>(page.request, 'eventOps.live.overview', { planId });
         expect(live.reports.filter((report) => report.matchId === target.id)).toMatchObject([
-          { status: automatic ? 'approved' : 'pending', isDispute: false },
+          { status: 'approved', isDispute: false },
         ]);
         expect(
           live.audit.filter(
@@ -204,147 +193,28 @@ for (const actor of ['guest', 'signed-in'] as const)
           ),
         ).toHaveLength(0);
 
-        if (automatic) {
-          if (actor === 'guest') await signIn(corroborator.request, 'player@smashclub.dev');
-          const other = await corroborator.newPage();
-          await other.goto(
-            actor === 'guest'
-              ? `/play/${planId}`
-              : `/guest/${planId}#token=${encodeURIComponent(token)}`,
-          );
-          await chooseOption(other.getByLabel('Show matches for'), target.player1Id);
-          const recorded = matchCard(other, target.id);
-          await recorded
-            .getByRole('button', { name: 'Confirm recorded score', exact: true })
-            .click();
-          await expect(
-            recorded.getByText('Your report: 2 – 0 · Confirmed result', { exact: true }),
-          ).toBeVisible();
-          await recorded
-            .getByRole('button', { name: 'Report a different score', exact: true })
-            .click();
-          await recorded.getByRole('spinbutton').nth(0).fill('0');
-          await recorded.getByRole('spinbutton').nth(1).fill('2');
-          await recorded
-            .getByRole('button', { name: 'Send different score to TOs', exact: true })
-            .click();
-          await expect(recorded).toContainText('awaiting TO review');
-          after = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
-          expect(after.matches.find((match) => match.id === target.id)).toMatchObject({
-            score1: 2,
-            score2: 0,
-            winnerId: target.player1Id,
-          });
-          const disputed = await query<LiveOverview>(page.request, 'eventOps.live.overview', {
-            planId,
-          });
-          expect(
-            disputed.reports
-              .filter((report) => report.matchId === target.id)
-              .map((report) => [report.status, report.isDispute]),
-          ).toEqual([
-            ['approved', false],
-            ['approved', false],
-            ['pending', true],
-          ]);
-        } else {
-          const queueIds = (view: Snapshot) =>
-            view.stationQueues.flatMap((queue) => [
-              queue.nextMatchId,
-              ...queue.upcoming.map((match) => match.matchId),
-            ]);
-          expect(after.matches.find((match) => match.id === target.id)!.availability).toMatchObject(
-            {
-              canStart: false,
-              reasons: expect.arrayContaining([
-                {
-                  code: 'score_review_pending',
-                  message: 'This match has a score awaiting TO review.',
-                },
-              ]),
-            },
-          );
-          expect(queueIds(after)).not.toContain(target.id);
-          const otherReady = after.matches.find(
-            (match) => match.division === 'upper' && match.id !== target.id,
-          )!;
-          expect(otherReady.availability.canStart).toBe(true);
-          expect(after.stationQueues.some((queue) => queue.nextMatchId !== null)).toBe(true);
-          const station = snapshot.stations.find((item) => item.name === 'Pool setup')!;
-          const input = {
-            planId,
-            matchId: target.id,
-            stationId: station.id,
-            expectedRevision: target.revision,
-          };
-          const session =
-            actor === 'guest'
-              ? await mutate<{ sessionToken: string }>(
-                  corroborator.request,
-                  'eventOps.guests.redeem',
-                  { planId, token },
-                )
-              : null;
-          const refused = await context.request.post(
-            `/api/trpc/${actor === 'guest' ? 'eventOps.guests.startPoolMatch' : 'eventOps.startPoolMatch'}`,
-            { data: session ? { ...input, sessionToken: session.sessionToken } : input },
-          );
-          expect(refused.status()).toBe(409);
-          expect((await refused.json()).error.message).toContain('score awaiting TO review');
-          const refusedTo = await page.request.post('/api/trpc/eventOps.updateMatch', {
-            data: {
-              matchId: target.id,
-              expectedRevision: target.revision,
-              stationId: station.id,
-              status: 'playing',
-            },
-          });
-          expect(refusedTo.status()).toBe(409);
-          expect((await refusedTo.json()).error.message).toContain('score awaiting TO review');
-          const firstReport = live.reports.find((report) => report.matchId === target.id)!;
-          await mutate(page.request, 'eventOps.reviewReport', {
-            reportId: firstReport.id,
-            approve: false,
-          });
-          const rejected = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
-          expect(
-            rejected.matches.find((match) => match.id === target.id)!.availability.canStart,
-          ).toBe(true);
-          expect(queueIds(rejected)).toContain(target.id);
-          const resubmission = {
-            planId,
-            matchId: target.id,
-            expectedRevision: target.revision,
-            requestId: crypto.randomUUID(),
-            score1: 2,
-            score2: 0,
-          };
-          await mutate(
-            context.request,
-            session ? 'eventOps.guests.submit' : 'eventOps.reportScore',
-            session
-              ? { ...resubmission, sessionToken: session.sessionToken }
-              : { ...resubmission, outcome: 'played' },
-          );
-          const pending = await query<LiveOverview>(page.request, 'eventOps.live.overview', {
-            planId,
-          });
-          const secondReport = pending.reports.find(
-            (report) => report.matchId === target.id && report.status === 'pending',
-          )!;
-          await mutate(page.request, 'eventOps.reviewReport', {
-            reportId: secondReport.id,
-            approve: true,
-          });
-          const approved = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
-          expect(approved.matches.find((match) => match.id === target.id)).toMatchObject({
-            status: 'complete',
-            started: false,
-            score1: 2,
-            score2: 0,
-          });
-          expect(queueIds(approved)).not.toContain(target.id);
-        }
+        if (actor === 'guest') await signIn(corroborator.request, 'player@smashclub.dev');
+        const other = await corroborator.newPage();
+        await other.goto(
+          actor === 'guest'
+            ? `/play/${planId}`
+            : `/guest/${planId}#token=${encodeURIComponent(token)}`,
+        );
+        await chooseOption(other.getByLabel('Find your matches'), target.player1Id);
+        await other.getByRole('tab', { name: 'Matches', exact: true }).click();
+
+        const recorded = matchCard(other, target.id);
+        await expect(recorded).toContainText('Confirmed result: 2 – 0');
+        await expect(
+          recorded.getByRole('button', { name: /different score|Confirm recorded score/ }),
+        ).toHaveCount(0);
+        expect(
+          after.stationQueues.flatMap((q) => [
+            q.currentMatchId,
+            q.nextMatchId,
+            ...q.upcoming.map((m) => m.matchId),
+          ]),
+        ).not.toContain(target.id);
         await reporting.evaluate(() => scrollTo(0, 0));
         await reporting.screenshot({
           path: testInfo.outputPath('report-without-start-phone.png'),

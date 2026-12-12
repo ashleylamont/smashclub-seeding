@@ -103,6 +103,7 @@ for (const actor of ['guest', 'player', 'admin'] as const) {
     await page.goto(
       `/${route}/${PLAN_ID}?${query}#${actor === 'guest' ? `token=${invitation}` : fragment}`,
     );
+    if (actor !== 'admin') await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     if (actor === 'guest') {
       await expect(page.getByText('Reporting with your venue guest pass.')).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`/play/${PLAN_ID}\\?${query}$`));

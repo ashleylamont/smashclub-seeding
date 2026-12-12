@@ -116,10 +116,15 @@ for (const theme of ['dark', 'light'] as const) {
       await page.evaluate(() => scrollTo(0, 0));
       await ready(page);
       await page.screenshot({ path: testInfo.outputPath('linked-run.png'), fullPage: true });
-      await run
+      await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
+      const setupPanel = page.getByRole('tabpanel', { name: 'Event setup' });
+      await setupPanel
         .getByRole('button', { name: 'Pool queues and stations', exact: true })
         .press('Enter');
-      const trigger = run.getByRole('button', { name: 'Print bracket backup sheets', exact: true });
+      const trigger = setupPanel.getByRole('button', {
+        name: 'Print bracket backup sheets',
+        exact: true,
+      });
       await trigger.press('Enter');
       const print = page.getByRole('dialog', { name: 'Print bracket backup sheets' });
       const sheet = print.locator('.bracket-backup-page').filter({

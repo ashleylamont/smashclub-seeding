@@ -164,10 +164,7 @@ export function PlayerProfilePreview({
             <dt>Club rating</dt>
             <dd>
               {profile.rating ? (
-                <>
-                  <span className="num">{profile.rating.clubRating.toFixed(0)}</span>
-                  {profile.rating.isProvisional && <span className="chip">Provisional</span>}
-                </>
+                <span className="num">{profile.rating.clubRating.toFixed(0)}</span>
               ) : (
                 'Unrated'
               )}

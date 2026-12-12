@@ -14,7 +14,7 @@ To have an agent run the issue queue or preview what it would pick up, use the [
 - [Tournament structures](tournament-structures.md): pure format compilation, configurable round robins, architecture review, and formats to explore.
 - [Rating and identity notes](rating-and-identity.md): source data, rating models, board versus seeding, names and account access.
 - [Native event desk and displays](event-night-refinements.md): stations, live scores, finals, finalization and overlay.
-- [Guest event night and score approval](guest-event-night.md): public player hub, guest passes and dispute policy.
+- [Guest event night and reporting scores](guest-event-night.md) covers the public player hub, guest passes and corrections.
 - [Shared match dispatch](shared-match-dispatch.md): ordinary capacity, named Main stage, flexible TO calls and player availability.
 - [Station waves and self-running pools](pool-station-flow.md): legacy/Challonge pool reservations, queue rules and attendee starts.
 - [Pool floor sheets](pool-floor-sheets.md): printable snapshots and QR links.

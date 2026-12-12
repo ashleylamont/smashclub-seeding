@@ -112,3 +112,213 @@
   font-family: var(--mono);
   white-space: nowrap;
 }
+
+.dispatch-head,
+.dispatch-summary,
+.dispatch-ready-heading,
+.dispatch-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  align-items: center;
+}
+.dispatch-desk,
+.dispatch-pairings {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dispatch-head,
+.dispatch-ready-heading {
+  justify-content: space-between;
+}
+.dispatch-head .ui-disclosure[data-state='open'] {
+  flex-basis: 100%;
+}
+.dispatch-summary h3,
+.dispatch-ready-heading h4,
+.dispatch-playing h3,
+.dispatch-pairings-heading h3 {
+  margin: 0;
+}
+.dispatch-summary {
+  overflow-wrap: anywhere;
+}
+
+.dispatch-summary .dispatch-free {
+  color: var(--action);
+}
+.dispatch-lanes {
+  display: grid;
+  gap: var(--s4);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dispatch-lanes > * {
+  min-width: 0;
+}
+.dispatch-pairings .dispatch-call-controls > label {
+  flex: 1 1 10rem;
+}
+.dispatch-ready-heading > div {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.dispatch-secondary .ui-disclosure[data-state='open'] {
+  flex-basis: 100%;
+}
+.dispatch-secondary .ui-disclosure-trigger {
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.dispatch-candidate {
+  padding-block: var(--s3);
+}
+.dispatch-list > li::marker {
+  font-family: var(--mono);
+  color: var(--text-soft);
+}
+.dispatch-playing .dispatch-row {
+  padding-block: var(--s3);
+}
+.dispatch-playing .ops-match-actions {
+  flex-wrap: wrap;
+}
+@media (min-width: 62rem) {
+  .dispatch-lanes {
+    grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+  }
+  .dispatch-lanes .dispatch-playing-jump {
+    display: none;
+  }
+}
+
+.dispatch-pairings .dispatch-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10.75rem, 0.72fr);
+  gap: var(--s3);
+}
+.dispatch-filters label,
+.dispatch-filters label > * {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+}
+.dispatch-filters,
+.dispatch-head,
+.dispatch-row {
+  font-size: var(--fs-sm);
+}
+.dispatch-head h3,
+.dispatch-pairings-heading h3,
+.dispatch-playing h3 {
+  font: 700 var(--fs-lg)/1.3 var(--display);
+}
+.dispatch-head .dispatch-summary strong {
+  font: 600 var(--fs-md) var(--mono);
+}
+.dispatch-playing .dispatch-row:last-child,
+.dispatch-list li:last-child .dispatch-row {
+  border: 0;
+}
+.dispatch-list {
+  padding-inline-start: var(--s5);
+}
+.dispatch-pairings-heading .dispatch-playing-jump {
+  margin-inline-start: auto;
+}
+@media (max-width: 600px) {
+  .dispatch-pairings-heading {
+    gap: var(--s1);
+    align-items: center;
+  }
+  .dispatch-pairings-heading .btn {
+    padding-inline: var(--s2);
+  }
+  .dispatch-desk {
+    gap: var(--s2);
+  }
+  .dispatch-head {
+    gap: var(--s1);
+  }
+  .dispatch-head .dispatch-summary {
+    gap: var(--s1) var(--s3);
+  }
+}
+.dispatch-wait {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--fs-sm);
+}
+.dispatch-lanes .dispatch-row h4 {
+  margin: 0;
+  font: 700 var(--fs-md)/1.35 var(--sans);
+  color: var(--text-h);
+}
+.dispatch-lanes .dispatch-row small {
+  font-size: var(--fs-label);
+  color: var(--text-soft);
+}
+.dispatch-secondary {
+  margin-top: var(--s2);
+  justify-content: start;
+  gap: var(--s2) var(--s3);
+}
+.dispatch-secondary .ui-disclosure-content {
+  display: grid;
+  gap: var(--s3);
+}
+.dispatch-secondary .ui-disclosure-content[hidden] {
+  display: none;
+}
+.dispatch-secondary .ops-match-actions {
+  margin: 0;
+  flex-wrap: wrap;
+}
+.dispatch-secondary .dispatch-call-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, auto);
+  gap: var(--s2);
+}
+.dispatch-active-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.dispatch-active-heading strong {
+  color: var(--action);
+  font: 700 var(--fs-sm)/1.4 var(--mono);
+}
+.dispatch-playing .dispatch-row .ops-match-actions {
+  margin-top: var(--s2);
+}
+.dispatch-playing .dispatch-row .ops-match-actions .btn:last-child {
+  margin-inline-start: auto;
+}
+@media (max-width: 600px) {
+  .dispatch-secondary .dispatch-call-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ui-dialog > .ops-score-form[aria-keyshortcuts] {
+  border-top: none;
+  padding-top: 0;
+}
+
+.dispatch-lanes > .dispatch-pairings:only-child,
+.dispatch-filters > label:only-child {
+  grid-column: 1 / -1;
+}
+.dispatch-result {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.dispatch-result div {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+.dispatch-result strong {
+  font-family: var(--mono);
+}

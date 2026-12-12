@@ -1,3 +1,4 @@
+import { QualificationStandings } from '../../components/QualificationStandings';
 import { Button } from '../../components/ui/Button';
 import type { poolStandings } from '../../lib/eventQueue';
 import { poolOrderControlId } from '../../lib/opsWorkspace';
@@ -36,6 +37,21 @@ export function OpsPoolStandings({
   closed: boolean;
   onReviewScores: () => void;
 }) {
+  if ('qualification' in data && data.qualification?.length)
+    return (
+      <section className="app-event-board" aria-label="Qualification standings">
+        <QualificationStandings
+          fields={data.qualification}
+          entrants={data.entrants}
+          matches={data.matches}
+          pipeline={data.plan.structureOptions?.pipeline}
+          firstFinal={data.plan.structureOptions?.pipeline?.finals[0]}
+          recordedOnly={closed}
+          panel="standings"
+        />
+      </section>
+    );
+  if (!pools.length) return null;
   const byPool = new Map<string, PoolOrder>(
     ('poolOrders' in data ? data.poolOrders : undefined)?.map(
       (order) => [`${order.division}:${order.poolIndex}`, order] as const,

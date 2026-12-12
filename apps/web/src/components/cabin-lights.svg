@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 150" width="720" height="150">
+  <defs>
+    <radialGradient id="warm">
+      <stop stop-color="#fff3a9" stop-opacity=".94"/><stop offset=".42" stop-color="#ffc14d" stop-opacity=".5"/><stop offset="1" stop-color="#ff962c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="trail"><stop stop-color="#c5ffef" stop-opacity="0"/><stop offset="1" stop-color="#fffce0"/></linearGradient>
+    <path id="star" fill="#fffad1" d="M0-9L2-2 8 0 2 2 0 9-2 2-8 0-2-2Z"/>
+    <g id="strand">
+      <circle r="3" fill="#ff506f"/><circle cx="9" r="3" fill="#ffe07a"/><circle cx="18" r="3" fill="#77fce3"/>
+    </g>
+  </defs>
+  <path d="M308 6Q399 6 455 36Q386 8 308 6Z" fill="url(#trail)"/>
+  <use href="#star" x="455" y="36"/><use href="#star" x="524" y="19"/><use href="#star" x="598" y="38"/>
+  <ellipse cx="582" cy="112" rx="86" ry="41" fill="url(#warm)"/>
+  <path fill="#fffadd" d="M544 107h9v10h-9zM564 107h9v10h-9zM591 108h19v9h-19z"/>
+  <path stroke="#af591c" stroke-width="1.5" d="M600 108v9m-9-5h19m-66 0h9m11 0h9"/>
+  <use href="#strand" transform="translate(534 102) rotate(-45)"/>
+  <use href="#strand" transform="translate(567 89) rotate(45)"/>
+  <use href="#strand" x="588" y="103"/><use href="#strand" x="614" y="103"/>
+  <use href="#star" x="559" y="79"/>
+  <g transform="translate(670 89) rotate(15)"><use href="#strand"/><use href="#strand" x="-6" y="15"/></g>
+  <g transform="translate(413 84) rotate(-12)"><use href="#strand"/><use href="#strand" x="-4" y="14"/></g>
+</svg>

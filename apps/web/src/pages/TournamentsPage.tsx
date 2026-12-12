@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { RecapGlobe, SmashmasTerm } from '../components/SmashmasExtras';
+import { useMemo, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { publicTournamentsQuery } from '../lib/publicArchive';
@@ -60,18 +61,22 @@ function Tournaments({
         <p className="muted page-header-note">
           Club nights, newest results first. Ratings count eligible played sets in these brackets.
         </p>
+        <RecapGlobe events={groups.completed} />
       </div>
       {refreshNotice}
       {groups.live.length > 0 && <TournamentGroup title="Live" items={groups.live} />}
       {groups.upcoming.length > 0 && <TournamentGroup title="Upcoming" items={groups.upcoming} />}
       {groups.completed.length > 0 && (
-        <TournamentGroup title="Completed" items={groups.completed} />
+        <TournamentGroup
+          title={<SmashmasTerm festive="All wrapped up">Completed</SmashmasTerm>}
+          items={groups.completed}
+        />
       )}
     </div>
   );
 }
 
-function TournamentGroup({ title, items }: { title: string; items: TournamentEventGroup[] }) {
+function TournamentGroup({ title, items }: { title: ReactNode; items: TournamentEventGroup[] }) {
   return (
     <div className="section">
       {/* The count belongs on the heading: three groups of unknown size, one of
@@ -101,7 +106,7 @@ function TournamentGroup({ title, items }: { title: string; items: TournamentEve
                 <span>{formatDate(event.eventDate)}</span>
                 <span className="muted">{sync.label}</span>
               </div>
-              <div className="event-brackets">
+              <div className="tournament-bracket-links">
                 {event.items.map((t) => (
                   <Link
                     key={t.id}

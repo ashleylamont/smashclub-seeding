@@ -1,9 +1,3 @@
-/*
- * Player profile. Same structural language as the rankings page: a masthead
- * bounded by a rule, a scoreboard stat strip separated by hairlines, then the
- * trajectory and the match log. No cards.
- */
-
 .player-page {
   display: flex;
   flex-direction: column;
@@ -28,19 +22,23 @@
 .profile-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--s5);
-  padding-bottom: var(--s3);
-  border-bottom: 2px solid var(--border-strong);
+  grid-template-areas: 'identity rating' 'actions actions';
+  align-items: center;
+  gap: var(--s4);
 }
 
 .profile-identity .eyebrow {
+  color: var(--highlight);
+  font: 700 var(--fs-sm)/var(--line-body) var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
   margin-bottom: var(--s2);
 }
 
 .profile-name {
+  font-family: var(--display);
   font-size: var(--fs-3xl);
-  line-height: 0.92;
+  line-height: 1.08;
   letter-spacing: -0.01em;
   margin-bottom: var(--s2);
 }
@@ -52,19 +50,31 @@
   flex-wrap: wrap;
 }
 
+.profile-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  margin-bottom: var(--s2);
+}
+.profile-byline .profile-name {
+  margin: 0;
+}
 .profile-characters {
-  margin-top: var(--s2);
+  min-width: 0;
 }
 
-/* The headline figure: rating and its uncertainty on one baseline. */
+.profile-name .verified-badge {
+  font: 700 0.5em var(--sans);
+  vertical-align: middle;
+  color: var(--accent);
+}
 .profile-headline {
+  grid-area: rating;
   display: grid;
-  grid-template-columns: auto auto;
-  grid-template-areas:
-    'label label'
-    'value band';
+  grid-template-areas: 'label' 'value' 'band';
   align-items: baseline;
-  gap: 0 var(--s2);
+  gap: var(--s1);
   text-align: right;
 }
 
@@ -74,24 +84,22 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--s2);
-  font-family: var(--display);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
+  font-weight: 600;
+  font-size: var(--fs-sm);
   color: var(--text-soft);
 }
 
 .headline-value {
   grid-area: value;
-  font-size: var(--fs-3xl);
+  font-size: var(--fs-2xl);
   font-weight: 700;
   line-height: 1;
-  color: var(--accent);
+  color: var(--text-h);
 }
 
 .headline-band {
   grid-area: band;
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   color: var(--text-soft);
 }
 
@@ -100,26 +108,24 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   margin: 0;
-  border-left: 1px solid var(--border);
+  gap: var(--s4);
 }
 
 .profile-stats .stat {
-  padding: 0 var(--s4);
-  border-right: 1px solid var(--border);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
 }
 
 .profile-stats dt {
-  font-family: var(--display);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-weight: 600;
+  font-size: var(--fs-sm);
   color: var(--text-soft);
   margin-bottom: var(--s1);
 }
 
 .profile-stats dd.num {
   margin: 0;
-  font-size: var(--fs-xl);
+  font-size: var(--fs-lg);
   font-weight: 700;
   color: var(--text-h);
   line-height: 1;
@@ -129,7 +135,7 @@
   font-family: var(--font-body);
   font-weight: 400;
   color: var(--text-soft);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   margin: var(--s2) 0 0;
   line-height: 1.45;
 }
@@ -144,11 +150,6 @@
    the warning colour; being merely away is not a fault. */
 .profile-stats .stat-penalised dd.num {
   color: var(--warn);
-}
-
-.provisional-note {
-  max-width: 78ch;
-  margin-top: var(--s4);
 }
 
 /* ── trajectory ─────────────────────────────────────────────────── */
@@ -229,29 +230,9 @@
   display: block;
 }
 
-/*
- * Outcome is carried by a coloured left edge *and* by the W/L glyph in the
- * result column, so it never depends on colour alone.
- */
-.match-table tbody tr {
-  --match-result-border: transparent;
-}
-
-.match-table tbody tr.win {
-  --match-result-border: var(--good);
-}
-
-.match-table tbody tr.loss {
-  --match-result-border: var(--bad);
-}
-
+/* The result column carries the outcome in words or a W/L glyph and colour. */
 .match-table tbody tr.decay {
-  --match-result-border: var(--warn);
   color: var(--text-soft);
-}
-
-.match-table .match-log-date {
-  border-left: 3px solid var(--match-result-border);
 }
 
 .result-win {
@@ -299,31 +280,45 @@
 
 @media (max-width: 860px) {
   .profile-header {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'identity' 'rating' 'actions';
     align-items: start;
-    gap: var(--s4);
+    gap: var(--s2);
   }
   .profile-name {
     font-size: var(--fs-2xl);
   }
   .profile-headline {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s2);
     text-align: left;
-    justify-content: start;
+  }
+  .headline-value {
+    font-size: var(--fs-xl);
   }
   .headline-label {
     justify-content: flex-start;
   }
-  /* One stat per row when stacked, so the detail line under each figure has the
-     width to be a sentence rather than four words deep. */
+  /* On phones give the detail the full line below the figure. */
   .profile-stats {
     grid-template-columns: minmax(0, 1fr);
-    border-left: none;
-    border-top: 1px solid var(--border);
+    gap: 0;
   }
   .profile-stats .stat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: var(--s2);
     padding: var(--s3) 0;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
+  }
+  .profile-stats .stat-detail {
+    grid-column: 1 / -1;
+    margin-top: var(--s1);
+  }
+  .profile-stats dd.num {
+    font-size: var(--fs-lg);
   }
   .match-history-scroll {
     max-height: none;
@@ -368,7 +363,6 @@
     align-items: start;
     gap: var(--s1) var(--s3);
     padding: var(--s3) var(--s2);
-    border-inline-start: 3px solid var(--match-result-border);
     border-bottom: 1px solid var(--border);
   }
 
@@ -384,7 +378,6 @@
 
   .match-table .match-log-date {
     grid-area: date;
-    border-left: 0;
     color: var(--text-soft);
     font-size: var(--fs-xs);
   }
@@ -430,39 +423,168 @@
   }
 }
 
+.profile-identity {
+  grid-area: identity;
+  overflow-wrap: anywhere;
+}
+.profile-actions {
+  grid-area: actions;
+}
+.profile-progression {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface);
+  border-radius: var(--r3);
+  padding: clamp(var(--s3), 2vw, var(--s5));
+  gap: var(--s5);
+}
+.profile-progression:has(.rating-night) {
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 31%);
+}
+.profile-progression h2,
+.profile-recent-heading h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+.profile-plot {
+  height: clamp(11rem, 21vw, 15rem);
+  margin-block: var(--s3);
+}
+.profile-progression:has(.rating-night) .recharts-wrapper {
+  cursor: pointer;
+}
+.profile-plot-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  font-size: var(--fs-xs);
+  color: var(--text-soft);
+}
+.profile-plot-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.profile-plot-key span::before {
+  content: '';
+  width: var(--s4);
+  border-top: 2px solid var(--highlight);
+}
+.profile-plot-key span + span::before {
+  border-top: 2px dashed var(--accent);
+}
+.rating-chart .chart-caption {
+  margin: 0;
+  max-width: none;
+}
 .rating-night-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--s3);
-  margin-block-end: var(--s3);
+  gap: var(--s2);
+  margin-bottom: var(--s3);
 }
-
-.rating-night-heading h2 {
+.rating-night-values {
   margin: 0;
 }
-
-.rating-night-values {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
-  gap: var(--s3) var(--s4);
-  margin-block: var(--s3) 0;
+.rating-night-values > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  padding-block: var(--s3);
+  font-size: var(--fs-sm);
 }
-
+.rating-night-values > div + div {
+  border-top: 1px solid var(--border);
+}
 .rating-night-values dt {
   color: var(--text-soft);
 }
-
 .rating-night-values dd {
-  margin: var(--s1) 0 0;
+  margin: 0;
+  font-weight: 600;
   color: var(--text-h);
 }
-
-.profile-actions {
-  margin-top: var(--s3);
+.rating-night-values > div:first-child {
+  display: grid;
 }
-
-.profile-identity {
+.rating-night-values > div:first-child dd {
+  font-size: var(--fs-lg);
+  color: var(--highlight);
+}
+.profile-sets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--s4) var(--s6);
+}
+.profile-recent-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: var(--touch-target);
+  font-size: var(--fs-sm);
+}
+.profile-recent-heading a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--highlight);
+  font-weight: 600;
+}
+.profile-sets ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.profile-sets li {
+  border-top: 1px solid var(--border);
+}
+.profile-recent li,
+.profile-opponents a {
+  display: grid;
+  grid-template-columns: 12ch minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: var(--touch-target);
+  gap: var(--s2);
   overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+}
+.profile-opponents a {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  color: var(--text-h);
+}
+.profile-opponents a:hover strong {
+  text-decoration: underline;
+}
+.profile-opponents a span:last-child {
+  color: var(--highlight);
+}
+.profile-recent-date {
+  color: var(--text-soft);
+  font-size: var(--fs-label);
+}
+.profile-recent li > :last-child {
+  font-family: var(--mono);
+}
+#match-log {
+  scroll-margin-top: calc(var(--nav-h) + var(--s3));
+}
+@media (max-width: 860px) {
+  .profile-progression:has(.rating-night) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rating-night {
+    padding-top: var(--s3);
+    border-top: 1px solid var(--border);
+  }
+  .rating-night-values > div {
+    padding-block: var(--s2);
+  }
+  .profile-recent li {
+    grid-template-columns: 10ch minmax(0, 1fr) auto;
+  }
 }

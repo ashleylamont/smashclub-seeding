@@ -12,6 +12,7 @@ export function BroadcastLadderStandings({
 }) {
   const { field, rows, columns, scores } = page;
   const caption = useId();
+  const ranked = field.complete || (field.standingsThroughRound ?? field.round - 1) > 0;
   const perColumn = Math.ceil(rows.length / columns);
   const active = field.activeRounds?.map(({ round }) => round).join(' and ') || field.round;
   return (
@@ -28,21 +29,26 @@ export function BroadcastLadderStandings({
         )}
       </div>
       <p id={caption} className="intermission-ladder-caption">
-        {broadcastLadderLabel(field)}
+        <span>{broadcastLadderLabel(field)}</span>
+        {scores.size > 0 && <span>Scores show each player’s latest set</span>}
       </p>
       <div
         className="intermission-ladder-grid"
-        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        style={{
+          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${perColumn}, minmax(min-content, 1fr))`,
+          maxHeight: `${perColumn * 6}vh`,
+        }}
       >
         {Array.from({ length: columns }, (_, index) => (
           <ol key={index} aria-labelledby={caption} start={rows[index * perColumn]?.place}>
             {rows.slice(index * perColumn, (index + 1) * perColumn).map((row) => {
               const score = scores.get(row.id);
               return (
-                <li key={row.id}>
+                <li key={row.id} data-rank={ranked ? row.place : undefined}>
                   <b>{row.place}</b>
                   <span className="intermission-ladder-name">
-                    {names.get(row.id) ?? 'Player'}
+                    <span>{names.get(row.id) ?? 'Player'}</span>
                     {row.withdrawn && <small> · Withdrawn</small>}
                   </span>
                   {score && (

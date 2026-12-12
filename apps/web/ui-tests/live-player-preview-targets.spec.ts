@@ -66,15 +66,16 @@ for (const width of [320, 390, 900])
         fixture.responses['public.playerPreview'] = null;
 
         await page.goto(`/play/${PLAN_ID}?pool=${playing.division}%3A${playing.poolIndex}`);
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         const match = page.locator(`[data-player-match-id="${playing.id}"]`);
         const pools = page.getByRole('region', { name: 'Pools', exact: true });
         const bracket = page.locator(`[data-match-id="${semi.id}"]`);
         const result = page.getByRole('region', { name: 'Results', exact: true });
         const surfaces = [
-          ['match', match],
-          ['pools', pools],
-          ['bracket', bracket],
-          ['result', result],
+          ['match', 'Matches', match],
+          ['pools', 'Pools', pools],
+          ['bracket', 'Brackets', bracket],
+          ['result', 'Results', result],
         ] as const;
         const button = (scope: Locator, name: string) =>
           scope.getByRole('button', { name: `Preview ${name}`, exact: true });
@@ -82,7 +83,8 @@ for (const width of [320, 390, 900])
         await ready(page);
         expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
 
-        for (const [label, scope] of surfaces) {
+        for (const [label, tab, scope] of surfaces) {
+          await page.getByRole('tab', { name: tab, exact: true }).click();
           const first = button(scope, shortAlias);
           const second = button(scope, longAlias);
           await expectTapTarget(first);
@@ -91,6 +93,7 @@ for (const width of [320, 390, 900])
           await page.screenshot({ path: testInfo.outputPath(`${label}-preview-targets.png`) });
         }
 
+        await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
         const wrappedName = await button(bracket, longAlias).evaluate((node) => {
           const range = document.createRange();
           range.selectNodeContents(node);
@@ -104,6 +107,7 @@ for (const width of [320, 390, 900])
         expect(wrappedName.lines).toBeGreaterThan(1);
         expect(wrappedName.fits).toBe(true);
         await expectSeparate(page.locator('[data-match-id="fixture-semi-a"]'), bracket);
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         const score = match.getByRole('spinbutton').first();
         for (const name of [shortAlias, longAlias])
           await expectSeparate(button(match, name), score);
