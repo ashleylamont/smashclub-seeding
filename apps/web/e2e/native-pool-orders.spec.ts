@@ -211,8 +211,8 @@ test('TO desk automatically decides a unique pool, records an explicit tied-pool
   const tied = standings.getByRole('region', { name: 'Open · Pool B', exact: true });
   const plannerLink = standings.getByRole('link', { name: 'Confirm pool orders in planner' });
   const standingsPalette = {
-    dark: { background: 'rgb(7, 9, 10)', ink: 'rgb(154, 152, 149)' },
-    light: { background: 'rgb(238, 236, 228)', ink: 'rgb(76, 83, 72)' },
+    dark: { background: 'rgb(16, 17, 22)', ink: 'rgb(224, 226, 235)' },
+    light: { background: 'rgb(245, 242, 233)', ink: 'rgb(53, 54, 65)' },
   };
   const captureStandings = async (phase: string) => {
     for (const width of [390, 1440]) {
@@ -340,36 +340,18 @@ test('TO desk automatically decides a unique pool, records an explicit tied-pool
   });
   expect(playerSignIn.ok()).toBe(true);
   const played = snapshot.matches.find((m) => m.nativeBracketId && m.status === 'complete')!;
-  const dispute = await mutate<{ id: string; status: string }>(request, 'eventOps.reportScore', {
-    matchId: played.id,
-    expectedRevision: played.revision,
-    requestId: crypto.randomUUID(),
-    score1: 0,
-    score2: 2,
-    outcome: 'played',
+  const duplicate = await request.post('/api/trpc/eventOps.reportScore', {
+    data: {
+      matchId: played.id,
+      expectedRevision: played.revision,
+      requestId: crypto.randomUUID(),
+      score1: 0,
+      score2: 2,
+      outcome: 'played',
+    },
   });
-  expect(dispute.status).toBe('pending');
-  const rejected = to.waitForResponse((response) =>
-    response.url().includes('eventOps.native.finalize'),
-  );
-  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
-  expect((await rejected).status()).toBe(409);
-  const publication = to.locator('.native-finals-controls');
-  await expect(publication.getByRole('alert')).toContainText(
-    'Resolve pending reports before finalizing.',
-  );
-  await expect(finalize).toBeDisabled();
-  await publication
-    .getByRole('button', { name: 'Review score submissions', exact: true })
-    .press('Enter');
-  await expect(to.getByRole('tab', { name: 'Run matches', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await mutate(to.request, 'eventOps.reviewReport', { reportId: dispute.id, approve: false });
-  await to.getByRole('tab', { name: 'Standings / draw', exact: true }).click();
-  await expect(finalize).toBeEnabled();
-  await finalize.press('Enter');
+  expect(duplicate.status()).toBe(409);
+  expect(await duplicate.text()).toContain('already recorded');
   await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(to.getByText('Event finalized. Club ratings are being recomputed.')).toBeVisible();
   await expect(to.locator('.native-result-correction')).toContainText(

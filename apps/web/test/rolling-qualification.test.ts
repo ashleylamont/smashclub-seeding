@@ -64,7 +64,7 @@ describe('rolling qualification display', () => {
     expect(qualificationSummary({ ...held, player1Qualifier: reviewed })).toBe(
       'Waiting for Upper Pool A · place 1 (under review).',
     );
-    expect(liveBracketStatus({ ...held, status: 'playing', called: true })).toBe('Called');
+    expect(liveBracketStatus({ ...held, status: 'playing', called: true })).toBe('Playing now');
     expect(
       liveBracketStatus({ ...held, status: 'complete', outcome: 'played', winnerId: 'a' }),
     ).toBe('Final result');

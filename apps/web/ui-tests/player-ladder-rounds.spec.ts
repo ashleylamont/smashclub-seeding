@@ -490,6 +490,9 @@ for (const theme of ['light', 'dark'])
       await expect(draw.locator('[data-selected-entrant=true]')).toContainText('Seed 1');
       const placement = draw.getByRole('region', { name: 'Placement matches' });
       await expect(placement.getByRole('article')).toHaveCount(2);
+      await expect(
+        placement.getByText('Winners tie for 21st · Losers tie for 23rd', { exact: true }),
+      ).toBeVisible();
       await expect(placement.getByText('Loser of Quarter-final 1', { exact: true })).toBeVisible();
       await expect(placement.locator('svg path')).toHaveCount(0);
       await expect(draw.locator('.event-bracket-feed')).toHaveCount(6);

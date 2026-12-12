@@ -39,7 +39,7 @@ async function openRankings(
     penaltyPerEvent: 20,
     penaltyCap: 100,
   },
-  { leadingPlayerMisses = 0, rankMovement = true } = {},
+  { leadingPlayerMisses = 0, rankMovement = true, live = false } = {},
 ) {
   const fixture = await mockEvent(page);
   const requestedPlayers: string[] = [];
@@ -97,7 +97,19 @@ async function openRankings(
   } satisfies PlayerData;
   fixture.responses['public.ratingHistory'] = { players: [], events: [] };
   fixture.responses['public.tournaments'] = [];
-  fixture.responses['eventOps.publicEvents'] = [];
+  fixture.responses['eventOps.publicEvents'] = live
+    ? [
+        {
+          id: 'live-night',
+          name: 'Nemesis · Rehearsal Night',
+          eventDate: '2026-10-04T00:00:00Z',
+          status: 'underway',
+          bracketMode: 'native',
+          competitionFormat: 'singles',
+          drawPaused: false,
+        },
+      ]
+    : [];
   fixture.queryResponses.set('public.playerPreview', (input) => {
     const { playerId } = input as { playerId: string };
     requestedPlayers.push(playerId);
@@ -138,6 +150,14 @@ for (const width of [390, 1440]) {
       await legend.press('Enter');
       await expect(legend).toHaveAttribute('aria-expanded', 'true');
       await expect(legend).toBeFocused();
+      await expect(row).toHaveCSS('border-left-width', '0px');
+      const marker = await row.locator('.identity-label').evaluate((el) => {
+        const dot = getComputedStyle(el, '::before');
+        return { color: dot.backgroundColor, size: dot.width };
+      });
+      const swatch = page.locator('.legend-league-swatch').first();
+      await expect(swatch).toHaveCSS('background-color', marker.color);
+      await expect(swatch).toHaveCSS('width', marker.size);
       await ready(page);
       await page.screenshot({ path: info.outputPath('no-rank-movement.png'), fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -470,4 +490,90 @@ test('browser Back restores phone Rankings after the full profile link in Previe
   await expect(board.getByRole('listitem').first()).toContainText(alex.name);
   expect(requestedPlayers).toEqual([alex.playerId]);
   expect(unexpected).toEqual([]);
+});
+
+for (const theme of ['dark', 'light'] as const)
+  for (const width of [320, 390, 900, 1440]) {
+    test(`Smashmas rankings ${width}px ${theme}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: theme });
+      const { unexpected } = await openRankings(page);
+      await expect(page.locator('.smashmas-tree')).toHaveCount(0);
+      await page.clock.setFixedTime(new Date('2026-12-01T00:00:00+11:00'));
+      await page.reload();
+      const tree = page.getByRole('button', { name: 'Fix the tree lights' });
+      await expect(tree).toBeVisible();
+      await ready(page);
+      await page.screenshot({ path: info.outputPath('rankings.png'), fullPage: true });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await expect(page.locator('.smashmas-snow')).toBeHidden();
+      await tree.press('Enter');
+      await expect(page.getByRole('button', { name: 'Dim the Smashmas tree' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      const present = page.getByRole('button', { name: 'Unwrap a Smashmas present' });
+      await present.press('Enter');
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toContainText('last stock');
+      await ready(page);
+      await page.screenshot({ path: info.outputPath('cracker.png') });
+      await dialog.getByText('Pull another cracker').click();
+      await expect(dialog).toContainText('snow drift');
+      await page.keyboard.press('Escape');
+      await expect(present).toBeFocused();
+      await page.getByRole('button', { name: 'Smashmas', exact: true }).click();
+      await chooseOption(dialog.getByRole('combobox'), 'off');
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Rankings' })).toBeVisible();
+      await expect(page.locator('.smashmas-tree')).toHaveCount(0);
+      expect(unexpected).toEqual([]);
+    });
+  }
+
+test('Smashmas follows local December boundaries and the logo calls in a sleigh', async ({
+  page,
+}) => {
+  await openRankings(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const lights = page.locator('.smashmas-lights');
+  for (const [date, visible] of [
+    ['2027-11-30T23:59:59', false],
+    ['2027-12-31T23:59:59', true],
+    ['2028-01-01T00:00:00', false],
+  ] as const) {
+    await page.clock.setFixedTime(new Date(`${date}+11:00`));
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Rankings' })).toBeVisible();
+    await expect(lights).toHaveCount(visible ? 1 : 0);
+  }
+  await page.getByRole('button', { name: 'Smashmas', exact: true }).click();
+  await chooseOption(page.getByRole('combobox', { name: 'Seasonal decorations' }), 'on');
+  await page.reload();
+  await expect(lights).toBeVisible();
+  const logo = page.getByRole('link', { name: 'Smash Club', exact: true });
+  for (let i = 0; i < 5; i++) await logo.press('Enter');
+  await expect(page.locator('.smashmas-sleigh')).toBeVisible();
+  await expect(page.locator('.smashmas-sleigh')).toHaveCount(0);
+});
+
+test('phone standings keep a player in reach on a live Smashmas night', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('nemesis.smashmas', 'on'));
+  await openRankings(page, undefined, { live: true, leadingPlayerMisses: 2 });
+  await expect(page.locator('.smashmas-tree')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open live tournament' })).toBeVisible();
+  await ready(page);
+  await expect(page.locator('.board-row').first()).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('live-phone.png') });
+  const stats = page.getByRole('button', { name: /^Stats/ });
+  await stats.press('Enter');
+  await expect(page.getByText('Median rating')).toBeVisible();
+  await stats.press('Enter');
+  await chooseOption(page.getByRole('combobox', { name: 'Sort' }), 'lastSeen');
+  await expect(page.getByRole('button', { name: /most recent first/ })).toBeVisible();
+  await expect(page.locator('.identity-sortkey').last()).toHaveText('2 missed');
+  await expect(page.locator('.board-count')).toHaveRole('status');
+  await page.screenshot({ path: info.outputPath('live-attendance.png') });
 });

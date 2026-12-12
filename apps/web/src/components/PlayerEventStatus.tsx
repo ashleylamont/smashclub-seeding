@@ -1,33 +1,7 @@
 import { LoadingState, Notice } from './ui/Feedback';
 import { Button } from './ui/Button';
 import { guestTimeLeft, type GuestSession } from '../lib/guestReporting';
-import type { PlayerEventHub, PublicEventSnapshot } from '../lib/usePlayerEventHub';
-
-export function EventAnnouncements({
-  data,
-  now,
-  showEmpty = false,
-}: {
-  data?: PublicEventSnapshot;
-  now: number;
-  showEmpty?: boolean;
-}) {
-  const announcements = data?.announcements
-    .filter((item) => !item.expiresAt || Date.parse(item.expiresAt) > now)
-    .slice(0, 2);
-  if (!announcements?.length && !showEmpty) return null;
-  return (
-    <aside className="card event-announcements" aria-label="Announcements">
-      {showEmpty ? <h2>Announcements</h2> : <strong>Announcements</strong>}
-      <div>
-        {announcements?.map((item) => (
-          <p key={item.id}>{item.message}</p>
-        ))}
-        {showEmpty && !announcements?.length && <p>No announcements right now.</p>}
-      </div>
-    </aside>
-  );
-}
+import type { PlayerEventHub } from '../lib/usePlayerEventHub';
 
 export function MatchReportingStatus({
   hub,

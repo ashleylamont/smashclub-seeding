@@ -25,7 +25,8 @@ test('select handles keyboard, disabled and empty choices with native form value
     page.getByRole('status').filter({ hasText: 'Station: stage. Published: Yes.' }),
   ).toBeVisible();
   await chooseOption(select, '');
-  await expect(select).toHaveText('Automatic▾');
+  await expect(select).toHaveText('Automatic');
+  await expect(select.locator('.ui-select-icon svg')).toBeVisible();
   await page.getByRole('button', { name: 'Read form values' }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Station: Automatic. Published: Yes.' }),
@@ -169,3 +170,66 @@ for (const theme of ['dark', 'light'] as const) {
     },
   );
 }
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`shared controls respond to keyboard input with motion set to ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await mockEvent(page);
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('/ui');
+    const toggle = page.getByRole('switch', { name: 'Hide inactive players' });
+    const advanced = page.getByRole('button', { name: 'Advanced settings' });
+    await expect(toggle).toBeChecked();
+    await ready(page);
+    const motion = await page.evaluateHandle(() => {
+      const events = new Set<string>();
+      document.addEventListener('transitionrun', (event) => {
+        if (event.propertyName === 'transform' && event.target instanceof Element)
+          events.add(event.target.getAttribute('class') ?? '');
+      });
+      document.addEventListener('animationstart', (event) => events.add(event.animationName));
+      return events;
+    });
+    await toggle.press('Space');
+    await expect(toggle).not.toBeChecked();
+    await advanced.press('Enter');
+    await expect(advanced).toBeFocused();
+    await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+    await ready(page);
+    const edit = page.getByRole('button', { name: 'Edit player' });
+    await edit.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await ready(page);
+    await page.keyboard.press('Escape');
+    await expect(edit).toBeFocused();
+    const observed = await motion.evaluate((events) => [...events]);
+    if (reducedMotion === 'reduce') expect(observed).toEqual([]);
+    else
+      expect(observed).toEqual(
+        expect.arrayContaining(['ui-switch-thumb', 'ui-disclosure-icon', 'ui-enter']),
+      );
+  });
+}
+
+test('search supports keyboard selection and score counters respect draft edits and bounds', async ({
+  page,
+}) => {
+  await page.goto('/ui');
+  const picker = page.getByRole('combobox', { name: 'Find your matches' });
+  await picker.fill('a');
+  await picker.press('ArrowDown');
+  await picker.press('Enter');
+  await expect(picker).toHaveValue('Ash');
+  await page.getByRole('tab', { name: 'Reporting' }).click();
+  const score = page.getByRole('spinbutton', { name: 'Jordan' });
+  const minus = page.getByRole('button', { name: 'Subtract a game from Jordan' });
+  const plus = page.getByRole('button', { name: 'Add a game to Jordan' });
+  await expect(minus).toBeDisabled();
+  await plus.press('Space');
+  await expect(score).toHaveValue('1');
+  await score.fill('5');
+  await expect(plus).toBeDisabled();
+  await minus.click();
+  await expect(score).toHaveValue('4');
+});

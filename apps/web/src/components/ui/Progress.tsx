@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 
-/** Native progress semantics with the shared square, token-based appearance. */
+/** Native progress semantics with the shared token-based appearance. */
 export function Progress({
   label,
   className = '',

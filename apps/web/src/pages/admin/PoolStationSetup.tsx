@@ -20,6 +20,7 @@ export function PoolStationSetup({
   const [perPool, setPerPool] = useState(2);
   const [selected, setSelected] = useState(data.stations.map((station) => station.id));
   const [selfRun, setSelfRun] = useState(data.plan.bracketMode === 'native');
+  const immediate = data.settings.scoreReportingMode === 'first_report';
   const [autoAcceptScores, setAutoAcceptScores] = useState(true);
   const [preview, setPreview] = useState<ReturnType<typeof distributePoolStations> | null>(null);
   const pools = poolStandings(data.matches);
@@ -113,21 +114,25 @@ export function PoolStationSetup({
           />
           Let players start their pool’s next matches
         </label>
-        <label className="ops-check">
-          <Checkbox
-            checked={selfRun && autoAcceptScores}
-            disabled={disabled || playing || !selfRun}
-            onCheckedChange={(nextChecked) => {
-              setAutoAcceptScores(nextChecked);
-              setPreview(null);
-            }}
-          />
-          Accept player scores immediately in these pools
-        </label>
+        {!immediate && (
+          <label className="ops-check">
+            <Checkbox
+              checked={selfRun && autoAcceptScores}
+              disabled={disabled || playing || !selfRun}
+              onCheckedChange={(nextChecked) => {
+                setAutoAcceptScores(nextChecked);
+                setPreview(null);
+              }}
+            />
+            Accept player scores immediately in these pools
+          </label>
+        )}{' '}
         <p className="muted">
-          {selfRun && autoAcceptScores
-            ? 'Players start the next match, report its final score and move on. Results are audited; TOs can correct mistakes.'
-            : 'Scores wait for TO approval before the next match becomes available.'}{' '}
+          {immediate
+            ? 'Scores count immediately. Only a TO can correct a result.'
+            : selfRun && autoAcceptScores
+              ? 'Players start the next match, report its final score and move on. Results are audited; TOs can correct mistakes.'
+              : 'Scores wait for TO approval before the next match becomes available.'}{' '}
           {data.plan.bracketMode !== 'native' && 'Player starts require a native Nemesis event.'}
         </p>
         <Button
@@ -154,7 +159,7 @@ export function PoolStationSetup({
             </ul>
             <p>
               {selfRun ? 'Players can start queued matches.' : 'TOs start matches.'}{' '}
-              {selfRun && autoAcceptScores
+              {immediate || (selfRun && autoAcceptScores)
                 ? 'Player scores immediately finish matches.'
                 : 'Player scores require TO approval.'}
             </p>

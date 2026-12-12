@@ -113,6 +113,7 @@ for (const theme of ['dark', 'light'] as const) {
       );
       const { upper, unexpected } = await fixtureWithLinkedFinals(page);
       await page.goto(`/${guest ? 'guest' : 'play'}/${PLAN_ID}?player=${upper.player1Id}`);
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       const matches = page.locator('article.ops-match');
       const upperCard = matches.filter({ hasText: upperCaption });
       await expect(upperCard.getByText(upperCaption, { exact: true })).toBeVisible();
@@ -120,22 +121,26 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(upperCard).not.toContainText(upperLabel);
       await expect(matches.getByText(lowerCaption, { exact: true })).toBeVisible();
       await expect(matches.getByText(`upper · ${customLabel}`, { exact: true })).toBeVisible();
-      await expect(page.getByRole('complementary', { name: 'Your progress' })).toContainText(
+      await expect(page.getByRole('region', { name: 'Your progress' })).toContainText(
         'Upper Championship · M700352',
       );
       const reportable = matches.filter({ hasText: 'Upper Championship · M700352' });
       await expect(reportable.getByRole('spinbutton')).toHaveCount(guest ? 2 : 0);
+      await page.getByRole('tab', { name: 'Results', exact: true }).click();
       const results = page.getByRole('region', { name: 'Results', exact: true });
       const metadata = results.locator('.event-match-meta').filter({ hasText: providerIdentifier });
       await expect(metadata.locator('span')).toHaveText(['Upper Championship', providerIdentifier]);
-      await page.getByRole('link', { name: 'Results', exact: true }).press('Enter');
-      await expect(page).toHaveURL(/#event-results$/);
+      await expect(page.getByRole('tab', { name: 'Results', exact: true })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
       await expect(metadata).toBeVisible();
       await accessible(page, '.player-event-hub');
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
       await page.screenshot({ path: testInfo.outputPath('linked-player-hub.png'), fullPage: true });
 
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       await page.getByRole('button', { name: 'Match filters', exact: true }).press('Enter');
       await page.getByRole('textbox', { name: 'Search matches' }).fill(upperLabel);
       await expect(matches).toHaveCount(1);

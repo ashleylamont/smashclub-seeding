@@ -2,7 +2,7 @@
 
 .ratings-over-time .chart-caption {
   max-width: 74ch;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   margin-bottom: var(--s3);
 }
 
@@ -51,27 +51,20 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--s1) var(--s3);
-  margin: 0 0 var(--s3);
+  margin: var(--s3) 0 0;
   padding: 0;
 }
 
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-  background: none;
-  border: 0;
-  padding: 2px 0;
-  cursor: pointer;
-  font-family: var(--display);
-  font-size: var(--fs-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text);
+.chart-legend li {
+  min-width: 0;
 }
 
-.legend-item:hover {
-  color: var(--text-h);
+.legend-item {
+  max-width: 100%;
+}
+
+.legend-name {
+  overflow-wrap: anywhere;
 }
 
 .legend-swatch {

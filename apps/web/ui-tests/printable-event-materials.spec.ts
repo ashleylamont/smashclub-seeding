@@ -50,6 +50,7 @@ test.describe('A4 event printouts', () => {
       });
 
       await page.goto(`${PRINT_ORIGIN}/admin/event-operations?plan=${PLAN_ID}`);
+      await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
       await page.getByRole('button', { name: 'Pool queues and stations', exact: true }).click();
       await page.getByRole('button', { name: 'Print pool sheets', exact: true }).click();
       const preview = page.getByRole('dialog', { name: 'Print pool sheets', exact: true });

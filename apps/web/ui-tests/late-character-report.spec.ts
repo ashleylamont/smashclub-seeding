@@ -43,6 +43,7 @@ for (const [width, colorScheme] of [
       await route.fulfill({ json: batch ? [response] : response });
     });
     await page.goto(`/play/${PLAN_ID}?player=${claim.playerId}`);
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await page.getByRole('button', { name: /Match filters/ }).click();
     await chooseOption(page.getByRole('combobox', { name: 'Match view' }), 'results');
     const card = page.locator('article.ops-match').filter({ hasText: match.label });

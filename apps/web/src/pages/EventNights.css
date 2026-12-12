@@ -1,31 +1,47 @@
 .event-nights {
   display: grid;
-  gap: 24px;
+  gap: var(--s5);
   max-width: 1100px;
   margin: auto;
-}
-.event-nights header {
-  max-width: 720px;
 }
 .event-nights-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 16px;
-  margin-top: 16px;
+  gap: var(--s4);
+  margin-top: var(--s4);
 }
 .event-nights-grid article {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--s3);
   overflow-wrap: anywhere;
 }
 .event-nights-grid h3,
 .event-nights-grid p {
   margin: 0;
 }
-.event-nights-grid a {
-  min-height: 44px;
+.event-nights-grid > article:only-child {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s1) var(--s4);
+}
+.event-nights-grid > article:only-child > :last-child {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+  justify-self: start;
+}
+@media (max-width: 640px) {
+  .event-nights-grid > article:only-child {
+    display: flex;
+    gap: var(--s3);
+  }
+  .event-nights-grid > article:only-child > :last-child {
+    align-self: flex-start;
+  }
+}
+.event-nights-grid a:not(.btn) {
+  min-height: var(--touch-target);
   display: inline-flex;
   align-items: center;
 }

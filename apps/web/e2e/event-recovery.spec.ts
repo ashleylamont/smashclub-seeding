@@ -6,7 +6,7 @@ import {
   type Page,
   type Route,
 } from '@playwright/test';
-import { chooseOption } from '../test-support/controls';
+import { chooseScore, chooseOption } from '../test-support/controls';
 import { rpcProcedures, rpcReadDelivery, rpcResponse, rpcValue } from '../test-support/rpcBatch';
 
 type Match = {
@@ -16,6 +16,7 @@ type Match = {
   poolIndex: number;
   player1Name: string;
   player2Name: string;
+  player2Id: string;
   status: string;
   revision: number;
   resourceRevision: number;
@@ -132,6 +133,7 @@ const test = base.extend<{ night: Night }>({
 
 async function openGuest(page: Page, night: Night) {
   await page.goto(`/guest/${night.planId}#token=${encodeURIComponent(night.token)}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await chooseOption(page.getByLabel('Match view', { exact: true }), 'matches');
   await expect(page.locator('article.ops-match').first()).toBeVisible();
   expect(new URL(page.url()).hash).toBe('');
@@ -198,7 +200,7 @@ async function delaySnapshots(page: Page, privateProcedure = 'eventOps.guests.ma
 }
 
 for (const automatic of [false, true]) {
-  test(`guest retries a committed ${automatic ? 'automatic result' : 'pending report'} after its acknowledgement is lost`, async ({
+  test(`guest retries a committed ${automatic ? 'legacy automatic event' : 'default event'} after its acknowledgement is lost`, async ({
     page,
     request,
     night,
@@ -230,10 +232,9 @@ for (const automatic of [false, true]) {
       },
     );
     const card = guestCard(page, match);
-    await card.getByRole('spinbutton').nth(0).fill('2');
-    await card.getByRole('spinbutton').nth(1).fill('1');
+    await chooseScore(card, 0, '2–1');
     const submit = card.getByRole('button', {
-      name: automatic ? 'Confirm result' : 'Submit score for TO approval',
+      name: 'Confirm result',
       exact: true,
     });
     await submit.click();
@@ -242,10 +243,10 @@ for (const automatic of [false, true]) {
     const committed = await overview(request, night);
     expect(committed.reports.filter((report) => report.matchId === match.id)).toHaveLength(1);
     expect(committed.matches.find((item) => item.id === match.id)).toMatchObject({
-      status: automatic ? 'complete' : 'ready',
-      revision: match.revision + (automatic ? 1 : 0),
-      score1: automatic ? 2 : null,
-      score2: automatic ? 1 : null,
+      status: 'complete',
+      revision: match.revision + 1,
+      score1: 2,
+      score2: 1,
     });
     await submit.click();
     await expect.poll(() => attempts.length).toBe(2);
@@ -269,13 +270,10 @@ for (const automatic of [false, true]) {
     ).toHaveLength(1);
     expect(await overview(request, night)).toEqual(committed);
     reads.resume();
-    await expect(card).toContainText(
-      automatic ? 'Confirmed result: 2 – 1' : 'Awaiting TO approval',
-    );
+    await expect(card).toContainText('Confirmed result: 2 – 1');
     await page.reload();
-    await expect(guestCard(page, match)).toContainText(
-      automatic ? 'Confirmed result: 2 – 1' : 'Awaiting TO approval',
-    );
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
+    await expect(guestCard(page, match)).toContainText('Confirmed result: 2 – 1');
     expect(
       (await overview(request, night)).reports.filter((report) => report.matchId === match.id),
     ).toHaveLength(1);
@@ -310,9 +308,8 @@ test('a signed-in score retry recovers its private receipt when the server respo
     },
   );
   const card = guestCard(page, match);
-  const submit = card.getByRole('button', { name: 'Submit score for TO approval' });
-  await card.getByRole('spinbutton').nth(0).fill('2');
-  await card.getByRole('spinbutton').nth(1).fill('1');
+  const submit = card.getByRole('button', { name: 'Confirm result' });
+  await chooseScore(card, 0, '2–1');
   await submit.click();
   await expect(card.getByRole('alert')).toContainText(/fetch|network|connection/i);
   await expect(submit).toBeEnabled();
@@ -327,11 +324,11 @@ test('a signed-in score retry recovers its private receipt when the server respo
   expect(committed[0]).toMatchObject({
     matchId: match.id,
     requestId: attempts[0]!.requestId,
-    status: 'pending',
+    status: 'approved',
   });
 
   reads.resume();
-  await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Awaiting TO approval');
+  await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Confirmed result');
   await expect(card.getByRole('alert')).toHaveCount(0);
   await expect(submit).toHaveCount(0);
   expect(attempts).toHaveLength(2);
@@ -340,10 +337,9 @@ test('a signed-in score retry recovers its private receipt when the server respo
   try {
     await publicPage.goto(new URL(path, page.url()).href);
     const publicCard = guestCard(publicPage, match);
-    await expect(publicCard).toBeVisible();
-    await expect(publicPage.getByText('Your report:', { exact: false })).toHaveCount(0);
-    await mutate(request, 'eventOps.reviewReport', { reportId: committed[0]!.id, approve: true });
+    await publicPage.getByRole('tab', { name: 'Matches', exact: true }).click();
     await chooseOption(publicPage.getByLabel('Match view', { exact: true }), 'results');
+    await expect(publicCard).toBeVisible();
     await expect(publicCard).toContainText('Confirmed result: 2 – 1');
     await expect(publicPage.getByText('Your report:', { exact: false })).toHaveCount(0);
   } finally {
@@ -365,14 +361,13 @@ for (const actor of ['guest', 'player']) {
     else {
       await signIn(page.request, 'player@smashclub.dev');
       await page.goto(`/play/${night.planId}`);
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       await chooseOption(page.getByLabel('Match view', { exact: true }), 'matches');
     }
-    const submitName =
-      actor === 'guest' ? 'Submit score for TO approval' : 'Submit score for TO approval';
+    const submitName = 'Confirm result';
     const match = night.overview.matches[0]!;
     const card = guestCard(page, match);
-    await card.getByRole('spinbutton').nth(0).fill('2');
-    await card.getByRole('spinbutton').nth(1).fill('1');
+    await chooseScore(card, 0, '2–1');
     await context.setOffline(true);
     try {
       await expect(
@@ -392,16 +387,18 @@ for (const actor of ['guest', 'player']) {
       page.getByRole('alert').filter({ hasText: 'Live updates interrupted' }),
     ).toHaveCount(0);
     await expect(card).toContainText('Stage');
-    await expect(card.getByRole('spinbutton').nth(0)).toHaveValue('2');
-    await expect(card.getByRole('spinbutton').nth(1)).toHaveValue('1');
+    await expect(card.getByRole('button', { name: '2–1', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect((await overview(request, night)).reports).toHaveLength(0);
     await card.getByRole('button', { name: submitName }).click();
-    await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Awaiting TO approval');
+    await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Confirmed result');
     const after = await overview(request, night);
     expect(after.reports).toHaveLength(1);
     expect(after.matches.find((item) => item.id === match.id)).toMatchObject({
-      status: 'playing',
-      revision: match.revision,
+      status: 'complete',
+      revision: match.revision + 1,
     });
   });
 }
@@ -510,7 +507,7 @@ test('signed-out progress follows the assigned organiser’s finals draw', async
     expect(before.nativeBrackets).toHaveLength(0);
     expect(before.pendingFinals).toHaveLength(4);
     await board.goto(`/play/${planId}`);
-    const progress = board.locator('.player-event-overview');
+    const progress = board.getByRole('complementary', { name: /^(Pool|Event) progress$/ });
     await expect(progress).toBeVisible();
     await board.evaluate(() => document.fonts.ready);
     await testInfo.attach('before-finals-phone', {
@@ -587,8 +584,9 @@ test('live board and OBS recover a result missed while disconnected without a re
         'value',
         '1',
       );
-    await expect(board.locator('.event-connection')).not.toContainText(/interrupted/i);
+    await expect(board.locator('.event-connection')).toHaveCount(0);
     await expect(overlay.locator('.broadcast-offline')).toHaveCount(0);
+    await board.getByRole('tab', { name: 'Results', exact: true }).click();
     const result = board
       .locator('.event-recent article.event-match')
       .filter({ hasText: match.player1Name })
@@ -733,7 +731,10 @@ test('two guest station starts race without double-booking or starting the next 
   ]);
   try {
     const pages = await Promise.all(contexts.map((context) => context.newPage()));
-    for (const page of pages) await openGuest(page, night);
+    for (const page of pages) {
+      await openGuest(page, night);
+      await page.getByRole('tab', { name: 'Pools', exact: true }).click();
+    }
     const queue = (page: Page) =>
       page
         .locator('article.pool-flow-station')
@@ -780,4 +781,46 @@ test('two guest station starts race without double-booking or starting the next 
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
   }
+});
+
+test('phone ticket reports a called pool match and keeps its result after a reload', async ({
+  page,
+  request,
+  night,
+}) => {
+  const match = night.overview.matches[0]!;
+  await mutate(request, 'eventOps.updateMatch', {
+    matchId: match.id,
+    expectedRevision: match.revision,
+    status: 'playing',
+    stationId: night.overview.stations[0]!.id,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page.request, 'player@smashclub.dev');
+  await page.goto(`/play/${night.planId}`);
+  const ticket = page.getByRole('region', { name: 'Your next match' });
+  const search = ticket.getByRole('combobox', { name: 'Find your matches' });
+  await search.fill(match.player2Name);
+  await expect(page.getByRole('option').first()).toContainText(match.player2Name);
+  await search.press('Enter');
+  const current = ticket.getByRole('region', { name: 'Your progress' });
+  await expect(current).toContainText(match.player1Name);
+  await expect(current).toContainText('Playing now');
+  await current.getByRole('button', { name: 'Report score' }).click();
+  await chooseScore(current, 1, '2–1');
+  await current.getByRole('button', { name: 'Submit result' }).click();
+  await expect(ticket).toContainText(
+    `Result confirmed: ${match.player1Name} 1–2 ${match.player2Name}`,
+  );
+  await page.reload();
+  await expect(search).toHaveAttribute('data-value', match.player2Id);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
+  await expect(guestCard(page, match)).toContainText('Your report: 1 – 2 · Confirmed result');
+  const recorded = await overview(request, night);
+  expect(recorded.reports).toHaveLength(1);
+  expect(recorded.matches.find((item) => item.id === match.id)).toMatchObject({
+    status: 'complete',
+    score1: 1,
+    score2: 2,
+  });
 });

@@ -1,12 +1,31 @@
-import { useEffect, useId, useState } from 'react';
-import { characterName, isCharacterSlug } from '@smashclub/shared';
+import { useEffect, useState } from 'react';
+import { isCharacterSlug } from '@smashclub/shared';
 import type { LiveMatch } from '../lib/eventDisplay';
 import { linkedFinalCaption } from '../lib/linkedFinalCaption';
 import { matchParticipantName, matchPresentation } from '../lib/matchPresentation';
 import { FIGHTER_ART_CREDIT } from '../lib/resultGraphic';
+import { NemesisMark } from './NemesisMark';
 import './IntermissionRecentResults.css';
 
 const sides = [0, 1] as const;
+
+// Tints belong to the club portrait. Result contrast stays independent of fighter choice.
+const portraitTints = {
+  coral:
+    'diddy-kong dr-mario incineroar ken mario mii-brawler ness piranha-plant pokemon-trainer rob roy ryu shulk villager',
+  amber:
+    'bowser bowser-jr daisy donkey-kong duck-hunt fox isabelle king-dedede lucas olimar pac-man pichu pikachu samus simon wario',
+  aqua: 'king-k-rool little-mac luigi palutena rosalina-and-luma toon-link wii-fit-trainer yoshi young-link',
+  blue: 'captain-falcon chrom falco greninja ice-climbers ike link lucario lucina marth mega-man mii-swordfighter richter sheik snake sonic zero-suit-samus',
+  violet:
+    'bayonetta cloud dark-pit dark-samus ganondorf meta-knight mewtwo mii-gunner mr-game-and-watch ridley robin wolf',
+  rose: 'corrin inkling jigglypuff kirby peach pit zelda',
+};
+const tintBySlug = new Map(
+  Object.entries(portraitTints).flatMap(([tone, slugs]) =>
+    slugs.split(' ').map((slug) => [slug, tone] as const),
+  ),
+);
 
 function mainCharacter(match: LiveMatch, side: 0 | 1) {
   const id = side === 0 ? match.player1Id : match.player2Id;
@@ -47,9 +66,14 @@ function useMainPortraits(slugKey: string) {
   return portraits;
 }
 
-export function IntermissionRecentResults({ matches }: { matches: readonly LiveMatch[] }) {
-  const heading = useId();
-  const results = matches.filter(({ status }) => status === 'complete').slice(0, 2);
+export function IntermissionRecentResults({
+  matches,
+  labelledBy,
+}: {
+  matches: readonly LiveMatch[];
+  labelledBy: string;
+}) {
+  const results = matches.filter(({ status }) => status === 'complete');
   const cards = results.map((match) => {
     const result = matchPresentation(match, true);
     const winnerKnown = Boolean(
@@ -78,7 +102,9 @@ export function IntermissionRecentResults({ matches }: { matches: readonly LiveM
           ? null
           : 'Result recorded'
         : result.status;
-    return { match, result, players, winnerKnown, status };
+    // Keep player names and scores still while the local portraits decode.
+    const withPortraits = players.some(({ main }) => Boolean(main));
+    return { match, result, players, winnerKnown, status, withPortraits };
   });
   const slugs = [
     ...new Set(cards.flatMap(({ players }) => players.flatMap(({ main }) => (main ? [main] : [])))),
@@ -86,11 +112,14 @@ export function IntermissionRecentResults({ matches }: { matches: readonly LiveM
   const portraits = useMainPortraits(slugs.join(','));
   const hasArt = slugs.some((slug) => portraits[slug]);
   return (
-    <section className="intermission-recent" aria-labelledby={heading}>
-      <h2 id={heading}>Recent results</h2>
+    <section className="intermission-recent" aria-labelledby={labelledBy}>
       {cards.length ? (
-        <div className="intermission-recent-cards" data-count={cards.length}>
-          {cards.map(({ match, result, players, winnerKnown, status }) => (
+        <div
+          className="intermission-recent-cards"
+          data-count={cards.length}
+          data-grid={cards.length > 3 || undefined}
+        >
+          {cards.map(({ match, result, players, winnerKnown, status, withPortraits }) => (
             <article
               className="intermission-recent-card"
               key={match.id}
@@ -98,7 +127,7 @@ export function IntermissionRecentResults({ matches }: { matches: readonly LiveM
               data-long-names={players.some(({ name }) => name.length > 90) || undefined}
             >
               <header>
-                <h3>{linkedFinalCaption(match)?.text ?? match.label}</h3>
+                <h2>{linkedFinalCaption(match)?.text ?? match.label}</h2>
                 {status && <strong>{status}</strong>}
               </header>
               {players.length > 0 && (
@@ -107,17 +136,15 @@ export function IntermissionRecentResults({ matches }: { matches: readonly LiveM
                     <div
                       className="intermission-recent-fighter"
                       data-winner={winner || undefined}
+                      data-tint={main && tintBySlug.get(main)}
                       key={side}
                     >
-                      {players.some((player) => player.main && portraits[player.main]) && (
+                      {withPortraits && (
                         <div className="intermission-recent-art">
-                          {main && portraits[main] && (
-                            <>
-                              <img src={portraits[main]} alt="" draggable={false} />
-                              <span className="intermission-recent-main">
-                                {characterName(main)}
-                              </span>
-                            </>
+                          {main && portraits[main] ? (
+                            <img src={portraits[main]} alt="" draggable={false} />
+                          ) : (
+                            <NemesisMark />
                           )}
                         </div>
                       )}
@@ -147,7 +174,9 @@ export function IntermissionRecentResults({ matches }: { matches: readonly LiveM
       ) : (
         <p>No recorded results yet.</p>
       )}
-      {hasArt && <p className="intermission-recent-credit">Profile mains · {FIGHTER_ART_CREDIT}</p>}
+      {slugs.length > 0 && (
+        <p className="intermission-recent-credit">{hasArt && FIGHTER_ART_CREDIT}</p>
+      )}
     </section>
   );
 }

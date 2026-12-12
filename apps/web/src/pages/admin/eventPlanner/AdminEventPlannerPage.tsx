@@ -6,6 +6,7 @@ import { DoublesRosterStep } from './DoublesRosterStep';
 import { PlanRecoveryControls, DeletePlanButton } from './PlanRecoveryControls';
 import { useConfirmation } from '../../../lib/confirmation';
 import { Button } from '../../../components/ui/Button';
+import { TabNavigation } from '../../../components/ui/Tabs';
 import { Disclosure } from '../../../components/ui/Disclosure';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -102,6 +103,14 @@ export function AdminEventPlannerPage() {
   );
 }
 
+function planStatusLabel({ plan, issues }: EventPlanView) {
+  if (plan.status === 'pools_ready' && isKnockout(plan.structure)) return 'Draw ready';
+  const label = STATUS_LABEL[plan.status] ?? plan.status;
+  return plan.status === 'draft' && !plan.historicalAdoption && issues.blocking.length > 0
+    ? `${label} · Roster blocked`
+    : label;
+}
+
 function PlanWizard({
   planId,
   step,
@@ -165,12 +174,7 @@ function PlanWizard({
       <div className="card section">
         <div className="page-header">
           <h2>
-            {view.plan.name}{' '}
-            <span className="chip">
-              {view.plan.status === 'pools_ready' && isKnockout(view.plan.structure)
-                ? 'Draw ready'
-                : (STATUS_LABEL[view.plan.status] ?? view.plan.status)}
-            </span>{' '}
+            {view.plan.name} <span className="chip">{planStatusLabel(view)}</span>{' '}
             {['pools_ready', 'underway'].includes(view.plan.status) && (
               <span className="chip">Draw: {view.plan.softLockedAt ? 'soft-locked' : 'draft'}</span>
             )}
@@ -336,12 +340,17 @@ function PlanSteps({
   return (
     <>
       <PlanSummary view={view} />
-      <nav className="planner-steps" aria-label={adopted ? 'Original plan steps' : 'Planner steps'}>
+      <TabNavigation
+        activeKey={current}
+        className="planner-steps"
+        aria-label={adopted ? 'Original plan steps' : 'Planner steps'}
+      >
         {steps.map((entry) => (
           <Button
             key={entry.key}
             type="button"
-            className={`admin-tab${current === entry.key ? ' active' : ''}`}
+            className="ui-tab"
+            variant="plain"
             disabled={!available.has(entry.key)}
             aria-current={current === entry.key ? 'step' : undefined}
             onClick={() => onStep(entry.key)}
@@ -353,7 +362,7 @@ function PlanSteps({
                 : entry.label}
           </Button>
         ))}
-      </nav>
+      </TabNavigation>
     </>
   );
 }

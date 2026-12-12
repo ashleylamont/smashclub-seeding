@@ -79,11 +79,10 @@ test('admins and assigned TOs read the same complete native history across check
     outcome: 'played',
   });
   for (let index = 0; index < 52; index++) {
-    await mutate(page.request, 'eventOps.announce', {
+    await mutate(page.request, 'eventOps.savePrize', {
       planId,
-      requestId: `history-announce-${index}`,
-      message: `History announcement ${index}`,
-      durationSeconds: null,
+      requestId: `history-prize-${index}`,
+      title: `History prize ${index}`,
     });
   }
   await page.goto(`/admin/event-operations?plan=${planId}&view=history`);

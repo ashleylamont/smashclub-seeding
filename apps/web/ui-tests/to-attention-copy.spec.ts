@@ -76,9 +76,7 @@ for (const theme of ['dark', 'light'] as const)
 
       await page.goto(route);
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-      await expect(attention).toHaveText('No decisions pending.');
-      await expect(empty).toBeVisible();
-      await expect(attention.getByRole('status')).toHaveCount(0);
+      await expect(attention).toHaveCount(0);
       await expect(page.getByText('TO desk', { exact: true })).toBeVisible();
       await inspect(page, testInfo, 'empty-attention', width);
 
@@ -88,7 +86,7 @@ for (const theme of ['dark', 'light'] as const)
       if (width === 390) await inspect(page, testInfo, 'interrupted-attention', width);
       await context.setOffline(false);
       await expect(interruption).toHaveCount(0);
-      await expect(empty).toBeVisible();
+      await expect(attention).toHaveCount(0);
 
       // Reverse the Roy–Meta K result to create a three-way tie in Lower Pool A.
       const tiebreak = overview.matches.find(

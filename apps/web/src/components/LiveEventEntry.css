@@ -5,11 +5,17 @@
   padding-bottom: var(--s3);
 }
 
-.home-live-active {
-  border: 1px solid var(--accent-border);
-  border-left: 3px solid var(--accent);
-  background: var(--surface);
-  padding: var(--s3) var(--s4);
+/* A single current tournament fits beside its links on a wide board. */
+@media (min-width: 861px) {
+  .home-live-active:has(.home-live-events > li:only-child) {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s5);
+  }
+  .home-live-active:has(.home-live-events > li:only-child) .home-live-heading {
+    display: grid;
+    gap: var(--s1);
+  }
 }
 
 .home-live-heading,
@@ -23,7 +29,17 @@
 .home-live-heading h2 {
   color: var(--accent);
   font-size: var(--fs-sm);
-  letter-spacing: 0.1em;
+  letter-spacing: normal;
+}
+
+.home-live-active h2::before {
+  content: '';
+  display: inline-block;
+  margin-right: var(--s2);
+  width: var(--s2);
+  height: var(--s2);
+  border-radius: var(--r-pill);
+  background: currentColor;
 }
 
 .home-live-browse,
@@ -32,6 +48,12 @@
 }
 
 .home-live-browse {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-small);
+  @media (max-width: 560px), (pointer: coarse) {
+    min-height: var(--touch-target);
+  }
   text-decoration: underline;
   white-space: nowrap;
 }
@@ -84,6 +106,40 @@
   }
 
   .home-live-actions > .btn {
-    flex-basis: 100%;
+    flex: 1 0 auto;
+  }
+}
+
+.home-live-identity h3 {
+  font: 700 clamp(1.35rem, 2vw, 1.95rem)/1.2 var(--display);
+  color: var(--text-h);
+  margin: 0 0 var(--s1);
+}
+.home-live-events .home-live-actions {
+  flex-shrink: 0;
+}
+.home-live .home-live-heading h2 {
+  margin: 0;
+}
+.home-live-events .home-live-identity .muted {
+  margin: 0;
+}
+.home-find-match .ui-search-results {
+  position: static;
+  margin-top: var(--s2);
+  box-shadow: none;
+  border: none;
+  padding: 0;
+}
+.home-find-match .ui-search-results [role='listbox'] {
+  max-height: min(15rem, 33dvh);
+}
+@media (max-width: 780px) {
+  .home-live-events li {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .home-live-events .home-live-actions {
+    justify-content: start;
   }
 }

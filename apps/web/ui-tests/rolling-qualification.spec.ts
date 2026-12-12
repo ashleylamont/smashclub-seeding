@@ -87,6 +87,9 @@ for (const [width, theme] of [
       qualificationBlocks: slots,
     });
     await page.goto(`/play/${PLAN_ID}?player=${player}`);
+    const brackets = page.getByRole('tab', { name: 'Brackets', exact: true });
+    const matches = page.getByRole('tab', { name: 'Matches', exact: true });
+    await brackets.click();
     await expect(
       page.getByRole('heading', { name: 'Finals qualification', exact: true }),
     ).toBeVisible();
@@ -134,17 +137,20 @@ for (const [width, theme] of [
       qualificationBlocks: [],
     });
     await page.reload();
+    await brackets.click();
     await expect(
       page.getByRole('heading', { name: 'Your bracket path', exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Finals qualification', exact: true }),
     ).toHaveCount(0);
+    await matches.click();
     const assigned = page
       .locator('article.ops-match')
       .filter({ has: page.locator('.ops-match-meta').filter({ hasText: semiA!.label }) });
     await expect(assigned).toContainText(name(opponent));
     await expect(assigned.getByRole('spinbutton')).toHaveCount(2);
+    await brackets.click();
     await graph.getByRole('button', { name: 'Full draw & bracket standings' }).click();
     await expect(graph).toContainText(name(player));
     await expect(graph).toContainText('Waiting for qualifiers');
@@ -169,6 +175,7 @@ for (const [width, theme] of [
     Object.assign(slots[0]!, { status: 'review_pending' });
     Object.assign(semiA!, { status: 'playing', called: true, qualificationBlocks: [slots[0]] });
     await page.reload();
+    await matches.click();
     await expect(assigned.getByRole('status')).toContainText('under review');
     await expect(assigned.getByRole('status')).toContainText('Your recorded pairing is unchanged');
     await expect(assigned).toContainText(name(opponent));

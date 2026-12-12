@@ -88,19 +88,23 @@ async function night(page: Page, name: string, named = true, stationName = 'Main
   if (named) await mutate(page.request, 'eventOps.saveStation', { planId, name: stationName });
   await page.goto(`/operate/${planId}`);
   const desk = page.getByRole('region', { name: 'TO match queue' });
+  await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
+  const setup = page.getByRole('tabpanel', { name: 'Event setup' });
   await expect(
-    desk.getByRole('heading', { name: 'Use a flexible shared match queue' }),
+    setup.getByRole('heading', { name: 'Use a flexible shared match queue' }),
   ).toBeVisible();
-  if (named) await desk.getByRole('checkbox', { name: stationName, exact: true }).check();
+  if (named) await setup.getByRole('checkbox', { name: stationName, exact: true }).check();
   // Selecting a separately reserved station must not double-count it in the
   // untouched default ordinary count.
-  await expect(desk.getByRole('spinbutton', { name: 'Ordinary concurrent matches' })).toHaveValue(
+  await expect(setup.getByRole('spinbutton', { name: 'Ordinary concurrent matches' })).toHaveValue(
     '0',
   );
-  await desk.getByRole('spinbutton', { name: 'Ordinary concurrent matches' }).fill('1');
-  await desk.getByRole('button', { name: 'Enable shared match queue' }).click();
+  await setup.getByRole('spinbutton', { name: 'Ordinary concurrent matches' }).fill('1');
+  await setup.getByRole('button', { name: 'Enable shared match queue' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(desk.getByRole('heading', { name: 'Ordinary setups', exact: true })).toBeVisible();
+  await expect(setup.getByRole('button', { name: 'Save capacity' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
+  await expect(desk.getByRole('heading', { name: 'Shared setups', exact: true })).toBeVisible();
   return { planId, desk };
 }
 
@@ -114,13 +118,14 @@ test('shared queue: manual order, independent Main stage, capacity reduction and
     .locator('.dispatch-list [data-match-id]')
     .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-match-id')!));
   const second = desk.locator(`[data-match-id="${ids[1]}"]`);
+  await second.getByRole('button', { name: 'Call options' }).click();
   await second.getByRole('button', { name: 'Move up', exact: true }).click();
   await expect(desk.locator('.dispatch-list [data-match-id]').first()).toHaveAttribute(
     'data-match-id',
     ids[1]!,
   );
   await second.getByRole('textbox', { name: 'Call location (optional)' }).fill('Window setup');
-  await second.getByRole('button', { name: 'Call ordinary match' }).click();
+  await second.getByRole('button', { name: 'Call match' }).click();
   await expect(desk.getByText('1 / 1 in use', { exact: true })).toBeVisible();
   const overview = await query<Overview>(page.request, 'eventOps.overview', { planId });
   const called = overview.matches.find((m) => m.id === ids[1])!;
@@ -138,6 +143,7 @@ test('shared queue: manual order, independent Main stage, capacity reduction and
       ![called.player1Id, called.player2Id].includes(m.player2Id),
   )!;
   const stageRow = desk.locator(`[data-match-id="${separate.id}"]`);
+  await stageRow.getByRole('button', { name: 'Call options' }).click();
   await chooseOption(
     stageRow.getByRole('combobox', { name: 'Named station', exact: true }),
     overview.stations[0]!.id,
@@ -155,10 +161,12 @@ test('shared queue: manual order, independent Main stage, capacity reduction and
   // Clean settings follow routine resource changes; they do not become a
   // permanently stale form after each call.
   await desk.getByRole('button', { name: 'Capacity and named stations', exact: true }).click();
-  await expect(desk.getByRole('button', { name: 'Save capacity' })).toBeEnabled();
-  await desk.getByRole('spinbutton', { name: 'Ordinary concurrent matches' }).fill('0');
-  await desk.getByRole('button', { name: 'Save capacity' }).click();
-  await expect(desk.getByText(/above the new cap/)).toBeVisible();
+  const setup = page.getByRole('tabpanel', { name: 'Event setup' });
+  await expect(setup.getByRole('button', { name: 'Save capacity' })).toBeEnabled();
+  await setup.getByRole('spinbutton', { name: 'Ordinary concurrent matches' }).fill('0');
+  await setup.getByRole('button', { name: 'Save capacity' }).click();
+  await expect(setup.getByText(/above the new cap/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
   expect(
     (await query<Overview>(page.request, 'eventOps.overview', { planId })).matches.filter(
       (m) => m.status === 'playing',
@@ -169,11 +177,13 @@ test('shared queue: manual order, independent Main stage, capacity reduction and
     const board = await publicContext.newPage();
     await board.goto(`/play/${planId}`);
     const calls = board.getByRole('region', { name: 'Match calls' });
-    await expect(calls.getByText('Called · Window setup', { exact: true })).toBeVisible();
+    await expect(calls.getByText('Playing now · Window setup', { exact: true })).toBeVisible();
+    await board.getByRole('tab', { name: 'Matches', exact: true }).click();
     const personal = matchCard(board, called.id);
-    await expect(personal.locator('.ops-match-meta')).toContainText('Called');
+    await expect(personal.locator('.ops-match-meta')).toContainText('Playing now');
     await expect(personal.locator('.ops-match-meta')).toContainText('Window setup');
-    await expect(personal.locator('.ops-match-meta')).not.toContainText('Playing now');
+    await expect(personal.locator('.ops-match-meta')).not.toContainText('Called');
+    await board.getByRole('tab', { name: 'Pools', exact: true }).click();
     const rounds = board.locator('.pool-flow-rounds');
     const poolLetter = String.fromCharCode(65 + called.poolIndex!);
     await rounds
@@ -184,7 +194,7 @@ test('shared queue: manual order, independent Main stage, capacity reduction and
     const pairing = rounds
       .getByRole('listitem')
       .filter({ hasText: `${called.player1Name} vs ${called.player2Name}` });
-    await expect(pairing.getByText('Called', { exact: true })).toBeVisible();
+    await expect(pairing.getByText('Playing now', { exact: true })).toBeVisible();
 
     await expect(board.getByRole('button', { name: 'Move up', exact: true })).toHaveCount(0);
     await expect(board.getByRole('button', { name: /Snooze/ })).toHaveCount(0);
@@ -203,9 +213,10 @@ test('shared queue: manual order, independent Main stage, capacity reduction and
       (m) => m.id === called.id,
     )!.started,
   ).toBe(false);
-  await desk.getByRole('spinbutton', { name: 'Ordinary concurrent matches' }).fill('1');
-  await desk.getByRole('button', { name: 'Save capacity' }).click();
-  await desk.getByRole('button', { name: 'Capacity and named stations', exact: true }).click();
+  await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
+  await setup.getByRole('spinbutton', { name: 'Ordinary concurrent matches' }).fill('1');
+  await setup.getByRole('button', { name: 'Save capacity' }).click();
+  await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
   await expect(desk.locator('.dispatch-list [data-match-id]').first()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
@@ -237,7 +248,7 @@ test('shared queue on a phone: snooze/return, focused scoring, and accessible co
   await desk.getByRole('button', { name: `Return ${target.player1Name}`, exact: true }).click();
   await chooseOption(desk.getByRole('combobox', { name: 'Queue view', exact: true }), 'ready');
   const row = desk.locator(`[data-match-id="${target.id}"]`);
-  await row.getByRole('button', { name: 'Call ordinary match' }).click();
+  await row.getByRole('button', { name: 'Call match' }).click();
   const snooze = page.getByRole('button', { name: `Snooze ${target.player1Name}`, exact: true });
   const availability = desk.locator('.dispatch-availability .dispatch-row').filter({ has: snooze });
   await expect(snooze).toBeDisabled();
@@ -249,6 +260,7 @@ test('shared queue on a phone: snooze/return, focused scoring, and accessible co
   await expect(returnCall).toBeFocused();
   await returnCall.press('Enter');
   await expect(snooze).toBeEnabled();
+  await expect(desk.locator('.dispatch-confirmation')).toHaveCount(0);
   expect(
     (await query<Overview>(page.request, 'eventOps.overview', { planId })).matches.find(
       (match) => match.id === target.id,
@@ -265,9 +277,14 @@ test('shared queue on a phone: snooze/return, focused scoring, and accessible co
   await desk
     .getByRole('button', { name: `Return ${target.player1Name}`, exact: true })
     .press('Enter');
+  await row.getByRole('button', { name: 'Call options' }).click();
   await row.getByRole('textbox', { name: 'Call location (optional)' }).fill('Window setup');
-  await row.getByRole('button', { name: 'Call ordinary match' }).click();
-  await expect(row.getByRole('button', { name: 'Mark playing', exact: true })).toBeVisible();
+  await row.getByRole('button', { name: 'Call match' }).click();
+  // Call options also contains Enter score while the dispatch is in flight.
+  const active = desk.locator(`.dispatch-playing [data-match-id="${target.id}"]`);
+  await expect(active).toContainText('Window setup');
+  await expect(active.getByRole('button', { name: 'Enter score', exact: true })).toBeEnabled();
+  await expect(row.getByRole('button', { name: 'Mark playing' })).toHaveCount(0);
   const called = (
     await query<Overview>(page.request, 'eventOps.overview', { planId })
   ).matches.find((match) => match.id === target.id);
@@ -284,10 +301,10 @@ test('shared queue on a phone: snooze/return, focused scoring, and accessible co
   const entrant = finder.locator('.to-player-result').filter({
     has: page.getByText(target.player1Name, { exact: true }),
   });
-  await expect(entrant).toContainText(' · Called');
+  await expect(entrant).toContainText(' · Playing now');
   await entrant.press('Enter');
   const current = finder.locator('.to-player-call');
-  await expect(current).toContainText('Called · Window setup');
+  await expect(current).toContainText('Playing now · Window setup');
   await expect(current).toContainText(`${target.player1Name} vs ${target.player2Name}`);
   await finder
     .getByRole('button', { name: /^Remaining matches and waiting reasons/ })
@@ -295,7 +312,7 @@ test('shared queue on a phone: snooze/return, focused scoring, and accessible co
   const disclosure = finder.locator(
     `.to-player-matches li[data-finder-match-id=${JSON.stringify(target.id)}]`,
   );
-  await expect(disclosure).toContainText('Called · waiting to start');
+  await expect(disclosure).toContainText('Playing now');
   await current.getByRole('button', { name: 'Open current match' }).press('Enter');
   await expect(page.locator('#match-desk')).toBeFocused();
   const card = matchCard(page, target.id);
@@ -311,22 +328,17 @@ test('shared queue on a phone: snooze/return, focused scoring, and accessible co
     card.getByRole('button', { name: 'Return untaken call', exact: true }),
   ).toBeEnabled();
   await expect(card.getByRole('button', { name: 'Finish match', exact: true })).toBeEnabled();
-  await row.getByRole('button', { name: 'Mark playing', exact: true }).press('Enter');
+  await expect(card.getByRole('button', { name: 'Mark playing' })).toHaveCount(0);
   await expect(card.getByText('Match in progress', { exact: true })).toBeVisible();
-  await playersTab.press('Enter');
-  await expect(current).toContainText('Playing · Window setup');
-  await expect(current).toContainText(`${target.player1Name} vs ${target.player2Name}`);
-  await expect(disclosure).toContainText('Playing now');
-  await finder.getByRole('button', { name: 'Change player' }).press('Enter');
-  await expect(entrant).toContainText(' · Playing');
-  await entrant.press('Enter');
-  await current.getByRole('button', { name: 'Open current match' }).press('Enter');
-  await expect(page.locator('#match-desk')).toBeFocused();
   await card.getByRole('button', { name: 'Update live score' }).press('Enter');
   await card.getByRole('spinbutton').first().fill('1');
   await card.getByRole('button', { name: 'Save live score' }).press('Enter');
   await expect(card.getByText('Live game score · match still in progress')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Release capacity' })).toBeEnabled();
+  await expect(active).toContainText('Live 1–0');
   await playersTab.press('Enter');
+  await expect(current).toContainText('Playing now · Window setup');
+  await expect(disclosure).toContainText('Playing now');
   await expect(current).toContainText(`${target.player1Name} 1 – 0 ${target.player2Name}`);
   await current.getByRole('button', { name: 'Open current match' }).press('Enter');
   await expect(page.locator('#match-desk')).toBeFocused();
@@ -364,6 +376,7 @@ test('shared queue on a phone: snooze/return, focused scoring, and accessible co
   await form.getByRole('button', { name: 'Confirm result', exact: true }).click();
   await search.fill('');
   await expect(desk.getByText('0 / 1 in use', { exact: true })).toBeVisible();
+  await expect(desk.locator('.dispatch-confirmation')).toHaveCount(0);
   expect(
     (await query<Overview>(page.request, 'eventOps.overview', { planId })).matches.find(
       (m) => m.id === target.id,
@@ -428,7 +441,7 @@ test('ordinary call survives a station rename between the click and command', as
   );
   const row = desk.locator('.dispatch-list [data-match-id]').first();
   const matchId = await row.getAttribute('data-match-id');
-  await row.getByRole('button', { name: 'Call ordinary match' }).press('Enter');
+  await row.getByRole('button', { name: 'Call match' }).press('Enter');
   await expect(desk.getByText('1 / 1 in use', { exact: true })).toBeVisible();
   const current = await query<Overview>(page.request, 'eventOps.overview', { planId });
   expect(current.stations).toContainEqual(expect.objectContaining({ name: 'Broadcast station' }));
@@ -447,7 +460,7 @@ test('ordinary-only setup does not require named stations', async ({ page }) => 
   await expect(attention.getByText('No stations configured', { exact: true })).toHaveCount(0);
   await expect(attention.getByText('No match capacity configured', { exact: true })).toHaveCount(0);
   await expect(desk.getByRole('combobox', { name: 'Named station', exact: true })).toHaveCount(0);
-  await desk.getByRole('button', { name: 'Call ordinary match', exact: true }).first().click();
+  await desk.getByRole('button', { name: 'Call match', exact: true }).first().click();
   await expect(desk.getByText('1 / 1 in use', { exact: true })).toBeVisible();
 });
 
@@ -460,14 +473,16 @@ test('an unavailable named station rejects calls and returns with the same ident
   const station = initial.stations.find((item) => item.name === 'Main stage')!;
   const first = initial.queue.find((row) => row.eligibleStationIds.includes(station.id))!;
   const row = desk.locator(`.dispatch-list [data-match-id="${first.matchId}"]`);
+  await row.getByRole('button', { name: 'Call options' }).click();
   await chooseOption(row.getByRole('combobox', { name: 'Named station', exact: true }), station.id);
   await row.getByRole('button', { name: 'Start named station' }).click();
   await desk.getByRole('button', { name: 'Capacity and named stations', exact: true }).click();
-  const disable = desk.getByRole('button', { name: 'Disable Main stage', exact: true });
+  const setup = page.getByRole('tabpanel', { name: 'Event setup' });
+  const disable = setup.getByRole('button', { name: 'Disable Main stage', exact: true });
   await expect(disable).toBeDisabled();
   await expect(disable).toHaveAccessibleDescription(/Finish or release the active match/);
   await expect(
-    desk.getByText('Finish or release the active match before disabling this station.', {
+    setup.getByText('Finish or release the active match before disabling this station.', {
       exact: false,
     }),
   ).toBeVisible();
@@ -516,7 +531,7 @@ test('an unavailable named station rejects calls and returns with the same ident
   });
   await expect(disable).toBeEnabled();
   await disable.click();
-  await expect(desk.getByRole('button', { name: 'Enable Main stage', exact: true })).toBeEnabled();
+  await expect(setup.getByRole('button', { name: 'Enable Main stage', exact: true })).toBeEnabled();
   const unavailable = await load();
   expect(unavailable.capacity).toBe(initial.capacity);
   expect(unavailable.active).toBe(0);
@@ -545,8 +560,10 @@ test('an unavailable named station rejects calls and returns with the same ident
     },
     /station.*unavailable/i,
   );
+  await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
   const blockedRow = desk.locator(`.dispatch-list [data-match-id="${target.matchId}"]`);
-  await expect(blockedRow.getByRole('button', { name: 'Call ordinary match' })).toBeEnabled();
+  await expect(blockedRow.getByRole('button', { name: 'Call match' })).toBeEnabled();
+  await blockedRow.getByRole('button', { name: 'Call options' }).click();
   await blockedRow.getByRole('combobox', { name: 'Named station', exact: true }).click();
   await expect(
     page.getByRole('option', { name: 'Main stage · unavailable', exact: true }),
@@ -562,7 +579,8 @@ test('an unavailable named station rejects calls and returns with the same ident
     score2: 0,
     revision: firstMatch.revision + 1,
   });
-  await desk.getByRole('button', { name: 'Enable Main stage', exact: true }).click();
+  await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
+  await setup.getByRole('button', { name: 'Enable Main stage', exact: true }).click();
   await expect(disable).toBeEnabled();
   const available = await load();
   expect(available.capacity).toBe(initial.capacity);
@@ -574,6 +592,7 @@ test('an unavailable named station rejects calls and returns with the same ident
   expect(
     available.queue.find((item) => item.matchId === target.matchId)!.eligibleStationIds,
   ).toContain(station.id);
+  await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
   await chooseOption(
     blockedRow.getByRole('combobox', { name: 'Named station', exact: true }),
     station.id,
@@ -584,6 +603,7 @@ test('an unavailable named station rejects calls and returns with the same ident
       async () => (await load()).stations.find((item) => item.id === station.id)!.currentMatchId,
     )
     .toBe(target.matchId);
+  await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
   await expect(disable).toHaveAccessibleDescription(/Finish or release the active match/);
   const active = await load();
   expect(active.stations.find((item) => item.id === station.id)!.currentMatchId).toBe(
@@ -612,9 +632,9 @@ test('an unavailable named station rejects calls and returns with the same ident
     ),
   ).toBe(true);
   await page.reload();
-  await desk.getByRole('button', { name: 'Capacity and named stations', exact: true }).click();
+  await expect(setup).toBeVisible();
   await expect(
-    desk.getByRole('button', { name: 'Disable Main stage', exact: true }),
+    setup.getByRole('button', { name: 'Disable Main stage', exact: true }),
   ).toBeDisabled();
   expect(
     (await query<Overview>(page.request, 'eventOps.overview', { planId })).matches.find(
@@ -632,7 +652,7 @@ test('an unavailable named station rejects calls and returns with the same ident
     expect(
       (
         await new AxeBuilder({ page })
-          .include('.dispatch-desk')
+          .include('.ops-event-setup')
           .withTags(['wcag2a', 'wcag2aa'])
           .analyze()
       ).violations,
@@ -654,7 +674,7 @@ test('organisers can return a blocking call from the draw panel and resume in on
   const { planId, desk } = await night(page, 'Pause an unplayed draw', false);
   const ready = desk.locator('.dispatch-list [data-match-id]').first();
   const matchId = (await ready.getAttribute('data-match-id'))!;
-  await ready.getByRole('button', { name: 'Call ordinary match' }).click();
+  await ready.getByRole('button', { name: 'Call match' }).click();
   await expect(desk.getByRole('button', { name: 'Return untaken call' })).toBeVisible();
   const blocked = await page.request.post('/api/trpc/eventOps.unlockPools', {
     data: { planId, confirm: true },
@@ -707,7 +727,7 @@ test('web-started Stage assignments are read-only on both cards and change throu
   const reason = dialog.getByRole('textbox', { name: 'Reason for release' });
   const confirm = dialog.getByRole('button', { name: 'Confirm release', exact: true });
   // Keep one real station in use until each surface confirms its release.
-  for (const surface of ['Broadcast', 'Score / details'] as const) {
+  for (const surface of ['Broadcast', 'Enter score'] as const) {
     const before = await load();
     const match = before.matches.find(
       (item) =>
@@ -729,13 +749,20 @@ test('web-started Stage assignments are read-only on both cards and change throu
     await expect
       .poll(async () => (await load()).matches.find((item) => item.id === match.id)?.liveScore1)
       .toBe(1);
-    if (surface === 'Score / details') {
+    if (surface === 'Enter score') {
       await runTab.press('Enter');
       await desk
         .locator(`[data-match-id="${match.id}"]`)
         .getByRole('button', { name: surface, exact: true })
         .press('Enter');
-      await expect(page.locator('#match-desk')).toBeFocused();
+      await expect(
+        page
+          .getByRole('dialog')
+          .getByRole('form', { name: /Confirm the final result/ })
+          .getByRole('spinbutton')
+          .first(),
+      ).toBeFocused();
+      await page.keyboard.press('Escape');
     }
     const cardStation = card.getByRole('combobox', { name: `Station for ${match.label}` });
     await expect(cardStation).toHaveCount(0);
@@ -795,10 +822,11 @@ test('web-started Stage assignments are read-only on both cards and change throu
       liveScore1: 1,
       liveScore2: 0,
     });
-    if (surface === 'Score / details') {
+    if (surface === 'Enter score') {
       await expect(cardStation).toHaveCount(0);
       await expect(card.getByText('No station assigned', { exact: true })).toBeVisible();
       const readyRow = desk.locator(`[data-match-id="${match.id}"]`);
+      await readyRow.getByRole('button', { name: 'Call options' }).click();
       await chooseOption(readyRow.getByRole('combobox', { name: 'Named station' }), station.id);
       await readyRow.getByRole('button', { name: 'Start named station' }).press('Enter');
       await expect(card.getByText('Station · Stage', { exact: true })).toBeVisible();

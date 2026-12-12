@@ -160,6 +160,8 @@ describe('OBS intermission source choices and bounded pages', () => {
     expect(recent?.kind === 'recent-results' && recent.matches.map(({ id }) => id)).toEqual([
       'latest',
       'recent',
+      'older',
+      'bye',
     ]);
     expect(broadcastProgressPages(data, true)[0]).toEqual(recent);
     const standings = broadcastProgressPages(data, true, undefined, 'standings');

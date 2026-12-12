@@ -1,3 +1,5 @@
+import { StepNavigation } from '../components/ui/StepNavigation';
+import { SearchSelect } from '../components/ui/SearchSelect';
 import { Select, SelectItem } from '../components/ui/Select';
 import { useState } from 'react';
 import { Button } from '../components/ui/Button';
@@ -45,7 +47,9 @@ export function UiGalleryPage() {
 }
 
 function ControlExamples() {
+  const [step, setStep] = useState(1);
   const [open, setOpen] = useState(false);
+  const [player, setPlayer] = useState('');
   const [name, setName] = useState('Alex');
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
@@ -53,7 +57,14 @@ function ControlExamples() {
     <div className="ui-gallery-grid">
       <section className="card ui-example">
         <h2>Actions</h2>
+        <nav className="ui-section-links" aria-label="Control examples">
+          <a href="#example-fields">Fields</a>
+          <a href="#example-feedback">Feedback</a>
+        </nav>
         <div className="ui-actions">
+          <Button variant="inverse" onClick={() => setSaved('Score entry opened.')}>
+            Report score
+          </Button>
           <Button variant="primary" onClick={() => setSaved('Result confirmed.')}>
             Confirm result
           </Button>
@@ -62,6 +73,27 @@ function ControlExamples() {
           <Button disabled>Event closed</Button>
           <Button pending>Saving…</Button>
         </div>
+        <StepNavigation
+          label="Personal draw"
+          vertical
+          selected={step}
+          onSelect={setStep}
+          steps={[
+            { label: 'R1', description: 'Ace', detail: 'W 2–1', done: true },
+            { label: 'R2', description: 'Sam', detail: 'Live', current: true },
+            { label: 'Finals', description: 'Bracket', detail: 'Preview' },
+          ]}
+        />
+        <StepNavigation
+          label="Browse rounds"
+          selected={step}
+          onSelect={setStep}
+          steps={[
+            { label: 'R1', detail: 'Done', done: true },
+            { label: 'R2', detail: 'Live', current: true },
+            { label: 'R3', detail: 'Next', disabled: true },
+          ]}
+        />
         <Dialog
           title="Edit player"
           description="Change the name in this local example."
@@ -98,7 +130,14 @@ function ControlExamples() {
         {saved && <Notice tone="success">{saved}</Notice>}
       </section>
       <section className="card ui-example">
-        <h2>Fields</h2>
+        <h2 id="example-fields">Fields</h2>
+        <SearchSelect
+          label="Find your matches"
+          value={player}
+          onChange={setPlayer}
+          placeholder="Search player names"
+          options={['Alex', 'Ash', 'Luigi', 'Roy'].map((label) => ({ label, value: label }))}
+        />
         <Field label="Player name" placeholder="Search players" hint="Names and public aliases." />
         <Field
           label="TO email"
@@ -117,7 +156,7 @@ function ControlExamples() {
       </section>
       <SelectionExamples />
       <section className="card ui-example">
-        <h2>Feedback</h2>
+        <h2 id="example-feedback">Feedback</h2>
         <LoadingState>Loading matches…</LoadingState>
         <Notice tone="success">Result confirmed.</Notice>
         <Notice tone="warning">Live updates interrupted. Last received scores are shown.</Notice>
@@ -127,7 +166,7 @@ function ControlExamples() {
         <p>
           Ranked rating{' '}
           <InfoTip label="Ranked rating">
-            Rating minus the uncertainty allowance. It can differ from a tournament seed.
+            Club rating adjusts for attendance. Uncertainty affects automatic seeding.
           </InfoTip>
         </p>
       </section>
@@ -208,6 +247,7 @@ function ReportingExamples() {
   const [score1, setScore1] = useState<ScoreInputValue>(0);
   const [score2, setScore2] = useState<ScoreInputValue>(0);
   const [confirmed, setConfirmed] = useState(false);
+  const [winnerFirst, setWinnerFirst] = useState(false);
   const [scoreButtons, setScoreButtons] = useState(false);
   const blocked =
     score1 === '' ||
@@ -223,6 +263,10 @@ function ReportingExamples() {
           <Switch checked={scoreButtons} onCheckedChange={setScoreButtons} />
           Use game-count buttons
         </label>
+        <label className="ui-actions">
+          <Switch checked={winnerFirst} onCheckedChange={setWinnerFirst} />
+          Choose the winner first
+        </label>
         <form
           className="ui-example"
           onSubmit={(event) => {
@@ -236,6 +280,15 @@ function ReportingExamples() {
             player2Name="Jordan"
             score1={score1}
             score2={score2}
+            onResult={
+              winnerFirst
+                ? (a, b) => {
+                    setScore1(a);
+                    setScore2(b);
+                    setConfirmed(false);
+                  }
+                : undefined
+            }
             controls={scoreButtons ? 'buttons' : 'inputs'}
             onScore1={(value) => {
               setScore1(value);
@@ -278,7 +331,9 @@ function Foundations() {
     ['surface', 'Control'],
     ['text-h', 'Heading'],
     ['text', 'Body'],
-    ['accent', 'Action'],
+    ['accent', 'Brand'],
+    ['action-fill', 'Action'],
+    ['highlight', 'Highlight'],
     ['good', 'Success'],
     ['warn', 'Warning'],
     ['bad', 'Error'],
@@ -312,13 +367,13 @@ function Foundations() {
       </section>
       <section className="card ui-example">
         <h2>Type and spacing</h2>
-        <h3>Oswald · headings</h3>
-        <p>Body text · 15px / 1.5</p>
+        <h3>Inter · headings and body</h3>
+        <p>Oswald · club mark and rankings</p>
         <p className="mono">JetBrains Mono · 2–1 · 1472</p>
         <p>Spacing: 4, 8, 12, 16, 24, 32, 48px (--s1…--s7).</p>
         <p>
-          Controls: 36px; small actions: 32px; touch targets: 44px. Square edges and red actions
-          retain the current identity.
+          Controls are 36px tall, compact actions are 32px and touch targets are at least 44px. Use
+          gold for primary actions and red for destructive actions.
         </p>
       </section>
       <section className="card ui-example">

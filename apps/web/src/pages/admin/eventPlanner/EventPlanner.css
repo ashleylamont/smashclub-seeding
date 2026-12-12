@@ -17,15 +17,7 @@
 }
 
 .planner-steps {
-  display: flex;
-  gap: 6px;
-  margin-top: 12px;
-  overflow-x: auto;
-}
-
-.planner-steps .admin-tab:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+  margin-top: var(--s3);
 }
 
 .planner-issues {
@@ -133,11 +125,8 @@
   border-bottom-width: 2px;
 }
 
-/* An unmatched row is the thing standing between the admin and a frozen
-   roster, so it is marked with an edge as well as a tint. */
 .roster-row.unresolved {
-  border-left: 3px solid var(--danger, #c0392b);
-  background: color-mix(in srgb, var(--danger, #c0392b) 6%, transparent);
+  background: var(--bad-bg);
 }
 
 .roster-row.highlighted {
@@ -354,9 +343,6 @@
 }
 
 /* Historical adoption keeps the played event separate from its archived plan. */
-.historical-adoption {
-  border-left: 3px solid var(--accent, #4a7ebb);
-}
 .historical-form {
   margin-top: 16px;
   border-top: 1px solid var(--border);

@@ -1,3 +1,5 @@
+import { seasonalMode, useSmashmas, type SeasonalMode } from '../lib/smashmas';
+import { SeasonSelect } from '../components/Smashmas';
 import { BroadcastIntermission } from '../components/BroadcastIntermission';
 import {
   BroadcastPresentationControls,
@@ -46,6 +48,10 @@ export function EventOverlayPage() {
   return <EventDisplay key={planId} planId={planId} overlay />;
 }
 function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: boolean }) {
+  const [season, setSeason] = useState<SeasonalMode>(() =>
+    seasonalMode(new URLSearchParams(location.search).get('smashmas')),
+  );
+  const festive = useSmashmas(season);
   const online = useOnlineStatus();
   const query = useQuery({
     queryKey: ['eventOps', 'snapshot', planId],
@@ -156,9 +162,6 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
       </div>
     );
   const data = query.data;
-  const announcement = data.announcements.find(
-    (item) => !('expiresAt' in item) || !item.expiresAt || Date.parse(String(item.expiresAt)) > now,
-  );
   if (data.plan.historicalResultsSlug)
     return (
       <section className={overlay ? 'event-display-message' : 'card section'}>
@@ -180,7 +183,10 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
   const useEventAnnouncement = twitchSource.useEventAnnouncement && !twitchSource.channel;
   const twitch = useEventAnnouncement && !interrupted ? eventChannel : twitchSource.channel;
   const visibleMatches = data.matches.filter((match) => matchesPool(match, selectedPool));
-  const sections = liveSections(visibleMatches, data.plan.liveOwned);
+  const sharedLadder = Boolean(
+    data.sharedDispatch && data.qualification?.some((field) => field.kind === 'ladder'),
+  );
+  const sections = liveSections(visibleMatches, data.plan.liveOwned, Boolean(data.sharedDispatch));
   const geometry = overlayGeometry(window.location.search);
   const search = new URLSearchParams(window.location.search);
   const customGeometry = search.has('captureWidth') || search.has('captureHeight');
@@ -210,7 +216,9 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
       : playing[0];
   const displayPlayers = broadcastPlayers(data, onStream);
   const stationName =
-    broadcastStation?.name ?? data.stations.find((item) => item.id === onStream?.stationId)?.name;
+    broadcastStation?.name ??
+    data.stations.find((item) => item.id === onStream?.stationId)?.name ??
+    onStream?.callLocation;
   const effectivePresentation =
     presentation === 'event' ? (data.broadcastPresentationMode ?? 'auto') : presentation;
   const intermission =
@@ -248,13 +256,22 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
           ladderSeconds={cycleSeconds}
         />
         <header className={`broadcast-topline${twitch ? ' has-twitch-link' : ''}`}>
-          <span>
-            <i /> {closed ? closedLabel : onStream ? 'PLAYING NOW' : 'WAITING FOR A MATCH'}
+          <span className={interrupted ? 'broadcast-interrupted' : undefined}>
+            {!interrupted && <i />}{' '}
+            {interrupted
+              ? 'CONNECTION INTERRUPTED'
+              : closed
+                ? closedLabel
+                : onStream
+                  ? 'PLAYING NOW'
+                  : 'WAITING FOR A MATCH'}
           </span>
           <span>
-            {setLabel
-              ? `${stationName ?? (focus ? 'Selected station' : 'Main broadcast')} / ${setLabel}`
-              : stationName}
+            {setLabel && sharedLadder && !stationName
+              ? setLabel
+              : setLabel
+                ? `${stationName ?? (focus ? 'Selected station' : 'Main broadcast')} / ${setLabel}`
+                : stationName}
           </span>
           {twitch ? <OverlayTwitchLink channel={twitch} /> : <span>nemesis.ashl.dev</span>}
         </header>
@@ -306,6 +323,17 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
                 onContent={changeProgressContent}
                 onSeconds={(seconds) => changePresentation(presentation, seconds)}
               />
+              <SeasonSelect
+                label="Intermission Smashmas"
+                mode={season}
+                change={(value) => {
+                  const url = new URL(location.href);
+                  if (value === 'auto') url.searchParams.delete('smashmas');
+                  else url.searchParams.set('smashmas', value);
+                  history.replaceState(history.state, '', url);
+                  setSeason(value);
+                }}
+              />
               <OverlayTwitchSetting
                 channel={twitchSource.channel}
                 useEventAnnouncement={useEventAnnouncement}
@@ -320,7 +348,6 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
           <BroadcastResults
             key={planId}
             matches={data.matches}
-            announcement={announcement?.message ?? ''}
             recentScope={
               usesCaptureLayout || recentResults === 'ticker'
                 ? { matches: visibleMatches, limit: recentCount }
@@ -330,6 +357,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
         </footer>
         {intermission && (
           <BroadcastIntermission
+            festive={festive}
             data={{
               ...data,
               matches: visibleMatches,
@@ -338,7 +366,6 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
             }}
             content={intermissionContent}
             seconds={cycleSeconds}
-            announcement={announcement?.message ?? ''}
             controls={search.get('controls') !== '0'}
             twitchChannel={twitch}
             preferRecent={effectivePresentation === 'auto'}

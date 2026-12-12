@@ -26,7 +26,23 @@ export function usePairingDispatch({
   heading: RefObject<HTMLHeadingElement | null>;
 }) {
   const [starting, setStarting] = useState<{ matchId: string; action: 'ordinary' | 'named' }>();
-  const [confirmation, setConfirmation] = useState<{ planId: string; text: string }>();
+  const [confirmation, setConfirmation] = useState<{
+    planId: string;
+    matchId: string;
+    priorRevision: number;
+    text: string;
+  }>();
+  // Keep the receipt through a delayed refresh, but never after a return or result.
+  if (
+    confirmation &&
+    desk &&
+    desk.resourceRevision > confirmation.priorRevision &&
+    !desk.queue.some(
+      (row) =>
+        row.matchId === confirmation.matchId && (row.state === 'called' || row.state === 'playing'),
+    )
+  )
+    setConfirmation(undefined);
   const confirmationText = confirmation?.planId === planId ? confirmation.text : undefined;
   const attempt = useRef<DispatchAttempt | null>(null);
   const dispatchButtonRef = useCallback((source: HTMLButtonElement | null) => {
@@ -70,7 +86,7 @@ export function usePairingDispatch({
     setStarting({ matchId: command.matchId, action: stationId ? 'named' : 'ordinary' });
     const destination = stationId
       ? desk?.stations.find((station) => station.id === stationId)?.name
-      : (command.callLocation ?? 'Any available ordinary setup');
+      : command.callLocation;
     void dispatch.run(command).then((succeeded) => {
       current.pending = false;
       setStarting(undefined);
@@ -78,6 +94,8 @@ export function usePairingDispatch({
         const action = stationId ? 'Started' : 'Called';
         setConfirmation({
           planId,
+          matchId: command.matchId,
+          priorRevision: command.expectedResourceRevision,
           text: `${action} ${title}${destination ? ` · ${destination}` : ''}`,
         });
       } else if (attempt.current === current) {

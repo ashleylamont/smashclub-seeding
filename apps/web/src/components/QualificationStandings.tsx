@@ -1,3 +1,4 @@
+import { HelpPopover } from './ui/HelpPopover';
 import type { TournamentPipeline } from '@smashclub/shared';
 import type { LiveMatch } from '../lib/eventDisplay';
 import { ladderFinalGroups, ladderGroupBoundaries, type LadderField } from '../lib/ladderProgress';
@@ -53,22 +54,30 @@ export function QualificationStandings({
             const showRounds = panel === 'rounds' && field.kind === 'ladder';
             return (
               <article className="event-pool" key={`${field.division}:${field.poolIndex}`}>
-                <header>
-                  <h3>{title}</h3>
-                  <span>
-                    {field.complete
-                      ? 'Qualification complete'
-                      : nextRound
-                        ? `Rounds ${field.round} and ${nextRound.round} of ${field.rounds}`
-                        : `Round ${field.round} of ${field.rounds}`}
-                  </span>
-                </header>
-                {!field.complete && (
+                {(!showRounds || fields.length > 1 || nextRound) && (
+                  <header>
+                    <h3>{title}</h3>
+                    {panel === 'standings' && (
+                      <HelpPopover label="Standings key">
+                        Opp. is the total points earned by your opponents. +/− is games won minus
+                        games lost. A bye means you had no opponent.
+                      </HelpPopover>
+                    )}
+                    <span>
+                      {field.complete
+                        ? 'Qualification complete'
+                        : nextRound
+                          ? `Rounds ${field.round} and ${nextRound.round} of ${field.rounds}`
+                          : `Round ${field.round} of ${field.rounds}`}
+                    </span>
+                  </header>
+                )}
+                {!field.complete && (!showRounds || fields.length > 1 || nextRound) && (
                   <p>
                     {field.played} / {field.scheduled} sets recorded in round {field.round}
                   </p>
                 )}
-                {!field.complete && field.scheduled > 0 && (
+                {!showRounds && !field.complete && field.scheduled > 0 && (
                   <Progress
                     value={field.played}
                     max={field.scheduled}

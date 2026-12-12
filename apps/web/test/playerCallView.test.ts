@@ -31,15 +31,13 @@ const data: PoolFlowData = {
 };
 
 describe('personal shared match call presentation', () => {
-  it('distinguishes an ordinary call/location from actual play at a named station', () => {
-    expect(matchStatus(data, match)).toBe('Called');
-    expect(matchStation(data, match)).toEqual({ name: 'Window setup', call: 'Called' });
+  it('uses the same active state and only shows explicit locations', () => {
+    expect(matchStatus(data, match)).toBe('Playing now');
+    expect(matchStation(data, match)).toEqual({ name: 'Window setup', call: 'Playing now' });
     const playing = { ...match, called: false, stationId: 'main' };
     expect(matchStatus(data, playing)).toBe('Playing now');
     expect(matchStation(data, playing)).toEqual({ name: 'Main stage', call: 'Playing now' });
-    expect(matchStation(data, { ...match, callLocation: null }).name).toBe(
-      'Any available ordinary setup',
-    );
+    expect(matchStation(data, { ...match, callLocation: null }).name).toBeNull();
   });
   it('describes uncalled shared pairings without inventing a station or exposing a stale location', () => {
     const ready = { ...match, status: 'ready', called: false };

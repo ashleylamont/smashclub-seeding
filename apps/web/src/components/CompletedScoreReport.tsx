@@ -1,3 +1,4 @@
+import { ResultScoreline } from './ResultScoreline';
 import { matchPresentation } from '../lib/matchPresentation';
 import type { LiveMatch } from '../lib/eventDisplay';
 import { Button } from './ui/Button';
@@ -34,6 +35,7 @@ export function CompletedScoreReport({
   players,
   report,
   label = 'Confirmed result',
+  showScoreline,
   recordedOnly = false,
   scoreControls,
 }: {
@@ -50,6 +52,7 @@ export function CompletedScoreReport({
   onReload: () => void;
   players: ScoreReportPlayer[];
   label?: string;
+  showScoreline?: boolean;
   recordedOnly?: boolean;
   scoreControls?: 'inputs' | 'buttons';
 }) {
@@ -125,7 +128,11 @@ export function CompletedScoreReport({
   };
   return (
     <div>
-      <p>{presentation.result ?? `${label}: ${match.score1} – ${match.score2}`}</p>
+      {showScoreline && presentation.kind === 'played' ? (
+        <ResultScoreline match={match} />
+      ) : (
+        <p>{presentation.result ?? `${label}: ${match.score1} – ${match.score2}`}</p>
+      )}
       {Boolean(match.pendingDisputeCount) && (
         <p className="banner banner-warning">
           {recordedOnly

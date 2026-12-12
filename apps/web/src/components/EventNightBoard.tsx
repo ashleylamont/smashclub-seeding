@@ -2,7 +2,7 @@ import '../pages/EventLive.css';
 import { EventBracketLane, EventPlacementMatches } from './EventBracketLane';
 import { Progress } from './ui/Progress';
 import { Button } from './ui/Button';
-import { liveBracketLanes } from '../lib/eventBracket';
+import { bracketFeedLabels, liveBracketLanes } from '../lib/eventBracket';
 import { isKnockout } from '@smashclub/shared';
 import { hasExportableBracket, type BracketGraphicContext } from '../lib/bracketGraphic';
 import { BracketGraphic } from './BracketGraphic';
@@ -90,6 +90,7 @@ export function EventStations({
 }
 export function EventPools({
   matches,
+  placements = [],
   schedules,
   stations,
   recordedOnly,
@@ -98,6 +99,7 @@ export function EventPools({
   profileMemberNames,
 }: {
   matches: LiveMatch[];
+  placements?: readonly { division: string; poolIndex: number; playerId: string; place: number }[];
   schedules: PoolSchedule[];
   stations: DisplayStation[];
   recordedOnly: boolean;
@@ -112,13 +114,25 @@ export function EventPools({
       <h2>Pool progress & standings</h2>
       <p className="event-live-note">
         {recordedOnly
-          ? 'Standings from recorded pool results, ordered by wins then game difference.'
+          ? 'Recorded sets in confirmed pool order where available. Other records are sorted by wins, then game difference.'
           : 'These are live set records, ordered by wins then game difference. Ties and final places are confirmed by the organisers below.'}
       </p>
       <div className="event-results-grid">
         {pools.map((pool) => {
           const key = `${pool.division}:${pool.poolIndex}`;
           const title = poolTitle(key, structure, 'heading');
+          // A recorded tie can have a published decision that the set scores cannot express.
+          const places = new Map(
+            placements
+              .filter(
+                (place) => place.division === pool.division && place.poolIndex === pool.poolIndex,
+              )
+              .map((place) => [place.playerId, place.place]),
+          );
+          const players =
+            recordedOnly && pool.players.every(({ id }) => places.has(id))
+              ? [...pool.players].sort((a, b) => places.get(a.id)! - places.get(b.id)!)
+              : pool.players;
           const schedule = schedules.find(
             (item) => item.division === pool.division && item.poolIndex === pool.poolIndex,
           );
@@ -172,7 +186,7 @@ export function EventPools({
                     </tr>
                   </thead>
                   <tbody>
-                    {pool.players.map((player) => {
+                    {players.map((player) => {
                       const match = matches.find(
                         (item) => item.player1Id === player.id || item.player2Id === player.id,
                       );
@@ -224,6 +238,7 @@ export function EventBrackets({
   showSeeds = false,
   highlightEntrants,
   singleBracketTitle,
+  bracketPicker,
 }: {
   title?: string | null;
   brackets: NativeBracketView[];
@@ -237,10 +252,17 @@ export function EventBrackets({
   showSeeds?: boolean;
   highlightEntrants?: ReadonlySet<string>;
   singleBracketTitle?: string;
+  bracketPicker?: React.ReactNode;
 }) {
   if (!brackets.length && !linked.some((item) => item.slug)) return null;
   const names = new Map(entrants.map((player) => [player.id, player.name]));
-  const labels = new Map(matches.map((match) => [match.id, match.label]));
+  // A single group's picker already names the bracket above every match.
+  const labels = bracketFeedLabels(matches);
+  if (singleBracketTitle) {
+    for (const [id, label] of labels) {
+      if (label) labels.set(id, label.replace(/^[^·]+ · /, ''));
+    }
+  }
   return (
     <section
       className="event-brackets live-event-brackets"
@@ -263,7 +285,9 @@ export function EventBrackets({
         return (
           <article className="event-bracket" key={bracket.id}>
             <header>
-              <h3>{singleBracketTitle ?? bracket.title ?? `${division} · ${stage}`}</h3>
+              {bracketPicker ?? (
+                <h3>{singleBracketTitle ?? bracket.title ?? `${division} · ${stage}`}</h3>
+              )}
               {graphicContext && hasExportableBracket(games) && (
                 <BracketGraphic context={{ ...graphicContext, scope }} matches={games} />
               )}
@@ -325,6 +349,8 @@ export function EventBrackets({
               />
             ))}
             <EventPlacementMatches
+              entrants={bracket.entrantIds.length}
+              rankStart={bracket.rankStart}
               matches={games.filter((match) => match.placement)}
               labels={labels}
               recordedOnly={recordedOnly}

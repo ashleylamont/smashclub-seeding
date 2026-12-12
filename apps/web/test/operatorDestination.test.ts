@@ -49,3 +49,13 @@ describe('operator sign-in continuation', () => {
     expect(loginSearch({ crowdPicks: plan, claim: station }).crowdPicks).toBeUndefined();
   });
 });
+
+it('returns a reporter to a validated event and player without accepting a redirect or guest pass', () => {
+  expect(loginSearch({ play: plan, player: station, token: 'ignore' })).toMatchObject({
+    play: plan,
+    player: station,
+  });
+  expect(loginSearch({ play: '//other.example', player: station }).player).toBeUndefined();
+  expect(loginSearch({ play: plan, player: '?pass=secret' }).player).toBeUndefined();
+  expect(loginSearch({ play: plan, operate: plan }).play).toBeUndefined();
+});

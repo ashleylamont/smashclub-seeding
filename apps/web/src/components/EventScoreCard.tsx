@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { matchPresentation } from '../lib/matchPresentation';
 import { linkedFinalCaption } from '../lib/linkedFinalCaption';
 import { qualificationSummary } from '../lib/qualification';
@@ -36,6 +36,7 @@ type EventScoreCardProps = {
   /** Pass null when the match list already explains why reporting is unavailable. */
   unavailableMessage?: string | null;
   pendingMessage?: string;
+  sharedScoreHint?: boolean;
   onSubmit: (input: ResultSubmission) => Promise<ResultSubmissionReceipt>;
   match: PoolFlowMatch & { pendingDisputeCount?: number };
   report?: GuestData['reports'][number];
@@ -54,6 +55,7 @@ type EventScoreCardProps = {
   scoreControls?: 'inputs' | 'buttons';
   /** The surrounding personal match card already identifies the pairing and station. */
   inline?: boolean;
+  showScoreline?: boolean;
   action?: React.ReactNode;
 };
 
@@ -63,6 +65,42 @@ export function EventScoreCard(props: EventScoreCardProps) {
       key={JSON.stringify([props.reportingIdentity, scoreReportDraftKey(props.match)])}
       {...props}
     />
+  );
+}
+
+function ScoreCardMeta({
+  caption,
+  status,
+  station,
+  presentation,
+  recordedOnly,
+  draft,
+}: {
+  caption: string;
+  status: string;
+  station?: string;
+  presentation: ReturnType<typeof matchPresentation>;
+  recordedOnly: boolean;
+  draft?: ReturnType<typeof useScoreReportDraft>['draft'];
+}) {
+  // Pending pairings already name the missing opponent in their heading.
+  const state =
+    presentation.kind === 'pending' && !recordedOnly ? undefined : (presentation.status ?? status);
+  const unsent =
+    draft &&
+    presentation.kind === 'scheduled' &&
+    presentation.canReport &&
+    !draft.sent &&
+    !draft.attemptedRequestId &&
+    !draft.pendingRequestId &&
+    (draft.score1 || draft.score2 || draft.picks.length > 0);
+  const label = [state, station].filter(Boolean).join(' · ');
+  return (
+    <div className="ops-match-meta">
+      <span>{caption}</span>
+      {unsent ? <strong>Draft</strong> : null}
+      {label && <span className="chip">{label}</span>}
+    </div>
   );
 }
 
@@ -113,9 +151,24 @@ function ScoreCardTitle({
   );
 }
 
+/** Keep upcoming sets quiet until a player has a score ready to report. */
+function submitVariant(status: PoolFlowMatch['status'], hasScore: boolean, inline: boolean) {
+  return status === 'playing' || hasScore || inline ? 'primary' : 'default';
+}
+
+function lockScoreChoices(
+  policy: ScoreApprovalPolicy,
+  controls: EventScoreCardProps['scoreControls'],
+  pending: boolean,
+  stale: boolean,
+) {
+  return (policy === 'first' || controls === 'buttons') && (pending || stale);
+}
+
 function ScoreCard({
   enabled: reportingEnabled,
   scoreDrafts,
+  sharedScoreHint = false,
   unavailableMessage = 'Scan a guest reporting QR to start matches and report scores.',
   onSubmit,
   pendingMessage = 'Thanks! A TO will review your score.',
@@ -135,9 +188,11 @@ function ScoreCard({
   profileMemberNames,
   scoreControls,
   inline = false,
+  showScoreline,
   action,
 }: EventScoreCardProps) {
   const card = useRef<HTMLElement>(null);
+  const summaryId = useId();
   const enabled = reportingEnabled && !recordedOnly;
   const presentation = matchPresentation(match, recordedOnly);
   const qualification = recordedOnly ? null : qualificationSummary(match);
@@ -173,20 +228,21 @@ function ScoreCard({
   return (
     <article
       ref={card}
-      className={`card ops-match${inline ? ' ops-match-inline' : ''}${!recordedOnly || match.status === 'complete' ? ` ops-match-${match.status}` : ''}`}
+      className={scoreCardClass(match.status, inline, recordedOnly)}
       data-player-match-id={match.id}
       tabIndex={-1}
       aria-label={presentation.title}
     >
       {!inline && (
         <>
-          <div className="ops-match-meta">
-            <span>{caption ?? scoreCardCaption(match)}</span>
-            <span className="chip">
-              {presentation.status ?? status}
-              {station ? ` · ${station}` : ''}
-            </span>
-          </div>
+          <ScoreCardMeta
+            caption={caption ?? scoreCardCaption(match)}
+            status={status}
+            presentation={presentation}
+            station={station}
+            recordedOnly={recordedOnly}
+            draft={enabled && !report && !stale ? editor.draft : undefined}
+          />
           <ScoreCardTitle
             match={match}
             presentation={presentation}
@@ -210,7 +266,8 @@ function ScoreCard({
         <CompletedScoreReport
           match={match}
           enabled={enabled}
-          allowReports={approvalPolicy !== 'review'}
+          showScoreline={showScoreline}
+          allowReports={approvalPolicy === 'event' || approvalPolicy === 'pool'}
           showUnavailableHint={unavailableMessage !== null}
           onSubmit={onSubmit}
           editor={editor}
@@ -223,9 +280,7 @@ function ScoreCard({
       ) : presentation.kind === 'no-contest' ? (
         <p>{presentation.result}</p>
       ) : recordedOnly ? null : presentation.kind === 'pending' ? (
-        <p>
-          {presentation.result ?? 'Awaiting opponent. The next entrant has not been confirmed yet.'}
-        </p>
+        presentation.result && <p>{presentation.result}</p>
       ) : match.status === 'blocked' ? (
         <p>{qualification ?? 'Waiting for earlier matches or a TO before this match can start.'}</p>
       ) : !enabled ? (
@@ -277,8 +332,9 @@ function ScoreCard({
             score2={score2}
             onScore1={(value) => editor.editScore('score1', value)}
             onScore2={(value) => editor.editScore('score2', value)}
+            onResult={approvalPolicy === 'first' ? editor.editScores : undefined}
             controls={scoreControls}
-            disabled={scoreControls === 'buttons' && (pending || stale)}
+            disabled={lockScoreChoices(approvalPolicy, scoreControls, pending, stale)}
           />
           <SetCharacterFields
             players={players}
@@ -286,10 +342,25 @@ function ScoreCard({
             onChange={editor.editPicks}
             disabled={pending || stale}
           />
-          <Button type="submit" pending={pending} variant="primary" disabled={blockedSubmission}>
-            {scoreSubmitLabel(approvalPolicy, scoreControls)}
+          <Button
+            type="submit"
+            pending={pending}
+            variant={submitVariant(match.status, Boolean(score), inline)}
+            disabled={blockedSubmission}
+            aria-label={scoreSubmitLabel(approvalPolicy, scoreControls)}
+            aria-describedby={summaryId}
+          >
+            <SubmitLabel
+              id={summaryId}
+              policy={approvalPolicy}
+              match={match}
+              controls={scoreControls}
+              score={score}
+            />
           </Button>
-          <ScoreApprovalHint approvalPolicy={approvalPolicy} scoreControls={scoreControls} />
+          {!sharedScoreHint && (
+            <ScoreApprovalHint approvalPolicy={approvalPolicy} scoreControls={scoreControls} />
+          )}
         </form>
       )}
       {crowdPicksLink}
@@ -309,6 +380,7 @@ function ScoreApprovalHint({
   approvalPolicy,
   scoreControls,
 }: Pick<EventScoreCardProps, 'approvalPolicy' | 'scoreControls'>) {
+  if (approvalPolicy === 'first') return <ImmediateScoreHint />;
   if (scoreControls === 'buttons') return null;
   return (
     <p className="muted">
@@ -380,5 +452,47 @@ function ReportReceipt({
       </p>
       <ReportedCharacters picks={report.characterPicks} players={players} />
     </>
+  );
+}
+
+function SubmitLabel({
+  id,
+  policy,
+  match,
+  controls,
+  score,
+}: {
+  id: string;
+  policy: ScoreApprovalPolicy;
+  match: EventScoreCardProps['match'];
+  controls: EventScoreCardProps['scoreControls'];
+  score: ReturnType<typeof decisiveDraft>;
+}) {
+  const label = scoreSubmitLabel(policy, controls);
+  if (policy !== 'first' || !score)
+    return (
+      <>
+        {label}
+        <span id={id} />
+      </>
+    );
+  const winner = score.score1 > score.score2 ? match.player1Name : match.player2Name;
+  return (
+    <span className="ui-result-summary">
+      {label} ·{' '}
+      <span id={id}>
+        {winner} wins {Math.max(score.score1, score.score2)}–{Math.min(score.score1, score.score2)}
+      </span>
+    </span>
+  );
+}
+
+function scoreCardClass(status: string, inline: boolean, recordedOnly: boolean) {
+  return `card ops-match${inline ? ' ops-match-inline' : ''}${!recordedOnly || status === 'complete' ? ` ops-match-${status}` : ''}`;
+}
+
+export function ImmediateScoreHint() {
+  return (
+    <p className="ui-field-hint">Scores count immediately. Ask a TO for corrections or forfeits.</p>
   );
 }

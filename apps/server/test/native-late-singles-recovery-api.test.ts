@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import { eventOperators, players, user, type Db } from '@smashclub/db';
@@ -224,6 +225,7 @@ describe('late singles call recovery through the native event API', () => {
   });
 
   it('keeps a called pairing in place when its score reaches review after the attendance preview', async () => {
+    historicalReports();
     const { api, call, change, controls, open, returnCall, state } = await setup(
       await roundRobinDraft(),
     );
@@ -262,6 +264,7 @@ describe('late singles call recovery through the native event API', () => {
   });
 
   it('chooses another open pool and skips calls in pools with reports', async () => {
+    historicalReports();
     const { api, call, change, open, controls, returnCall, state } = await setup(
       await seedNativeDraft(db),
     );

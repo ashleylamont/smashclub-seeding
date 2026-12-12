@@ -30,9 +30,11 @@ for (const theme of ['dark', 'light'] as const)
       const { poolKey, sample, alias, unexpected } = await openPool(page, structure, poolIndex);
       const params = new URLSearchParams({ pool: poolKey });
       await page.goto(`/play/${PLAN_ID}?${params}`);
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       const poolFilter = page.getByRole('combobox', { name: 'Your pool' });
       await expect(poolFilter).toHaveAttribute('data-value', poolKey);
       await expect(poolFilter).toContainText(title);
+      await page.getByRole('tab', { name: 'Pools', exact: true }).click();
       const schedule = page.getByRole('button', {
         name: `${title} ${sample.rounds.length} rounds`,
       });
@@ -44,6 +46,7 @@ for (const theme of ['dark', 'light'] as const)
       await expect(progress.getByRole('heading', { name: heading, exact: true })).toBeVisible();
       await expect(progress.getByRole('progressbar', { name: `${title} progress` })).toBeVisible();
       await expect(progress.getByText(alias, { exact: true })).toBeVisible();
+      await page.getByRole('tab', { name: 'Results', exact: true }).click();
       const results = page.getByRole('region', { name: 'Results', exact: true });
       await expect(results.getByText(heading, { exact: true })).toBeVisible();
       await expect(results.getByText('Final result', { exact: true })).toBeVisible();
@@ -66,6 +69,7 @@ test('open pool result cards retain meaningful match identifiers', async ({ page
   const { snapshot, unexpected } = await openPool(page, 'pools_finals', 26);
   snapshot.matches[0]!.label = 'Open pool tiebreak set';
   await page.goto(`/play/${PLAN_ID}?pool=upper%3A26`);
+  await page.getByRole('tab', { name: 'Results', exact: true }).click();
   const results = page.getByRole('region', { name: 'Results', exact: true });
   await expect(results.getByText('Open · Pool AA', { exact: true })).toBeVisible();
   await expect(results.getByText('Open pool tiebreak set', { exact: true })).toBeVisible();

@@ -177,7 +177,10 @@ test('Broadcast keeps occupied, disabled and station-only setup interlocks', asy
   Object.assign(match, { status: 'playing', started: false, called: true, stationId: station.id });
   station.currentMatchId = match.id;
   deskStation.currentMatchId = match.id;
-  await expect(panel.getByText('Waiting for play to start')).toBeVisible();
+  await expect(panel.getByText('Playing now', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Mark playing' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Finish match' })).toBeEnabled();
+  await expect(panel.getByRole('button', { name: 'Return untaken call' })).toBeEnabled();
   await expect(picker).toHaveCount(0);
   expect(unexpected).toEqual([]);
 });
@@ -216,6 +219,7 @@ test('Run retries the exact Broadcast start after a lost response', async ({ pag
     const run = page.getByRole('tabpanel', { name: 'Run matches', exact: true });
     await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
     const readyRow = run.locator(`[data-match-id="${match.id}"]`);
+    await readyRow.getByRole('button', { name: 'Call options' }).press('Enter');
     const retry = readyRow.getByRole('button', { name: 'Start named station', exact: true });
     await expect(retry).toBeDisabled();
     loseResponse();
@@ -324,7 +328,7 @@ test('Broadcast first opened from Run uses the latest automatic station', async 
   const run = page.getByRole('tabpanel', { name: 'Run matches', exact: true });
   await expect(run).toBeVisible();
   other.name = 'Stage';
-  await expect(run.locator('#station-controls').getByText('Stage', { exact: true })).toBeVisible();
+  await expect(run.locator('#station-board').getByText('Stage', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Broadcast', exact: true }).press('Enter');
   const panel = page.getByRole('tabpanel', { name: 'Broadcast', exact: true });
   await expect(panel.getByRole('combobox', { name: 'Station', exact: true })).toHaveAttribute(

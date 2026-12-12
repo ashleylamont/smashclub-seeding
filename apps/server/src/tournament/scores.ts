@@ -268,50 +268,24 @@ export function recordScore(
       ),
       'An organiser must resolve withdrawn players.',
     );
-    const own = next.reports.filter((r) => r.actorId === envelope.actorId);
+    // Act retries concurrent writes against the newest state. Only the first
+    // report can resolve a set. An idempotent retry has already returned its
+    // receipt before this point. Historical pending reports stay with the TO.
+    requireFact(!resolved(match), 'Score already recorded. Ask a TO for corrections.');
     requireFact(
-      !own.some((r) => r.matchId === match.id && r.status === 'pending'),
-      'Your report is already pending.',
-    );
-    requireFact(
-      own.filter((r) => r.status === 'pending').length < 30 &&
-        own.filter((r) => r.createdAt > envelope.at - 60_000).length < 6,
-      'Too many score reports.',
-    );
-    const policy = next.settings.scoreReportingMode === 'approve_unless_disputed';
-    const pool = next.pools.find((p) => p.id === match.poolId);
-    // Approval is a result policy, not proof that a station call was recorded.
-    // A known pairing can be reported after actual play even when the queue or
-    // pool hold is behind. Pairing, permission and revision checks above still apply.
-    const automaticApproval = policy || Boolean(pool?.selfRun && pool.autoAcceptScores);
-    const automaticResult =
-      automaticApproval &&
-      match.revision === command.expectedRevision + 1 &&
-      match.automaticFromRevision === command.expectedRevision;
-    requireFact(
-      match.revision === command.expectedRevision || automaticResult,
+      match.revision === command.expectedRevision,
       'This match changed. Refresh before reporting.',
     );
     requireFact(
-      !resolved(match) || (automaticApproval && match.outcome === 'played'),
-      'An organiser must correct this result.',
+      !hasCurrentPendingScoreReview(match, next.reports),
+      'A TO must resolve the existing report first.',
     );
-    const priorConflicts = next.reports.some(
-      (r) =>
-        r.matchId === match.id &&
-        r.status === 'pending' &&
-        r.expectedRevision === match.revision &&
-        !sameScore(r, result),
+    requireFact(
+      next.reports.filter(
+        (r) => r.actorId === envelope.actorId && r.createdAt > envelope.at - 60_000,
+      ).length < 6,
+      'Too many score reports.',
     );
-    if (priorConflicts)
-      for (const report of next.reports.filter(
-        (r) =>
-          r.matchId === match.id && r.status === 'pending' && r.expectedRevision === match.revision,
-      ))
-        report.isDispute = true;
-    const complete = resolved(match);
-    const agrees = complete && sameScore(match, result);
-    const accepted = agrees || (!complete && automaticApproval && !priorConflicts);
     reportId = envelope.id;
     next.reports.push({
       id: reportId,
@@ -325,24 +299,12 @@ export function recordScore(
       ...(command.characterPicks && { characterPicks: command.characterPicks }),
       winnerId,
       outcome: command.outcome,
-      status: accepted ? 'approved' : 'pending',
-      autoApproved: accepted && !complete,
-      isDispute: !agrees && (complete || priorConflicts),
+      status: 'approved',
+      autoApproved: true,
+      isDispute: false,
       createdAt: envelope.at,
     });
-    if (accepted && !complete) {
-      for (const report of next.reports.filter(
-        (r) =>
-          r.matchId === match.id &&
-          r.status === 'pending' &&
-          r.expectedRevision === match.revision &&
-          sameScore(r, result),
-      )) {
-        report.status = 'approved';
-        report.isDispute = false;
-      }
-      applyScore(next, match, result, envelope.at, true, envelope.id);
-    }
+    applyScore(next, match, result, envelope.at, true, envelope.id);
   }
   return reportId;
 }

@@ -53,7 +53,7 @@
   flex-wrap: wrap;
 }
 .to-player-call {
-  border-left: 3px solid var(--accent);
+  border-radius: var(--r2);
   background: var(--surface-2);
   padding: 0.75rem;
   display: grid;
@@ -62,7 +62,7 @@
 }
 .to-player-alert {
   padding: 0.6rem 0.75rem;
-  border-left: 3px solid var(--text-soft);
+  border-radius: var(--r2);
   background: var(--surface-2);
 }
 .to-player-pools {

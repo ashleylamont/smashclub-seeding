@@ -116,7 +116,7 @@ test('TO finds an entrant, follows their current station call, and opens the exa
     stationId: data.stations[0]!.id,
   });
   await page.getByRole('tab', { name: 'Players', exact: true }).click();
-  await expect(finder).toContainText('Playing · Station 1');
+  await expect(finder).toContainText('Playing now · Station 1');
   await expect(finder.locator('.to-player-call')).toContainText(
     `${called.player1Name} vs ${called.player2Name}`,
   );

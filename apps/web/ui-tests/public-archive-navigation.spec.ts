@@ -50,6 +50,7 @@ for (const theme of ['dark', 'light'] as const) {
       const event = page.getByRole('link', { name: eventName, exact: true });
       await expect(event).toBeVisible();
       await expect(event).toHaveCSS('text-decoration-line', 'underline');
+      await expect(page.locator('.tournament-bracket-links')).toHaveCSS('margin-bottom', '0px');
       await event.focus();
       await expect(event).toBeFocused();
       await reviewRoute(page, testInfo, 'archive-index');

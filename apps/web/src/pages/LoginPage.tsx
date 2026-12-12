@@ -10,7 +10,7 @@ import './Auth.css';
 export function LoginPage() {
   const { data: session, isPending } = authClient.useSession();
   const search = useSearch({ from: '/login' });
-  const { claim, crowdPicks } = search;
+  const { claim, crowdPicks, play, player } = search;
   const operator = operatorDestination(search);
   const callbackURL = operator
     ? operatorPath(operator)
@@ -18,7 +18,9 @@ export function LoginPage() {
       ? '/crowd-picks'
       : crowdPicks
         ? `/play/${crowdPicks}#crowd-picks`
-        : profileAccountPath(claim);
+        : play
+          ? `/play/${play}${player ? `?player=${player}` : ''}`
+          : profileAccountPath(claim);
   const options = useSignInOptions();
   const [error, setError] = useState<string | null>(null);
 
@@ -29,6 +31,15 @@ export function LoginPage() {
           to="/operate/$planId"
           params={{ planId: operator.operate }}
           search={{ view: operator.view, station: operator.station }}
+          replace
+        />
+      );
+    if (play)
+      return (
+        <Navigate
+          to="/play/$planId"
+          params={{ planId: play }}
+          search={() => (player ? { player } : {})}
           replace
         />
       );
@@ -61,7 +72,9 @@ export function LoginPage() {
               ? 'Continue to your account to request a claim or edit your linked player profile.'
               : crowdPicks
                 ? 'Sign in with the account linked to your player profile to make Crowd Picks.'
-                : 'Claim your player profile and edit your public alias and main characters.'}
+                : play
+                  ? 'Sign in to report a score. You’ll return to the event.'
+                  : 'Claim your player profile and edit your public alias and main characters.'}
         </p>
         {options.isPending && <p role="status">Loading sign-in options…</p>}
         {options.error && (

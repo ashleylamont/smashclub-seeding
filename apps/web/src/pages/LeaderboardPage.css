@@ -4,21 +4,16 @@
   gap: var(--s5);
 }
 
-/*
- * Masthead, not a hero card: a rule-bounded band on the page field. The title
- * is set large in the condensed face and the stats sit on the same baseline
- * grid, so hierarchy comes from type size and rules rather than a container.
- */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(336px, 1fr) minmax(0, auto);
   align-items: end;
   gap: var(--s5);
   padding-bottom: var(--s3);
   border-bottom: 2px solid var(--border-strong);
 }
 
-.hero-eyebrow {
+.hero-coverage {
   font-family: var(--display);
   font-size: var(--fs-xs);
   text-transform: uppercase;
@@ -52,7 +47,7 @@
   border-left: 1px solid var(--border);
 }
 
-.stat {
+:where(.hero-stats) .stat {
   display: flex;
   flex-direction: column;
   gap: var(--s1);
@@ -60,7 +55,7 @@
   border-right: 1px solid var(--border);
 }
 
-.stat dt {
+:where(.hero-stats) .stat dt {
   font-family: var(--display);
   font-size: var(--fs-xs);
   text-transform: uppercase;
@@ -69,7 +64,7 @@
   font-weight: 500;
 }
 
-.stat dd {
+:where(.hero-stats) .stat dd {
   margin: 0;
   font-family: var(--mono);
   font-size: var(--fs-xl);
@@ -115,7 +110,6 @@
 }
 
 .hero-meta {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: var(--s1);
@@ -157,8 +151,6 @@
 
 .error-text {
   color: var(--bad);
-  border-left: 2px solid var(--bad);
-  padding-left: var(--s3);
 }
 
 .skeleton-hero {
@@ -187,17 +179,21 @@
     border-left: none;
     border-top: 1px solid var(--border);
   }
-  .stat {
+  :where(.hero-stats) .stat {
     padding: var(--s2) var(--s3);
     border-bottom: 1px solid var(--border);
   }
-  .stat:nth-child(2n) {
+  :where(.hero-stats) .stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
     border-right: none;
   }
-  .stat:nth-child(2n + 1) {
+  :where(.hero-stats) .stat:nth-child(2n) {
+    border-right: none;
+  }
+  :where(.hero-stats) .stat:nth-child(2n + 1) {
     padding-left: 0;
   }
-  .stat dd {
+  :where(.hero-stats) .stat dd {
     font-size: var(--fs-lg);
   }
   .stat-climber-name {
@@ -208,4 +204,171 @@
 .hero-sub a {
   text-decoration: underline;
   text-underline-offset: 0.15em;
+}
+
+@media screen {
+  .hero {
+    border: 0;
+    gap: var(--s4);
+    padding-block: var(--s2);
+  }
+  [data-smashmas] .hero {
+    position: relative;
+    isolation: isolate;
+    border-radius: var(--r3);
+    background: var(--bg-elev);
+    padding: var(--s5);
+  }
+  [data-smashmas] .hero::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 auto auto;
+    width: min(74%, 662px);
+    height: 138px;
+    border-start-end-radius: var(--r3);
+    background: url('../components/snowline.svg') right bottom / cover no-repeat;
+    mask-image: linear-gradient(to right, transparent, black 48%);
+  }
+  .hero-headline {
+    min-width: 0;
+  }
+  .hero-stats {
+    margin-top: var(--s3);
+    min-width: 0;
+  }
+  .hero-coverage {
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: var(--fs-sm);
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  .hero-title {
+    font-family: var(--display);
+    letter-spacing: -0.035em;
+    text-transform: none;
+    line-height: 1.15;
+  }
+  .hero-meta {
+    font-family: var(--sans);
+    font-size: var(--fs-sm);
+    letter-spacing: normal;
+    padding-top: var(--s2);
+  }
+  :where(.hero-stats) .stat dt {
+    font-family: var(--sans);
+    font-weight: 700;
+    text-transform: none;
+    font-size: var(--fs-label);
+    letter-spacing: normal;
+  }
+  :where(.hero-stats) .stat dd.num {
+    color: var(--highlight);
+  }
+  .stat-climber-delta {
+    white-space: nowrap;
+  }
+  :where(.hero-stats) .stat {
+    min-width: 0;
+  }
+  .hero-summary {
+    min-width: 0;
+    font-size: var(--fs-sm);
+  }
+  @media (min-width: 1061px) {
+    .hero-summary {
+      grid-column: 2;
+      grid-row: 1 / 3;
+    }
+    .hero-meta {
+      justify-content: flex-end;
+    }
+    [data-smashmas] .hero-summary {
+      padding-top: 114px;
+    }
+    .hero-headline {
+      align-self: end;
+    }
+    .hero .ui-actions {
+      align-self: start;
+    }
+  }
+  @media (max-width: 1060px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    [data-smashmas] .hero::before {
+      width: 59%;
+      height: 120px;
+    }
+    [data-smashmas] .hero-stats {
+      margin-top: 0;
+    }
+  }
+  @media (max-width: 860px) {
+    .page:has(> .hero) {
+      gap: var(--s3);
+    }
+    .hero,
+    [data-smashmas] .hero {
+      padding-block: 0;
+      gap: var(--s1);
+    }
+    .hero {
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: var(--s2);
+    }
+    .hero-headline {
+      display: contents;
+    }
+    .rankings-title,
+    .hero .ui-actions {
+      grid-column: 1 / -1;
+    }
+    .hero-coverage,
+    .hero-basis {
+      display: none;
+    }
+    .hero-sub {
+      z-index: 1;
+      grid-row: 2;
+      grid-column: 2;
+    }
+    .hero-summary {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    .hero-summary .ui-disclosure-trigger {
+      width: calc(100% - var(--touch-target) - var(--s2));
+      font-weight: 600;
+      min-height: var(--touch-target);
+    }
+    .hero-stats {
+      margin-top: 0;
+    }
+    [data-smashmas] .rankings-title {
+      min-height: 100px;
+    }
+  }
+  @media (max-width: 720px) {
+    [data-smashmas] .hero {
+      padding: var(--s3);
+      gap: var(--s1);
+    }
+    [data-smashmas] .hero::before {
+      width: 100%;
+      height: 76px;
+      background-size: auto 100%;
+      mask-image: linear-gradient(to right, transparent 39%, black 82%);
+    }
+    .hero-title {
+      font-size: clamp(32px, 10vw, 40px);
+    }
+    [data-smashmas] .rankings-title {
+      min-height: 66px;
+      justify-content: space-between;
+      gap: var(--s1);
+    }
+  }
 }

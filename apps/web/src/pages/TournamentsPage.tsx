@@ -101,7 +101,7 @@ function TournamentGroup({ title, items }: { title: string; items: TournamentEve
                 <span>{formatDate(event.eventDate)}</span>
                 <span className="muted">{sync.label}</span>
               </div>
-              <div className="event-brackets">
+              <div className="tournament-bracket-links">
                 {event.items.map((t) => (
                   <Link
                     key={t.id}

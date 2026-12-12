@@ -1,10 +1,4 @@
-/*
- * The night in review.
- *
- * Same rules as the rest of the app: square edges, hairline rules, one red, no
- * gradients or shadows. The recap earns its emphasis from scale — a very large
- * place number and a condensed display face — rather than from decoration.
- */
+/* Recap headlines and figures carry the emphasis. */
 
 .recap-subtitle {
   display: flex;
@@ -128,7 +122,7 @@
   align-items: center;
   gap: var(--s5);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--accent);
+  border-radius: var(--r3);
   padding: var(--s5);
   margin-bottom: var(--s4);
 }
@@ -217,21 +211,21 @@
 
 .fact-card {
   border: 1px solid var(--border);
-  border-left: 3px solid var(--border-strong);
+  border-radius: var(--r2);
   padding: var(--s3) var(--s4);
   display: flex;
   flex-direction: column;
   gap: var(--s1);
 }
 
-/* The dramatic kinds carry the accent edge; the rest stay neutral so it keeps
+/* The dramatic kinds carry a tint; the rest stay neutral so it keeps
    meaning something. */
 .fact-card.fact-seed_upset,
 .fact-card.fact-rating_upset,
 .fact-card.fact-grand_finals,
 .fact-card.fact-breakthrough,
 .fact-card.fact-clean_sweep {
-  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-bg) 50%, transparent);
 }
 
 /* Kind label left, the story's number right. */

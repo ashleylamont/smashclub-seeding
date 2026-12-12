@@ -49,8 +49,15 @@ async function activeStage(page: Page) {
   const broadcastUrl = `/operate/${PLAN_ID}?view=broadcast&station=${station.id}`;
   const details = async () => {
     await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
-    await active.getByRole('button', { name: 'Score / details', exact: true }).press('Enter');
-    await expect(page.locator('#match-desk')).toBeFocused();
+    await active.getByRole('button', { name: 'Enter score', exact: true }).press('Enter');
+    await expect(
+      page
+        .getByRole('dialog')
+        .getByRole('form', { name: /Confirm the final result/ })
+        .getByRole('spinbutton')
+        .first(),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
   };
   const card = page.locator('article.ops-match:visible');
   const release = card.getByRole('button', { name: 'Release capacity', exact: true });

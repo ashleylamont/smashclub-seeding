@@ -14,8 +14,8 @@ import { matchStation } from '../../lib/playerMatchView';
 import './ToPlayerFinder.css';
 
 function currentMatchLabel(state: 'called' | 'playing', closed: boolean) {
-  if (state === 'called') return closed ? 'Last recorded call' : 'Called';
-  return closed ? 'Last recorded as playing' : 'Playing';
+  if (!closed) return 'Playing now';
+  return state === 'called' ? 'Last recorded call' : 'Last recorded as playing';
 }
 
 export function ToPlayerFinder({
@@ -127,7 +127,8 @@ export function ToPlayerFinder({
             return (
               <div className="to-player-call" key={match.id}>
                 <strong>
-                  {currentMatchLabel(state, status.closed)} · {location ?? 'No station assigned'}
+                  {currentMatchLabel(state, status.closed)}
+                  {location && ` · ${location}`}
                 </strong>
                 <p>
                   {match.player1Name} {score ?? 'vs'} {match.player2Name}
@@ -198,11 +199,7 @@ export function ToPlayerFinder({
                     (assignment) => assignment.match.id === match.id,
                   );
                   const message = current
-                    ? status.closed
-                      ? currentMatchLabel(current.state, true)
-                      : current.state === 'called'
-                        ? 'Called · waiting to start'
-                        : 'Playing now'
+                    ? currentMatchLabel(current.state, status.closed)
                     : match.availability.reasons.map((reason) => reason.message).join(' ') ||
                       'Players are available; follow the station queue for the next call.';
                   return (

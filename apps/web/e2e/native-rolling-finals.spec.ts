@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
-import { chooseOption } from '../test-support/controls';
+import { chooseOption, chooseScore } from '../test-support/controls';
 
 type Source = {
   poolId: string;
@@ -189,6 +189,9 @@ test('real native mixed-stage finals run a clear qualifier before its own pool t
     await signIn(context.request, 'player@smashclub.dev');
     const phone = await context.newPage();
     await phone.goto(`/play/${planId}?player=${chosen}`);
+    const brackets = phone.getByRole('tab', { name: 'Brackets', exact: true });
+    const matches = phone.getByRole('tab', { name: 'Matches', exact: true });
+    await brackets.click();
     await expect(
       phone.getByRole('heading', { name: 'Finals qualification', exact: true }),
     ).toBeVisible();
@@ -198,10 +201,12 @@ test('real native mixed-stage finals run a clear qualifier before its own pool t
       .getByRole('button', { name: 'Full draw & bracket standings', exact: true })
       .click();
     await expect(phone.locator('#event-brackets')).toContainText('Upper Pool A · place 1');
+    await matches.click();
     for (const match of snapshot.matches.filter((m) => m.nativeBracketId))
       await expect(phone.locator('article.ops-match').filter({ hasText: match.label })).toHaveCount(
         0,
       );
+    await brackets.click();
     await phone.screenshot({
       path: testInfo.outputPath('rolling-phone-before-qualification.png'),
       fullPage: true,
@@ -247,12 +252,14 @@ test('real native mixed-stage finals run a clear qualifier before its own pool t
     ).toBeNull();
     expect(assigned.player1Id === null || assigned.player2Id === null).toBe(true);
     await phone.reload();
+    await brackets.click();
     await expect(
       phone.getByRole('heading', { name: 'Your bracket path', exact: true }),
     ).toBeVisible();
-    const personal = phone.locator('article.ops-match').filter({ hasText: assigned.label });
+    await matches.click();
+    const personal = phone.locator(`[data-player-match-id="${assigned.id}"]`);
     await expect(personal).toContainText('Awaiting opponent');
-    await expect(personal.getByRole('spinbutton')).toHaveCount(0);
+    await expect(personal.getByRole('group', { name: 'Who won?' })).toHaveCount(0);
 
     await finishPool(lastPool);
     snapshot = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
@@ -266,7 +273,10 @@ test('real native mixed-stage finals run a clear qualifier before its own pool t
         .every((m) => m.status !== 'complete'),
     ).toBe(true);
     await phone.reload();
-    await expect(personal.getByRole('spinbutton')).toHaveCount(2);
+    await matches.click();
+    await expect(personal.getByRole('group', { name: 'Who won?' }).getByRole('button')).toHaveCount(
+      2,
+    );
     expect(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
     );
@@ -274,7 +284,7 @@ test('real native mixed-stage finals run a clear qualifier before its own pool t
     await page.getByRole('tab', { name: 'Run matches', exact: true }).click();
     const desk = page.getByRole('region', { name: 'TO match queue', exact: true });
     const row = desk.locator(`[data-match-id="${ready.id}"]`);
-    await row.getByRole('button', { name: 'Call ordinary match', exact: true }).click();
+    await row.getByRole('button', { name: 'Call match', exact: true }).click();
     await expect
       .poll(
         async () =>
@@ -285,36 +295,35 @@ test('real native mixed-stage finals run a clear qualifier before its own pool t
       .toBe(true);
     await expect(desk).toContainText('1 / 2 in use');
     const actualIds = [ready.player1Id, ready.player2Id];
+    // The call advances the resource revision on every match in the snapshot.
+    snapshot = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
     const poolResult = snapshot.matches.find(
       (m) => m.nativeBracketId === null && m.poolIndex === firstPool.index,
     )!;
-    const report = await mutate<{ id: string; status: string; isDispute: boolean }>(
-      context.request,
-      'eventOps.reportScore',
-      {
+    // A later player report cannot alter the qualifier or put the live pairing on hold.
+    const conflict = await context.request.post('/api/trpc/eventOps.reportScore', {
+      data: {
         matchId: poolResult.id,
         expectedRevision: poolResult.revision,
-        requestId: 'phone-source-dispute',
+        requestId: 'phone-source-conflict',
         score1: poolResult.score1 === 2 ? 0 : 2,
         score2: poolResult.score2 === 2 ? 0 : 2,
         outcome: 'played',
       },
-    );
-    expect(report).toMatchObject({ status: 'pending', isDispute: true });
+    });
+    expect(conflict.status()).toBe(409);
+    expect(await conflict.text()).toContain('Ask a TO for corrections');
     snapshot = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
     const called = snapshot.matches.find((m) => m.id === ready.id)!;
     expect([called.player1Id, called.player2Id]).toEqual(actualIds);
     expect(called.status).toBe('playing');
-    expect(called.qualificationBlocks!.some((q) => q.status === 'review_pending')).toBe(true);
+    expect(called.qualificationBlocks ?? []).toEqual([]);
+    expect(snapshot.matches.find((m) => m.id === poolResult.id)).toEqual(poolResult);
     await phone.reload();
-    await expect(phone.locator('#event-brackets')).toContainText('Qualification under review');
-    await expect(personal).toContainText('under review');
-    await expect(personal.getByRole('spinbutton')).toHaveCount(2);
-    await mutate(page.request, 'eventOps.reviewReport', { reportId: report.id, approve: false });
-    await phone.reload();
-    await expect(personal.getByRole('spinbutton')).toHaveCount(2);
-    await personal.getByRole('spinbutton').nth(0).fill('2');
-    await personal.getByRole('spinbutton').nth(1).fill('0');
+    await matches.click();
+    await expect(personal).toContainText('Playing now');
+    await expect(personal).not.toContainText('under review');
+    await chooseScore(personal, 0, '2–0');
     await personal.getByRole('button', { name: 'Confirm result', exact: true }).click();
     await expect
       .poll(
@@ -344,6 +353,7 @@ test('real native mixed-stage finals run a clear qualifier before its own pool t
       .analyze();
     expect(accessibility.violations).toEqual([]);
     await phone.goto(`/play/${planId}?player=${firstPool.entrantIds[1]}`);
+    await brackets.click();
     await expect(
       phone.getByRole('heading', { name: 'Finals qualification', exact: true }),
     ).toBeVisible();

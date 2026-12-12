@@ -1,5 +1,7 @@
+import { Smashmas } from '../lib/smashmas';
+import { Holly } from '../components/Smashmas';
 import { Button } from '../components/ui/Button';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useContext, useCallback, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { trpc } from '../lib/trpc';
@@ -263,6 +265,7 @@ function Podium({
   podium: Extract<RecapFact, { kind: 'podium' }>;
   name: string;
 }) {
+  const festive = useContext(Smashmas);
   return (
     <div className="podium card">
       <h2 className="podium-title">{name}</h2>
@@ -277,6 +280,14 @@ function Podium({
               <span className="podium-rank num">{place.place}</span>
               <span className="podium-player">
                 <PlayerName player={place.player} />
+                {festive && place.place === 1 && (
+                  <span className="smashmas-cheer">
+                    <strong>1st place</strong>{' '}
+                    <span>
+                      <Holly /> Season’s beatings!
+                    </span>
+                  </span>
+                )}
                 {place.seed != null && <span className="podium-seed">seed {place.seed}</span>}
               </span>
               {portraits.length > 0 && (

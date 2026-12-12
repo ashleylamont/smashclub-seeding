@@ -1,3 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Dialog } from './ui/Dialog';
+import { eventPlayers } from '../lib/playerSelection';
+import { trpc } from '../lib/trpc';
+import { SearchSelect } from './ui/SearchSelect';
 import { Link } from '@tanstack/react-router';
 import { liveEventNights, usePublicEventNights } from '../lib/publicEvents';
 import { useNow } from '../lib/useNow';
@@ -52,7 +58,7 @@ export function LiveEventEntry() {
                   </p>
                 </div>
                 <div className="home-live-actions">
-                  <Button asChild variant="primary">
+                  <Button asChild>
                     <Link
                       to="/play/$planId"
                       params={{ planId: event.id }}
@@ -61,6 +67,7 @@ export function LiveEventEntry() {
                       Open live tournament
                     </Link>
                   </Button>
+                  <FindMatch planId={event.id} name={event.name} />
                   {event.twitchPromotion && Date.parse(event.twitchPromotion.expiresAt) > now && (
                     <a
                       href={`https://www.twitch.tv/${event.twitchPromotion.channel}`}
@@ -78,5 +85,60 @@ export function LiveEventEntry() {
         </>
       )}
     </section>
+  );
+}
+
+/** Only fetch the roster for the event the visitor opens. The public query
+ * contains no guest credentials or private reports. */
+function FindMatch({ planId, name }: { planId: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  const snapshot = useQuery({
+    queryKey: ['eventOpsPublic', planId],
+    queryFn: () => trpc.eventOps.snapshot.query({ planId }),
+    enabled: open,
+    retry: false,
+  });
+  const players =
+    open && snapshot.data ? eventPlayers(snapshot.data.matches, snapshot.data.entrants, true) : [];
+  return (
+    <Dialog
+      title="Find my match"
+      description={name}
+      trigger={
+        <Button variant="primary" aria-describedby={`home-live-${planId}`}>
+          Find my match
+        </Button>
+      }
+      open={open}
+      onOpenChange={setOpen}
+      className="home-find-match"
+    >
+      {snapshot.isError ? (
+        <p role="alert">
+          Couldn’t load names. <Button onClick={() => void snapshot.refetch()}>Retry</Button>
+        </p>
+      ) : snapshot.isPending ? (
+        <p role="status">Loading players…</p>
+      ) : !players.length ? (
+        <p>No pairings have been published yet.</p>
+      ) : (
+        <SearchSelect
+          focusOnMount
+          label="Player or team"
+          placeholder="Start typing a name"
+          value=""
+          options={players.map(({ label, id, companyCode }) => ({
+            value: id,
+            label: companyCode ? `${label} · ${companyCode}` : label,
+          }))}
+          onChange={(id) => {
+            if (id)
+              window.location.assign(
+                `/play/${encodeURIComponent(planId)}?player=${encodeURIComponent(id)}`,
+              );
+          }}
+        />
+      )}
+    </Dialog>
   );
 }

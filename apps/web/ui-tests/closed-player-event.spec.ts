@@ -113,11 +113,12 @@ for (const theme of ['dark', 'light'] as const) {
         });
       const path = `/${guest ? 'guest' : 'play'}/${PLAN_ID}?player=${player}`;
       await page.goto(path);
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       const finalCard = page.locator('article.ops-match').filter({ hasText: final.label });
       const recordedCard = page.locator('article.ops-match').filter({ hasText: recorded!.label });
-      const shortcut = page.getByRole('button', { name: /^View (current|next) match$/ });
+      const shortcut = page.locator('#my-matches').getByRole('button', { name: 'Report score' });
       await expect(finalCard).toContainText(`Playing now · ${station.name}`);
-      await expect(shortcut).toHaveText('View current match');
+      await expect(shortcut).toBeVisible();
       if (guest) await expect(recordedCard).toContainText('Different score awaiting TO review');
       const interrupted = page.getByText(
         'Live updates interrupted. Scores shown may be out of date.',
@@ -163,8 +164,10 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(recordedCard.getByRole('button', { name: /report|submit|flag/i })).toHaveCount(
         0,
       );
+      await page.getByRole('tab', { name: 'Pools', exact: true }).click();
       await expect(page.getByRole('columnheader', { name: 'No result' })).toBeVisible();
 
+      await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
       await page.getByRole('button', { name: 'Full draw & bracket standings' }).press('Enter');
       const finalDraw = page.locator(`[data-match-id="${final.id}"]`);
       await expect(finalDraw).toHaveAccessibleName(/No result recorded/);
@@ -184,13 +187,13 @@ for (const theme of ['dark', 'light'] as const) {
       });
       await expect(byePath).toContainText('advanced automatically');
       await expect(byePath).not.toContainText('vs Bye');
+      await page.getByRole('tab', { name: 'Results', exact: true }).click();
       const recordedResult = page
         .getByRole('region', { name: 'Results', exact: true })
         .getByRole('article')
         .filter({ hasText: recorded!.player2Name! });
       await expect(recordedResult.locator('.event-match-meta')).toContainText(recorded!.label);
-      await page.getByRole('link', { name: 'Pool schedule', exact: true }).press('Enter');
-      await expect(page).toHaveURL(/#what-next$/);
+      await page.getByRole('tab', { name: 'Pools', exact: true }).click();
       const schedule = page.getByRole('region', { name: 'Pool schedule', exact: true });
       await schedule
         .getByRole('button', { name: 'Pool schedule history', exact: true })
@@ -216,6 +219,7 @@ for (const theme of ['dark', 'light'] as const) {
       await page.evaluate(() => scrollTo(0, 0));
       await page.screenshot({ path: testInfo.outputPath('closed-player-hub.png'), fullPage: true });
 
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       await page.getByRole('button', { name: 'Match filters' }).press('Enter');
       const view = page.getByRole('combobox', { name: 'Match view' });
       await chooseOption(view, 'queue');

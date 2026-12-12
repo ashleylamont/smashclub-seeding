@@ -101,10 +101,35 @@ it('keeps aged native passes usable, private, idempotent and revocable independe
     score2: 0,
   };
   const result = await guest.eventOps.guests.submit(input);
-  expect(result.status).toBe('pending');
+  expect(result).toMatchObject({ status: 'approved', isDispute: false });
   expect(await guest.eventOps.guests.submit(input)).toEqual(result);
   const own = await guest.eventOps.guests.matches(pass);
   expect(own.reports).toHaveLength(1);
+  const recorded = own.matches.find((item) => item.id === match.id)!;
+  expect(recorded).toMatchObject({ status: 'complete', score1: 2, score2: 0 });
+  for (const expectedRevision of [match.revision, recorded.revision]) {
+    await expect(
+      guest.eventOps.guests.submit({
+        ...input,
+        requestId: `second-${expectedRevision}`,
+        expectedRevision,
+        score1: 0,
+        score2: 2,
+      }),
+    ).rejects.toThrow(/already recorded/);
+  }
+  expect((await guest.eventOps.guests.matches(pass)).reports).toHaveLength(1);
+  await caller().eventOps.reportScore({
+    matchId: match.id,
+    expectedRevision: recorded.revision,
+    requestId: 'correct',
+    score1: 0,
+    score2: 2,
+    outcome: 'played',
+  });
+  expect(
+    (await guest.eventOps.guests.matches(pass)).matches.find((item) => item.id === match.id),
+  ).toMatchObject({ score1: 0, score2: 2 });
   expect(JSON.stringify(await guest.eventOps.snapshot({ planId: pass.planId }))).not.toContain(
     pass.sessionToken,
   );

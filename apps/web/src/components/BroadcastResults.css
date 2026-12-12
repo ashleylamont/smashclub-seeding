@@ -6,6 +6,11 @@
   grid-template-rows: 27% minmax(0, 1fr);
   overflow: hidden;
 }
+.broadcast-results:has(.broadcast-result-stage:empty) > .broadcast-recent {
+  grid-row: 1 / -1;
+  border: none;
+  font-size: clamp(10px, min(1vw, 1.8vh), 22px);
+}
 .broadcast-recent {
   display: flex;
   align-items: center;
@@ -13,7 +18,7 @@
   min-width: 0;
   overflow: hidden;
   border-bottom: 1px solid var(--event-rule);
-  font-size: clamp(8px, 0.64vw, 14px);
+  font: 500 clamp(9px, min(0.78vw, 1.4vh), 16px) var(--font-body);
   white-space: nowrap;
   line-height: 1.2;
 }
@@ -35,38 +40,6 @@
   position: relative;
   overflow: hidden;
 }
-.broadcast-floor {
-  display: flex;
-  align-items: center;
-  gap: 1.6vw;
-  height: 100%;
-  min-width: 0;
-}
-.broadcast-floor > span {
-  background: var(--event-red);
-  color: var(--event-ink);
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0 1vw;
-  font-size: clamp(7px, 0.48vw, 11px);
-  line-height: 1.2;
-  flex-shrink: 0;
-}
-.broadcast-floor > span strong {
-  font-family: 'Oswald', Impact, sans-serif;
-  font-size: clamp(17px, 1.6vw, 32px);
-}
-.broadcast-floor p {
-  font-size: clamp(10px, 0.85vw, 19px);
-  line-height: 1.4;
-  margin: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
 .broadcast-result-flash {
   display: flex;
   align-items: center;
@@ -77,13 +50,8 @@
   color: var(--event-ink);
   padding: 0 1vw;
   box-sizing: border-box;
-  animation: result-arrive 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: result-arrive 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
   overflow: hidden;
-}
-.broadcast-result-stamp {
-  font-size: clamp(28px, 3vw, 62px);
-  line-height: 1;
-  animation: result-star 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .broadcast-result-label {
   border-right: 2px solid currentColor;
@@ -112,7 +80,6 @@
 .broadcast-result-copy strong {
   font-family: 'Oswald', Impact, sans-serif;
   font-size: clamp(19px, 2vw, 44px);
-  text-transform: uppercase;
   line-height: 1.12;
   white-space: nowrap;
   overflow: hidden;
@@ -122,22 +89,13 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-transform: uppercase;
-}
-.broadcast-result-bars {
-  font-family: 'Oswald', Impact, sans-serif;
-  font-size: clamp(22px, 3vw, 60px);
-  font-style: italic;
-  letter-spacing: -0.1em;
-  opacity: 0.6;
-  flex-shrink: 0;
 }
 .broadcast-result-flash.is-correction {
   background: var(--event-orange);
 }
 @keyframes result-arrive {
   from {
-    transform: translateX(4vw);
+    transform: translateY(20%);
     opacity: 0;
   }
   to {
@@ -145,17 +103,37 @@
     opacity: 1;
   }
 }
-@keyframes result-star {
-  from {
-    transform: rotate(-120deg) scale(0.45);
-  }
-  to {
-    transform: rotate(0) scale(1);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .broadcast-result-flash,
-  .broadcast-result-stamp {
+  .broadcast-result-flash {
     animation: none;
   }
+}
+
+/* While a result is on screen, use the ticker's space for long team names. */
+.event-overlay .broadcast-footer .broadcast-results:has(.broadcast-result-flash) {
+  grid-template-rows: minmax(0, 1fr);
+}
+.event-overlay .broadcast-footer .broadcast-results:has(.broadcast-result-flash) .broadcast-recent {
+  display: none;
+}
+.broadcast-result-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1vw;
+}
+.broadcast-result-score > span:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+}
+.broadcast-result-score > span:not(:nth-child(2)) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  font-size: clamp(11px, min(1.4vw, 2.25vh), 30px);
+}
+.broadcast-result-score > span:first-child {
+  text-align: end;
 }

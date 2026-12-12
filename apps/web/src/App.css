@@ -1,12 +1,3 @@
-/*
- * App shell + shared primitives (buttons, tags, panels, tables), in the arcade
- * CRT language: square edges, hairline rules, no shadows, no gradients, and the
- * condensed display face for anything that acts as a label.
- *
- * Containers earn their border. A panel is a rule-bounded region on the page
- * field, not a raised card — so panels never nest inside other panels.
- */
-
 .app-shell {
   display: flex;
   flex-direction: column;
@@ -43,10 +34,11 @@
 .app-nav {
   display: flex;
   align-items: stretch;
+  min-height: 56px;
   gap: var(--s5);
-  padding: 0 var(--s5);
-  border-bottom: 2px solid var(--border-strong);
-  background: var(--bg);
+  padding-inline: max(var(--s3), (100% - var(--content-width)) / 2);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
   position: sticky;
   top: 0;
   z-index: 50;
@@ -81,29 +73,40 @@
 .app-nav .nav-link {
   display: flex;
   align-items: center;
+  position: relative;
   padding: var(--s3);
-  font-family: var(--display);
-  font-size: var(--fs-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  white-space: nowrap;
+  font: 600 var(--fs-sm)/var(--line-body) var(--sans);
   color: var(--text);
-  /* Reserve the underline's space so the active state does not shift text. */
-  border-bottom: 2px solid transparent;
-  margin-bottom: -2px;
+}
+
+.app-nav .nav-link::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--s3) 0;
+  height: var(--s1);
+  background: currentColor;
+  transform: skewX(-24deg) scaleX(0);
 }
 
 .app-nav .nav-link:hover {
   color: var(--text-h);
 }
-
 .app-nav .nav-link.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-  font-weight: 600;
+  color: var(--highlight);
+}
+.app-nav .nav-link.active::after {
+  transform: skewX(-24deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-nav .nav-link::after {
+    transition: transform var(--duration-panel) var(--ease-out);
+  }
 }
 
 .app-nav .nav-right {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: var(--s2);
   /* Owns the push to the right edge, so it still sits there once the links
@@ -111,31 +114,14 @@
   margin-left: auto;
 }
 
-/* Glyph then word, so it reads at a glance and still says which mode it is in.
-   The word is dropped on narrow screens; the accessible name keeps both. */
-.theme-toggle {
-  gap: var(--s2);
-  /* The glyph is the whole control once the word is gone, so it is set at body
-     size rather than at the button's condensed label size. */
-  font-size: var(--fs-md);
-  line-height: 1;
-}
-
-.theme-toggle .theme-toggle-label {
-  font-size: var(--fs-xs);
-}
-
 .user-chip {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  padding: var(--s1) var(--s2);
-  border: 1px solid var(--border-strong);
+  min-height: var(--touch-target);
+  padding-inline: var(--s2);
   color: var(--text-h);
-  font-family: var(--display);
-  font-size: var(--fs-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font: 600 var(--fs-sm)/var(--line-body) var(--sans);
   /* A long display name must not push the sign-out button off the bar. */
   min-width: 0;
 }
@@ -148,11 +134,11 @@
 }
 
 .user-chip:hover {
-  border-color: var(--accent);
   color: var(--accent);
 }
 
 .user-chip .avatar {
+  border-radius: var(--r-pill);
   width: 22px;
   height: 22px;
   object-fit: cover;
@@ -160,6 +146,7 @@
 }
 
 .user-chip .avatar-fallback {
+  border-radius: var(--r-pill);
   width: 22px;
   height: 22px;
   background: var(--accent);
@@ -188,8 +175,8 @@
 
 .app-footer {
   border-top: 1px solid var(--border);
-  padding: var(--s1) var(--s5);
-  padding-bottom: calc(var(--s1) + env(safe-area-inset-bottom));
+  padding: var(--s3) var(--s5) calc(var(--s3) + env(safe-area-inset-bottom));
+  background: var(--bg-elev);
   font-family: var(--mono);
   font-size: var(--fs-xs);
   color: var(--text-soft);
@@ -231,42 +218,65 @@
   text-decoration-color: currentColor;
 }
 
-/* ── panels ─────────────────────────────────────────────────────────
-   A bounded region, flat on the field. `.card` keeps its name because it is
-   used throughout the app, but it is no longer card-like. */
-
 /* ── generic data table ─────────────────────────────────────────────
    Hairline horizontal rules only. No vertical rules and no zebra fill: the
    monospaced figures already line up into columns. */
 
 .data-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--r3);
+  background: var(--bg-elev);
   font-size: var(--fs-sm);
 }
 
 .data-table th {
-  color: var(--text-soft);
-  padding: var(--s2) var(--s3) 6px;
+  color: var(--text-h);
+  padding: var(--s3);
   text-align: left;
-  font-family: var(--display);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  border-bottom: 2px solid var(--border-strong);
+  font: 700 var(--fs-label)/var(--line-body) var(--sans);
+  border-bottom: 1px solid var(--border);
   white-space: nowrap;
-  background: var(--bg);
+  background: var(--surface-2);
+}
+
+.data-table thead tr:first-child th:first-child {
+  border-start-start-radius: var(--r3);
+}
+.data-table thead tr:first-child th:last-child {
+  border-start-end-radius: var(--r3);
+}
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.data-table tbody tr:last-child td:first-child {
+  border-end-start-radius: var(--r3);
+}
+.data-table tbody tr:last-child td:last-child {
+  border-end-end-radius: var(--r3);
 }
 
 .data-table td {
-  padding: 5px var(--s3);
+  padding: var(--s2) var(--s3);
   border-bottom: 1px solid var(--border);
   color: var(--text);
 }
 
-.data-table tbody tr:hover {
+.data-table tbody tr:is(:hover, :focus-within) td {
   background: var(--surface-hover);
+}
+
+.data-table td > a:not(.btn) {
+  color: var(--text-h);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 0.2em;
+}
+.data-table td > a:not(.btn):hover {
+  color: var(--action);
+  text-decoration-color: currentColor;
 }
 
 /* Numeric columns are opted in by the markup with `.num`. */
@@ -343,7 +353,6 @@
   flex-wrap: wrap;
   margin-bottom: var(--s4);
   padding-bottom: var(--s2);
-  border-bottom: 2px solid var(--border-strong);
 }
 
 .page-header h1 {
@@ -357,9 +366,7 @@
 
 .section > h2,
 .section > h3 {
-  margin-bottom: var(--s3);
-  padding-bottom: var(--s2);
-  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--s4);
 }
 
 /*
@@ -369,13 +376,12 @@
  * pointer the targets grow towards the 44px guidance while the type stays as
  * it is, so the screens keep their rhythm and stop mis-firing.
  */
-@media (pointer: coarse) {
-  .app-nav .nav-link {
-    min-height: 44px;
-  }
-
-  .user-chip {
-    min-height: 34px;
+@media (pointer: coarse), (max-width: 560px) {
+  .app-nav .nav-link,
+  .app-nav .user-chip {
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+    justify-content: center;
   }
 }
 
@@ -386,7 +392,7 @@
     padding: 0 var(--s3);
   }
   .app-nav .logo {
-    padding: var(--s2) 0;
+    padding: var(--s3) 0;
   }
   /*
    * The links belong on their own row here, and the rule that used to say so
@@ -405,9 +411,18 @@
     margin-top: -1px;
   }
   .app-nav .nav-link {
-    padding: var(--s2) var(--s3) var(--s2) 0;
-    margin-right: var(--s3);
-    font-size: var(--fs-sm);
+    padding: var(--s2) 0;
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+  .app-nav .nav-links {
+    gap: var(--s2);
+  }
+  .app-nav .nav-link::after {
+    inset-inline: 10%;
+  }
+  .app-nav .nav-right {
+    gap: 0;
   }
   .app-main {
     max-width: calc(100% - var(--s4));
@@ -432,6 +447,12 @@
   /* The toggle's label is already `aria-hidden`; its button carries a full
      accessible name of its own. */
   .theme-toggle .theme-toggle-label {
+    display: none;
+  }
+}
+
+@media (max-width: 369px) {
+  .nav-right .session-label {
     display: none;
   }
 }

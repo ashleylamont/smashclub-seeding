@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { captureBaseline, decide, hash, reduceDecision, stableId } from '../src/tournament/domain';
@@ -193,6 +194,7 @@ describe('opted-in automatic pool orders', () => {
   });
 
   it('suspends a manual order only for current pending reports and restores it when rejected', () => {
+    historicalReports();
     let state = rule(tied());
     const ruling = state.pools[0]!.orderDecision;
     state = apply(state, score(state.matches[0]!, true), false);
@@ -216,6 +218,7 @@ describe('opted-in automatic pool orders', () => {
   });
 
   it('waits for TO approval, then recomputes only the official reviewed result', () => {
+    historicalReports();
     let state = initial();
     state.settings.scoreReportingMode = 'to_review';
     const pool = state.pools[0]!;
@@ -233,6 +236,7 @@ describe('opted-in automatic pool orders', () => {
   });
 
   it('replaces a suspended automatic order only when a conflicting report becomes official', () => {
+    historicalReports();
     let state = initial();
     state = complete(state, state.pools[0]!.id);
     const original = state.pools[0]!.orderDecision!;

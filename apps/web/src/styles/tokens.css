@@ -1,24 +1,7 @@
 /*
- * Design tokens — arcade CRT.
- *
- * A dark field with hard edges, a condensed scoreboard face, and one saturated
- * red accent. Deliberately not a stack of rounded cards: hierarchy comes from
- * type weight, density and hairline rules, so there are no decorative gradients
- * and no drop shadows anywhere in the app.
- *
- * Light mode is a printed-results variant of the same structure — same square
- * edges and same grid, ink on paper — rather than an inversion of the dark
- * palette, since a bright-on-black scheme cannot simply be flipped.
- *
- * ── one red, on purpose ──
- * The accent red and the negative state (losses, down-deltas) are the SAME red.
- * Two different reds in one interface cannot be told apart: searching for a
- * second red that separates from the accent pushed it into purple, which does
- * not read as a loss. So there is exactly one red, it means "brand" and "down",
- * green means "up", and negatives always carry a non-colour cue as well — the
- * ▲/▼ glyph, the sign on the number, the W/L letter, or pip height. Red↔green is
- * the one pair no hue choice can fix; it is precisely the axis protanopes and
- * deuteranopes lose, which is why nothing depends on it alone.
+ * Shared type, space and colour tokens. The screen palette follows the
+ * browser's resolved colour scheme, including explicit light and dark modes.
+ * Standalone displays and print use the base palette.
  *
  * The league ramp is a cool single-hue sequential ramp, deliberately away from
  * the warm accent/negative/caution family, and validated as a ramp (monotone
@@ -115,7 +98,8 @@
   --s6: 32px;
   --s7: 48px;
 
-  /* Square everything. Radii stay as tokens so nothing has to hardcode 0. */
+  /* Straight edges for print and standalone displays. */
+  --r-meter: 0px;
   --r1: 0px;
   --r2: 0px;
   --r3: 0px;
@@ -126,6 +110,7 @@
   --mono: 'JetBrains Mono', ui-monospace, 'DejaVu Sans Mono', monospace;
 
   --fs-xs: 11px;
+  --fs-label: 12px;
   --fs-sm: 13px;
   --fs-md: 15px;
   --fs-lg: 19px;
@@ -141,6 +126,9 @@
   --line-body: 1.5;
   --line-heading: 1.15;
   --duration-fast: 120ms;
+  --duration-panel: 180ms;
+  --ease-out: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --ease-toggle: cubic-bezier(0.4, 0, 0.2, 1);
   --z-navigation: 50;
   --z-help: 160;
   --z-dialog: 200;
@@ -148,7 +136,7 @@
   --font-body: var(--sans);
   --font-heading: var(--display);
   --font-number: var(--mono);
-  --color-action: var(--accent);
+  --color-action: var(--action, var(--accent));
   --color-danger: var(--bad);
   --color-success: var(--good);
   --color-warning: var(--warn);
@@ -285,4 +273,46 @@
   --series-7: #4c3bab;
   --series-8: #e24948;
   --chart-grid: #d2cec0;
+}
+
+/* Apply the field to the initial document and the mounted app, including portals.
+   Standalone displays and print retain their own palettes. */
+@media screen {
+  :root:has(#root:empty, .app-shell):not(:has(body[data-venue])) {
+    --r1: 4px;
+    --r2: 6px;
+    --r3: 10px;
+    --r-pill: 999px;
+    --action-fill: light-dark(#ffc451, #ffd070);
+    --action-ink: #241905;
+    --action-hover: #ffdf93;
+    --action-tint: light-dark(#ffedc9, #382f24);
+    --key-edge: inset 0 1px rgb(255 255 255 / 12%), inset 0 -3px rgb(12 12 22 / 19%);
+    --pressed: inset 0 2px rgb(0 17 15 / 26%);
+    --scrim: rgb(5 6 15 / 72%);
+    --depth: 0 var(--s3) var(--s6) rgb(0 17 15 / 24%);
+    --meter-fill: var(--action-fill);
+    --bg: light-dark(#f5f2e9, #101116);
+    --bg-elev: light-dark(#fffdf8, #171920);
+    --surface: light-dark(#fffefb, #1d2029);
+    --surface-2: light-dark(#efede7, #282d38);
+    --surface-hover: light-dark(#e9e6df, #303541);
+    --border: light-dark(#d0cdc4, #393e4b);
+    --border-strong: light-dark(#7c786f, #858b9c);
+    --text-h: light-dark(#1e1e25, #fff7e9);
+    --text: light-dark(#353641, #e0e2eb);
+    --text-soft: light-dark(#545461, #b5bac9);
+    --accent: light-dark(#ac1737, #ff8188);
+    --accent-strong: light-dark(#801433, #ffacaa);
+    --accent-bg: light-dark(#fae4e4, #44212b);
+    --accent-border: light-dark(#b4455e, #da6579);
+    --accent-contrast: light-dark(#fffaf0, #350a15);
+    --bad: var(--accent);
+    --live: var(--accent);
+    --good: light-dark(#14633e, #76daac);
+    --warn: light-dark(#89430a, #ffaf70);
+    --highlight: light-dark(#834809, #ffcf75);
+    --action: light-dark(#774007, #ffd070);
+    --focus-ring: light-dark(#4b48ad, #abbeff);
+  }
 }

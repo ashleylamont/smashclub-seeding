@@ -263,7 +263,8 @@ export function publicSettings(state: TournamentState) {
   return {
     published: value.published,
     playerReports: value.playerReports,
-    scoreReportingMode: value.scoreReportingMode,
+    // Retain historical policy facts for replay, expose the current write contract.
+    scoreReportingMode: 'first_report' as const,
     capacity: value.capacity,
     resourceRevision: value.resourceRevision,
     reportingRevision: value.reportingRevision,

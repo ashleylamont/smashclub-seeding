@@ -31,3 +31,20 @@ export function describeEmptyMatchDesk(data: Overview, visibleMatchCount: number
   // The match desk already gives the bracket preparation state before play.
   return data.plan.softLockedAt ? 'No matches in this draw.' : undefined;
 }
+
+export function finalizationMessage(data: Overview) {
+  const status = data.finalization;
+  if (data.plan.structureOptions?.pipeline?.qualification.kind === 'ladder') {
+    if (data.plan.drawPaused) return 'Resume the ladder draw before publishing results.';
+    if (
+      status?.kind === 'unfinished_matches' &&
+      data.matches.some((match) => match.id === status.matchId && match.stage === 'group')
+    )
+      return 'Finish the remaining ladder matches before publishing results.';
+  }
+  if (data.plan.drawPaused)
+    return isKnockout(data.plan.structure)
+      ? 'Resume the knockout draw before publishing results.'
+      : 'Resume the pool draw before publishing results.';
+  return status?.kind === 'ready' ? undefined : status?.message;
+}

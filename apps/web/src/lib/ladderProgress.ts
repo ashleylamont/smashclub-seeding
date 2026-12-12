@@ -110,6 +110,7 @@ export type LadderRow = {
   place: number;
   id?: string;
   opponentId?: string;
+  live?: 'Playing';
   result?: string;
   reviewPending?: boolean;
   withdrawn?: boolean;
@@ -130,7 +131,10 @@ function perspective(
   return { ...result, ...(reviewPending && { reviewPending: true }) };
 }
 
-function recordedPerspective(match: LiveMatch, id: string): Pick<LadderRow, 'result' | 'state'> {
+export function recordedPerspective(
+  match: LiveMatch,
+  id: string,
+): Pick<LadderRow, 'result' | 'state'> {
   if (match.outcome === 'bye') return { result: 'Bye', state: 'neutral' };
   if (match.outcome === 'forfeit')
     return {
@@ -217,6 +221,9 @@ export function ladderRoundColumns(
             ...(final && finalRows.get(id)?.withdrawn && { withdrawn: true }),
             id,
             opponentId,
+            ...(match?.status === 'playing' && {
+              live: 'Playing' as const,
+            }),
             ...(match
               ? perspective(match, id)
               : {
@@ -303,4 +310,22 @@ export function previewLadderBracket(group: LadderFinalGroup) {
     labels,
     sideLabels: new Map(tree.map((m) => [m.id, m.sides.map(sideLabel) as [string, string]])),
   };
+}
+
+const ordinals = new Intl.PluralRules('en', { type: 'ordinal' });
+function ordinal(rank: number) {
+  const suffix = { one: 'st', two: 'nd', few: 'rd', other: 'th', many: 'th', zero: 'th' }[
+    ordinals.select(rank)
+  ];
+  return rank + suffix;
+}
+
+// eliminationStandings awards every placement winner the opening losers' rank.
+// The other half share the rank immediately following that tied group.
+export function placementStakes(entrants: number, sets: number, start = 1) {
+  if (!sets || entrants !== 4 * sets) return;
+  const first = start + entrants / 2;
+  return sets > 1
+    ? `Winners tie for ${ordinal(first)} · Losers tie for ${ordinal(first + sets)}`
+    : `${ordinal(first)} / ${ordinal(first + sets)} place`;
 }

@@ -1,0 +1,274 @@
+.nemesis-mark:has(.smashmas-hat) {
+  overflow: visible;
+}
+.smashmas-lights {
+  pointer-events: none;
+  flex-shrink: 0;
+  height: 14px;
+  background: url('./lights.svg') repeat-x center top / auto 100%;
+}
+.broadcast-intermission[data-smashmas] {
+  background:
+    radial-gradient(ellipse at top left, #103931, transparent 46%),
+    radial-gradient(ellipse at bottom right, #3b1021, transparent 48%), var(--event-ink);
+}
+.broadcast-intermission[data-smashmas] .intermission-heading {
+  border-color: #ffce59;
+}
+.app-nav .logo .nemesis-mark:has(.smashmas-hat) {
+  transform: translateY(4px);
+}
+.broadcast-intermission .smashmas-lights {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2.6vh;
+}
+.smashmas-holly {
+  width: 1.6em;
+  vertical-align: middle;
+  margin-inline: var(--s1);
+}
+[data-smashmas] .rankings-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.smashmas-tree {
+  display: flex;
+  align-items: end;
+  margin-bottom: var(--s2);
+}
+.smashmas-tree svg {
+  display: block;
+  width: 100%;
+}
+.smashmas-tree button:first-child {
+  width: 70px;
+}
+.smashmas-tree button:nth-child(2) {
+  width: 44px;
+}
+.tree-lights {
+  opacity: 0.65;
+}
+[aria-pressed='true'] .tree-lights {
+  opacity: 1;
+  filter: drop-shadow(0 0 3px #ffdb62);
+}
+[data-smashmas] .rank-1 {
+  position: relative;
+}
+[data-smashmas] .rank-1::before {
+  content: '';
+  position: absolute;
+  right: 0.61em;
+  top: 0;
+  width: 0.39em;
+  aspect-ratio: 1;
+  background: #efae21;
+  clip-path: polygon(
+    50% 0,
+    65% 32%,
+    100% 38%,
+    74% 64%,
+    81% 100%,
+    50% 82%,
+    19% 100%,
+    26% 64%,
+    0 38%,
+    35% 32%
+  );
+}
+.smashmas-snow {
+  display: none;
+}
+@media (max-width: 860px) {
+  .smashmas-tree button:first-child {
+    width: 50px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [aria-pressed='false'] .tree-lights {
+    animation: smashmas-flicker 6s infinite;
+  }
+  .smashmas-snow {
+    display: block;
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    z-index: 1;
+    mask-image: linear-gradient(to right, black, transparent 20% 80%, black);
+  }
+  .smashmas-snow i {
+    position: absolute;
+    top: -8px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--text-h);
+    opacity: 0.38;
+    animation: smashmas-fall 11s linear infinite;
+  }
+  .smashmas-snow i:nth-child(odd) {
+    width: 3px;
+    height: 3px;
+    animation-duration: 15s;
+  }
+  .smashmas-sleigh {
+    position: absolute;
+    top: calc(var(--nav-h) + var(--s1));
+    width: 64px;
+    animation: smashmas-delivery 3s linear both;
+  }
+  .smashmas-snow.blizzard {
+    mask-image: none;
+    animation: smashmas-fade 3.2s both;
+  }
+  .smashmas-snow.blizzard i {
+    animation-duration: 2s;
+  }
+}
+@keyframes smashmas-delivery {
+  from {
+    transform: translateX(-100%);
+  }
+  45% {
+    transform: translate(44vw, 12px) rotate(-8deg);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+@keyframes smashmas-flicker {
+  0%,
+  70%,
+  88%,
+  100% {
+    opacity: 0.65;
+  }
+  78%,
+  94% {
+    opacity: 1;
+  }
+}
+@keyframes smashmas-fall {
+  50% {
+    transform: translate(22px, 50vh);
+  }
+  100% {
+    transform: translate(-14px, 102vh);
+  }
+}
+@keyframes smashmas-fade {
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.smashmas-cheer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+  font: 600 var(--fs-sm)/var(--line-body) var(--sans);
+  color: var(--highlight);
+}
+.smashmas-cheer strong {
+  color: var(--text-h);
+}
+.cracker-slip {
+  display: grid;
+  gap: var(--s2);
+  justify-items: center;
+  text-align: center;
+  padding: var(--s4) 0 var(--s5);
+}
+.cracker-slip svg {
+  width: min(100%, 264px);
+  margin-bottom: var(--s2);
+}
+.cracker-slip strong {
+  font-size: var(--fs-lg);
+  color: var(--text-h);
+  text-wrap: balance;
+}
+.cracker-slip p {
+  text-wrap: balance;
+}
+.cracker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding-top: var(--s4);
+}
+.cracker-actions .num {
+  color: var(--highlight);
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-nav .logo:is(:hover, :focus-visible) .smashmas-hat,
+  .smashmas-tree button:nth-child(2):is(:hover, :focus-visible) svg {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: smashmas-tip 420ms ease-out;
+  }
+  @keyframes smashmas-tip {
+    32% {
+      rotate: -9deg;
+    }
+    65% {
+      rotate: 5deg;
+    }
+  }
+
+  /* Light the bulbs in sequence on a visit to the club mark. The strand
+     stays in place and the broadcast version stays still. */
+  .app-nav:has(.logo:is(:hover, :focus-visible)) + .smashmas-lights::after {
+    content: '';
+    display: block;
+    height: 100%;
+    background: inherit;
+    filter: brightness(1.6) drop-shadow(0 0 3px #ffcf75);
+    mask: linear-gradient(90deg, transparent, black, transparent) no-repeat;
+    mask-size: 22% 100%;
+    animation: smashmas-chase 950ms linear both;
+  }
+  @keyframes smashmas-chase {
+    from {
+      mask-position: -30% 0;
+    }
+    to {
+      mask-position: 130% 0;
+    }
+  }
+  .cracker-slip svg {
+    animation: cracker-pop 360ms ease-out;
+  }
+  @keyframes cracker-pop {
+    0% {
+      transform: scale(0.86) rotate(-4deg);
+    }
+    55% {
+      transform: scale(1.04) rotate(2deg);
+    }
+  }
+}
+
+@media print {
+  .smashmas-lights,
+  .smashmas-tree,
+  .smashmas-snow,
+  .smashmas-hat,
+  .smashmas-cheer,
+  .smashmas-holly,
+  [data-smashmas] .rank-1::before {
+    display: none;
+  }
+}

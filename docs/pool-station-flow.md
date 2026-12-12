@@ -21,20 +21,18 @@ Individual pool settings remain available. Batch changes validate the complete p
 
 ## Players run the pool
 
-New station plans for native events enable player starts and immediate score acceptance. Existing schedules retain their previous TO approval policy until explicitly changed. Both options are visible in the setup preview and can be controlled per pool.
-
-An event using **Approve unless disputed** follows that event-level policy instead of per-pool immediate acceptance; see [guest event night and score approval](guest-event-night.md#approve-unless-disputed).
+New station plans for native events enable player starts. Organisers can change that permission per pool. The first valid score counts immediately across all native pools. See [guest reporting](guest-event-night.md#reporting-scores).
 
 1. Open the pool’s player board or scan a guest QR code and choose a pool. A printed station sign opens the reporting page focused on that station. The pool selection stays in the URL for sharing.
 2. Find the station marked **Play next**. When both players are there, press **We’re here — start match** from the reporting page.
-3. Play the set and submit its final score. In a self-running pool with immediate acceptance enabled, that result is recorded immediately and the queue advances.
+3. Play the set and submit its final score. The result is recorded immediately and the queue advances.
 4. Follow **Play next** for the newly free station. No per-match TO start or approval is needed.
 
 Signed-in attendees do not need a player profile link. Guests need a valid event QR session. Both routes enforce the same event, pool, station, availability and revision checks. Only the current queued match can be started. Two devices cannot claim the same match or double-book a player/station. Starts and results record the actual signed-in account or guest session in the audit history.
 
 For pre-event printing, see [Permanent station QR signs](station-signs.md). New guest reporting setups use persistent invitations; check the invitation mode before printing signs for older events. Rotating invitations expire too soon for paper signs.
 
-TOs can still correct completed pool results. Existing safeguards prevent changing advancement once downstream finals have started. Forfeits, withdrawals and other exceptional decisions remain TO actions. If immediate acceptance is disabled, a submitted score waits for TO approval and the station remains occupied until approval.
+TOs can still correct completed pool results. Existing safeguards prevent changing advancement once downstream finals have started. Forfeits, withdrawals and other exceptional decisions remain TO actions.
 
 ## Understand the queue
 
@@ -48,7 +46,7 @@ Adding a late entrant to a completed pool with allocated stations reopens that p
 
 ## Compatibility and deployment
 
-The feature uses additive migration 0017: opt-in pool policy fields and guest attribution on match audits. Existing pools default to ordinary TO approval. Self-service match starts and automatic score acceptance are limited to native Nemesis pools; Challonge events can use the station allocation and projected queues while retaining their existing result workflow.
+The feature uses additive migration 0017: opt-in pool policy fields and guest attribution on match audits. Self-service match starts and automatic score acceptance are limited to native Nemesis pools; Challonge events can use the station allocation and projected queues while retaining their existing result workflow.
 
 No production data was changed during implementation. Unit/integration tests use migrated disposable databases; browser tests use synthetic local events. Real multi-connection PostgreSQL contention is guarded by the event-row transaction lock but is not simulated by PGlite’s single connection.
 

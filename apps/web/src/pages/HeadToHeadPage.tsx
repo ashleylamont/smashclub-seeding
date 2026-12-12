@@ -1,3 +1,4 @@
+import { Holly } from '../components/Smashmas';
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -122,7 +123,10 @@ export function HeadToHeadPage() {
       />
       <section className="card h2h-pickers" aria-label="Players to compare">
         <div className="h2h-picker">
-          <span className="muted">First player</span>
+          <span className="muted">
+            First player
+            <Holly />
+          </span>
           <PlayerPicker
             position="first"
             player={first}
@@ -131,7 +135,10 @@ export function HeadToHeadPage() {
           />
         </div>
         <div className="h2h-picker">
-          <span className="muted">Second player</span>
+          <span className="muted">
+            Second player
+            <Holly />
+          </span>
           <PlayerPicker
             position="second"
             player={second}

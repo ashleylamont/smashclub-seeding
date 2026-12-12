@@ -99,7 +99,7 @@ for (const theme of ['dark', 'light'] as const)
       await expect(schedule.getByText(/^Resting:/)).toHaveCount(5);
       await expect(schedule.getByRole('button')).toHaveCount(1);
 
-      await fixture.native.scrollIntoViewIfNeeded();
+      await fixture.native.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       await ready(page);
       await expect(fixture.native).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(

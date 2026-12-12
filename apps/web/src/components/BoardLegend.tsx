@@ -42,6 +42,13 @@ export function BoardLegend({ leagues }: Props) {
       <div className="board-legend-body">
         <dl className="legend-terms">
           <div className="legend-term">
+            <dt>Active rank</dt>
+            <dd>
+              Hide inactive excludes anyone who last played six months ago or earlier. Rank and
+              movement are recalculated among the remaining players.
+            </dd>
+          </div>
+          <div className="legend-term">
             <dt>
               <span className="legend-sample num legend-sample-rating">1684</span> Club rating
             </dt>
@@ -150,7 +157,7 @@ export function BoardLegend({ leagues }: Props) {
               ))}
             </ul>
             <p className="legend-leagues-note muted">
-              Each row carries its league on its left edge.
+              The dot beside each name shows the player’s league.
             </p>
           </div>
         )}

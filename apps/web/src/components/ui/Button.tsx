@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { Slot, Slottable } from '@radix-ui/react-slot';
 
 type Props = ComponentProps<'button'> & {
-  variant?: 'default' | 'primary' | 'danger' | 'plain';
+  variant?: 'default' | 'primary' | 'inverse' | 'danger' | 'plain';
   size?: 'default' | 'small';
   pending?: boolean;
   asChild?: boolean;

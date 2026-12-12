@@ -55,6 +55,7 @@ for (const width of [390, 1440]) {
         await route.fulfill({ json: batched ? [response] : response });
       });
       await page.goto(`/play/${PLAN_ID}${guest ? '#token=example-guest-invitation' : ''}`);
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       const card = page.locator(`[data-player-match-id="${match.id}"]`);
       const scores = card.getByRole('spinbutton');
       const submit = card.getByRole('button', { name: 'Submit score for TO approval' });
@@ -83,6 +84,7 @@ for (const width of [390, 1440]) {
       holdRecords = true;
       try {
         await page.reload();
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         await expect(card).toBeVisible();
         await expect.poll(storedKeys).toHaveLength(1);
         await expect(card.getByRole('button', { name: 'Edit characters (1)' })).toHaveCount(0);
@@ -149,6 +151,7 @@ test('a reloaded draft keeps its frozen revision, while a swapped pairing retire
   const fixture = await mockEvent(page, { role: 'player' });
   const match = fixture.snapshot.matches.find((row) => row.status === 'playing')!;
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   const card = page.locator(`[data-player-match-id="${match.id}"]`);
   const scores = card.getByRole('spinbutton');
   const submit = card.getByRole('button', { name: 'Submit score for TO approval' });
@@ -160,6 +163,7 @@ test('a reloaded draft keeps its frozen revision, while a swapped pairing retire
 
   match.revision++;
   await page.reload();
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(scores.nth(0)).toHaveValue('2');
   await expect(scores.nth(1)).toHaveValue('');
   await expect(submit).toBeDisabled();
@@ -176,6 +180,7 @@ test('a reloaded draft keeps its frozen revision, while a swapped pairing retire
     revision: match.revision + 1,
   });
   await page.reload();
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(scores.nth(0)).toHaveValue('0');
   await expect(scores.nth(1)).toHaveValue('0');
   await expect(card.getByRole('button', { name: 'Add characters (optional)' })).toBeVisible();

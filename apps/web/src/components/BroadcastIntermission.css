@@ -3,26 +3,38 @@
 .event-overlay.is-intermission .event-capture {
   display: none;
 }
+.event-overlay.is-intermission {
+  --intermission-qr-size: clamp(64px, min(12vw, 15vh), 168px);
+}
+/* The editable setup toggle must stay outside the QR's white quiet zone. */
+.event-overlay.is-intermission > .overlay-setup-toggle:not([data-preview]) {
+  right: calc(4vw + var(--intermission-qr-size) + var(--s3));
+}
 .broadcast-intermission {
   position: absolute;
   inset: 0;
   z-index: 1;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: clamp(var(--s3), 2.3vh, var(--s5));
-  padding: 4vh 4vw 3vh;
-  background: var(--event-ink);
+  gap: clamp(var(--s2), 1.6vh, var(--s4));
+  padding: 3vh 4vw;
+  background:
+    radial-gradient(ellipse at top left, #24283e, transparent 46%),
+    radial-gradient(ellipse at bottom right, #321924, transparent 48%), var(--event-ink);
   color: var(--event-bone);
   font-family: var(--font-body);
   font-size: clamp(var(--fs-md), min(1.7vw, 3.15vh), 32px);
   line-height: 1.22;
 }
+.broadcast-intermission:not(:has(> .intermission-footer)) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
 .intermission-heading {
   display: flex;
   align-items: center;
   gap: var(--s5);
-  border-bottom: 2px solid var(--event-red);
-  padding-bottom: var(--s4);
+  border-bottom: 1px solid var(--event-orange);
+  padding-bottom: 1vh;
 }
 .broadcast-intermission .intermission-heading > svg {
   width: clamp(32px, 4vw, 72px);
@@ -34,7 +46,9 @@
   flex: 1;
   min-width: 0;
 }
-.intermission-heading h1 {
+.broadcast-intermission .intermission-heading h1 {
+  text-transform: none;
+  letter-spacing: -0.02em;
   font-size: clamp(24px, min(3.2vw, 5.8vh), 60px);
   line-height: 1.1;
   margin: 0;
@@ -51,18 +65,34 @@
   color: var(--event-orange);
 }
 .intermission-heading .broadcast-guest-pass {
+  grid-template-columns: auto auto;
+  grid-template-rows: 1fr 1fr;
+  gap: 0 var(--s3);
+  align-items: end;
   margin: 0;
   padding: 0;
   border: 0;
 }
 .intermission-heading .broadcast-guest-pass .guest-qr {
-  width: clamp(64px, min(12vw, 15vh), 168px) !important;
+  grid-column: 2;
+  grid-row: 1 / -1;
+  width: var(--intermission-qr-size) !important;
 }
 .intermission-heading .broadcast-guest-heading {
-  justify-content: center;
+  justify-content: end;
+}
+.intermission-heading .broadcast-guest-pass:not(:has(p)) .broadcast-guest-heading {
+  grid-row: 1 / -1;
+  align-self: center;
+}
+.intermission-heading .broadcast-guest-pass p {
+  align-self: start;
+  justify-self: end;
+  font-size: 0.6em;
 }
 .intermission-heading .broadcast-guest-heading strong {
-  color: var(--event-orange);
+  color: var(--event-bone);
+  font-size: 0.88em;
 }
 .intermission-heading .broadcast-guest-heading > span {
   display: none;
@@ -146,49 +176,100 @@
 .intermission-standings .intermission-official-winner {
   color: var(--event-orange);
 }
+.intermission-ladder {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100%;
+}
+.intermission-ladder .intermission-section-heading {
+  margin-bottom: var(--s1);
+}
+.intermission-ladder .intermission-set-count {
+  color: var(--event-orange);
+  font: 600 1.15em var(--font-heading);
+  text-transform: uppercase;
+}
 .intermission-ladder-caption {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: var(--s4);
   margin: 0 0 var(--s3);
   color: var(--event-muted);
   font-size: 0.8em;
 }
+/* Align places across columns even when a long alias needs an extra line. */
 .intermission-ladder-grid {
   display: grid;
-  gap: clamp(var(--s2), 1.5vw, var(--s5));
+  column-gap: clamp(var(--s2), 1.5vw, var(--s5));
 }
 .intermission-ladder-grid ol {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--event-rule);
 }
 .intermission-ladder-grid li {
   display: grid;
-  grid-template-columns: 2.5ch minmax(0, 1fr) auto;
-  align-items: baseline;
+  grid-template-columns: 1.8em minmax(0, 1fr) auto;
+  align-items: center;
   gap: var(--s2);
-  padding: clamp(2px, 0.6vh, var(--s2)) var(--s2);
-  font-size: clamp(var(--fs-xs), min(1.55vw, 2.4vh), 28px);
+  padding-block: 1px;
+  padding-inline-end: var(--s2);
+  font-size: clamp(var(--fs-xs), min(1.55vw, 2.7vh), 31px);
   line-height: 1.16;
 }
 .intermission-ladder-grid li:nth-child(odd) {
-  background: color-mix(in srgb, var(--event-bone) 5%, var(--event-ink));
+  background: color-mix(in srgb, var(--event-bone) 6%, transparent);
 }
 .intermission-ladder-grid b {
-  color: var(--event-orange);
+  text-align: center;
+  color: var(--event-muted);
   font-family: var(--font-number);
+  font-size: 0.94em;
+}
+.intermission-ladder-grid [data-rank='1'] {
+  --place-color: #ffcf65;
+}
+.intermission-ladder-grid [data-rank='2'] {
+  --place-color: #d3deed;
+}
+.intermission-ladder-grid [data-rank='3'] {
+  --place-color: #f2ac85;
+}
+.intermission-ladder-grid li:is([data-rank='1'], [data-rank='2'], [data-rank='3']) {
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--place-color) 16%, transparent),
+    transparent
+  );
+  b {
+    background: var(--place-color);
+    color: var(--event-ink);
+    padding-block: 0.09em;
+    clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%);
+  }
 }
 .intermission-ladder-name {
+  font-weight: 600;
+}
+.intermission-ladder-name > span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+.intermission-ladder-name:has(small) > span {
+  -webkit-line-clamp: 1;
+}
 .intermission-ladder-score {
   grid-column: 3;
   color: var(--event-muted);
   font-family: var(--font-number);
-  font-size: max(var(--fs-xs), 0.86em);
+  font-size: max(var(--fs-xs), 0.9em);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -332,10 +413,6 @@
 .intermission-navigation {
   justify-content: space-between;
 }
-.intermission-announcement {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
 .intermission-pagination {
   font-family: var(--font-number);
   font-weight: 700;
@@ -376,9 +453,16 @@
     padding: var(--s4);
     gap: var(--s3);
   }
-  .intermission-heading > span,
-  .intermission-heading:has(.broadcast-guest-pass) > svg {
+  .intermission-heading > span {
+    font-size: var(--fs-sm);
+  }
+  .intermission-heading:has(.broadcast-guest-pass) > svg,
+  .intermission-heading .broadcast-guest-pass .broadcast-guest-heading,
+  .intermission-heading .broadcast-guest-pass p {
     display: none;
+  }
+  .intermission-heading .broadcast-guest-pass {
+    gap: 0;
   }
   .intermission-heading:has(.broadcast-guest-pass) {
     gap: var(--s3);

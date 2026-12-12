@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { buildRoundRobin } from '@smashclub/tournament-formats';
 import { describe, expect, it } from 'vitest';
 import { attendancePreview } from '../src/tournament/attendance';
@@ -206,6 +207,7 @@ describe('native combined-strength finals', () => {
   });
 
   it('invalidates a ready preview when a selected pool result goes into review', () => {
+    historicalReports();
     let state = finish(initial(), 'upper');
     const preview = previewStrengthFinals(state);
     const match = state.matches.find((m) => m.division === 'upper')!;

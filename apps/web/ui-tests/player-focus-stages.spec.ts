@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 import { mockEvent, PLAN_ID, ready } from './fixtures';
-import { chooseOption } from '../test-support/controls';
 
 for (const width of [390, 1440])
-  test(`${width}px focused player follows published finals while other pools remain active, then restores Everyone`, async ({
+  test(`${width}px focused player follows published finals while other pools remain active, then clears the player`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
@@ -48,21 +47,14 @@ for (const width of [390, 1440])
     await page.goto(
       `/play/${PLAN_ID}?player=${player}&pool=${ownPool.division}%3A${ownPool.poolIndex}`,
     );
-    await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', player);
+    await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+      'data-value',
+      player,
+    );
     await expect(page.getByText('Other pool sets are still in progress.')).toBeVisible();
-    const sectionOrder = () =>
-      page
-        .locator('.player-event-board-section')
-        .evaluateAll((sections) => sections.map((section) => section.id));
-    expect(await sectionOrder()).toEqual(['event-brackets', 'event-pools', 'event-results']);
-    const nav = page.getByRole('navigation', { name: 'Event sections' });
-    await expect(nav.getByRole('link')).toHaveText([
-      'Find my matches',
-      'What next',
-      'Brackets',
-      'Pools',
-      'Results',
-    ]);
+    const nav = page.getByRole('tablist', { name: 'Event Night sections' });
+    await expect(nav.getByRole('tab', { selected: true })).toHaveText('Brackets');
+    await expect(nav.getByRole('tab')).toHaveText(['Pools', 'Brackets', 'Matches', 'Results']);
     await expect(page.locator('#event-pools .event-pool')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Your bracket path' })).toBeVisible();
     await expect(page.locator('.player-bracket-path')).toContainText('Championship final');
@@ -74,6 +66,7 @@ for (const width of [390, 1440])
     await expect(page.locator('#event-brackets .event-bracket-match')).toHaveCount(3);
     await expect(page.locator('#event-brackets')).toContainText('Winner of Semi-final B');
     await page.getByRole('button', { name: 'Full draw & bracket standings' }).click();
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     // Pool context survives, but the selected player's assigned finals still appear.
     await expect(
       page
@@ -101,8 +94,11 @@ for (const width of [390, 1440])
       fullPage: true,
     });
     await page.reload();
-    await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', player);
-    await chooseOption(page.getByLabel('Show matches for'), '');
+    await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+      'data-value',
+      player,
+    );
+    await page.getByRole('button', { name: 'Clear player' }).press('Enter');
     await expect(page.getByLabel('Your pool')).toHaveAttribute('data-value', '');
     await expect(page.locator('#event-pools .event-pool')).toHaveCount(
       new Set(
@@ -113,7 +109,10 @@ for (const width of [390, 1440])
     );
     await expect(page.locator('#event-brackets .event-bracket-match')).toHaveCount(3);
     await page.reload();
-    await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', '');
+    await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+      'data-value',
+      '',
+    );
     expect(fixture.unexpected).toEqual([]);
   });
 
@@ -138,25 +137,26 @@ test('stored doubles member focuses the public team, and closed events retain hi
     { planId: PLAN_ID },
   );
   await page.goto(`/play/${PLAN_ID}`);
-  await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', team);
-  await expect(page.getByRole('complementary', { name: 'Your progress' })).toContainText(
+  await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+    'data-value',
+    team,
+  );
+  await expect(page.getByRole('region', { name: 'Your progress' })).toContainText(
     'This event is closed',
   );
-  await expect(page.getByRole('button', { name: /^View (current|next) match$/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Report score' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { selected: true })).toHaveText('Brackets');
+  await page.getByRole('tab', { name: 'Pools', exact: true }).click();
   const schedule = page.getByRole('region', { name: 'Pool schedule', exact: true });
   await expect(
     schedule.getByRole('button', { name: 'Pool schedule history', exact: true }),
   ).toBeVisible();
   await expect(page.locator('#pool-station-queues')).toHaveCount(0);
   await expect(page.locator('article.ops-match input')).toHaveCount(0);
-  await expect(page.locator('.player-event-board-section').first()).toHaveAttribute(
-    'id',
-    'event-brackets',
-  );
   expect(fixture.unexpected).toEqual([]);
 });
 
-test('a removed player falls back to Everyone, reappears on polling, and respects an explicit Everyone choice', async ({
+test('a removed player clears the picker, reappears on polling, and respects explicit clearing', async ({
   page,
 }) => {
   const fixture = await mockEvent(page);
@@ -174,19 +174,26 @@ test('a removed player falls back to Everyone, reappears on polling, and respect
     { planId: PLAN_ID, player },
   );
   await page.goto(`/play/${PLAN_ID}?player=${player}`);
-  await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', player);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+    'data-value',
+    player,
+  );
   await expect(page.getByLabel('Match view', { exact: true })).toHaveAttribute(
     'data-value',
     'mine',
   );
   fixture.snapshot.matches = withoutPlayer;
-  await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', '');
+  await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+    'data-value',
+    '',
+  );
   await expect(page.getByLabel('Match view', { exact: true })).toHaveAttribute(
     'data-value',
     'matches',
   );
   await expect(
-    page.getByText('Your saved player is not in the current draw.', { exact: false }),
+    page.getByText('That player is not in the current draw.', { exact: false }),
   ).toBeVisible();
   expect(await page.locator('article.ops-match').count()).toBeGreaterThan(0);
   expect(new URL(page.url()).searchParams.get('player')).toBe(player);
@@ -197,15 +204,21 @@ test('a removed player falls back to Everyone, reappears on polling, and respect
     ),
   ).toBe(player);
   fixture.snapshot.matches = originalMatches;
-  await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', player);
+  await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+    'data-value',
+    player,
+  );
   await expect(page.getByLabel('Match view', { exact: true })).toHaveAttribute(
     'data-value',
     'mine',
   );
-  // The printed selection stays active until the attendee deliberately chooses Everyone.
+  // The printed selection stays active until the attendee clears it.
   fixture.snapshot.matches = withoutPlayer;
-  await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', '');
-  await chooseOption(page.getByLabel('Show matches for'), '');
+  await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+    'data-value',
+    '',
+  );
+  await page.getByRole('button', { name: 'Clear player' }).press('Enter');
   expect(new URL(page.url()).searchParams.has('player')).toBe(false);
   expect(
     await page.evaluate(
@@ -221,15 +234,21 @@ test('a removed player falls back to Everyone, reappears on polling, and respect
         .map((match) => `${match.division}:${match.poolIndex}`),
     ).size,
   );
-  await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', '');
+  await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+    'data-value',
+    '',
+  );
   await expect(page.getByLabel('Match view', { exact: true })).toHaveAttribute(
     'data-value',
     'matches',
   );
   await expect(
-    page.getByText('Your saved player is not in the current draw.', { exact: false }),
+    page.getByText('That player is not in the current draw.', { exact: false }),
   ).toHaveCount(0);
   await page.reload();
-  await expect(page.getByLabel('Show matches for')).toHaveAttribute('data-value', '');
+  await expect(page.getByRole('combobox', { name: 'Find your matches' })).toHaveAttribute(
+    'data-value',
+    '',
+  );
   expect(fixture.unexpected).toEqual([]);
 });

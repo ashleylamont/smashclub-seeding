@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router';
+import { Button } from '../../components/ui/Button';
+import { TabNavigation } from '../../components/ui/Tabs';
 import { authClient, useCurrentUser } from '../../lib/auth';
 import './Admin.css';
 
@@ -21,29 +22,6 @@ export function AdminLayout() {
   const { data: session, isPending } = authClient.useSession();
   const currentUser = useCurrentUser(session);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const tabs = useRef<HTMLElement>(null);
-
-  /*
-   * Keeps the current section visible in the tab strip.
-   *
-   * Eight tabs do not fit a phone, so below the fold-point the strip scrolls
-   * sideways rather than wrapping into three rows. Settings then starts off the
-   * right edge — you land on the page you asked for with no tab marked. This
-   * nudges the strip's own scroll position, deliberately not `scrollIntoView`,
-   * which would also scroll the page vertically to reach a bar that is already
-   * on screen.
-   */
-  useEffect(() => {
-    const strip = tabs.current;
-    const active = strip?.querySelector<HTMLElement>('.admin-tab.active');
-    if (!strip || !active) return;
-    const overflowsRight =
-      active.offsetLeft + active.offsetWidth > strip.scrollLeft + strip.clientWidth;
-    const overflowsLeft = active.offsetLeft < strip.scrollLeft;
-    if (overflowsRight || overflowsLeft) {
-      strip.scrollTo({ left: Math.max(0, active.offsetLeft - 16), behavior: 'auto' });
-    }
-  }, [pathname]);
 
   if (isPending || (session && currentUser.isPending))
     return <p className="loading-text">Checking access…</p>;
@@ -55,21 +33,16 @@ export function AdminLayout() {
     <div className="admin-layout">
       <div className="admin-header">
         <h1>Admin</h1>
-        <Link to="/ui" className="btn btn-small">
-          UI guide
-        </Link>
-        <nav className="admin-tabs" aria-label="Admin sections" ref={tabs}>
+        <Button asChild size="small">
+          <Link to="/ui">UI guide</Link>
+        </Button>
+        <TabNavigation className="admin-tabs" aria-label="Admin sections" activeKey={pathname}>
           {TABS.map((tab) => (
-            <Link
-              key={tab.to}
-              to={tab.to}
-              className="admin-tab"
-              activeProps={{ className: 'admin-tab active' }}
-            >
+            <Link key={tab.to} to={tab.to} className="ui-tab">
               {tab.label}
             </Link>
           ))}
-        </nav>
+        </TabNavigation>
       </div>
       <Outlet />
     </div>

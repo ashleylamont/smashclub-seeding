@@ -91,8 +91,8 @@ export function usePlayerEventHub(planId: string) {
   const disputeMode =
     (publicEvent.data ?? matches.data)?.settings.scoreReportingMode === 'approve_unless_disputed' &&
     (publicEvent.data ?? matches.data)?.plan.bracketMode === 'native';
-  const hasAutomaticReports = data?.matches.some(
-    (match) => scoreApprovalPolicy(data, match) !== 'review',
+  const hasAutomaticReports = data?.matches.some((match) =>
+    ['event', 'pool'].includes(scoreApprovalPolicy(data, match)),
   );
   const players = eventPlayers(
     data?.matches ?? [],
@@ -105,7 +105,6 @@ export function usePlayerEventHub(planId: string) {
   const linkedPlayerId =
     linkedDefaultAllowed && !session && !redeeming ? claim?.playerId : undefined;
   const player = resolveHubPlayer(players, selectedPlayer ?? linkedPlayerId ?? '', data?.entrants);
-  const usingLinkedDefault = selectedPlayer === undefined && Boolean(player);
   const view = effectivePlayerView(preferredView, player, selectedPlayer);
   const keepBrowsingScope = () => {
     // An account response arriving after the user starts browsing cannot narrow their view.
@@ -143,11 +142,13 @@ export function usePlayerEventHub(planId: string) {
   const hiddenHistory = matching.length - visible.length;
   const board = data ? playerHubView(data, player, selectedPool) : undefined;
   const [initialSection] = useState(() =>
-    /^#(?:my-matches|what-next|event-pools|event-brackets|event-results|event-archive|crowd-picks)$/.test(
-      window.location.hash,
-    )
-      ? window.location.hash.slice(1)
-      : '',
+    window.location.hash === '#results'
+      ? 'event-results'
+      : /^#(?:my-matches|what-next|event-pools|event-brackets|event-results|event-archive|crowd-picks)$/.test(
+            window.location.hash,
+          )
+        ? window.location.hash.slice(1)
+        : '',
   );
   const initialSectionOpened = useRef(false);
   useEffect(() => {
@@ -201,9 +202,15 @@ export function usePlayerEventHub(planId: string) {
     if (match && stationId && match.stationId !== stationId && !stationMatchIds.has(id))
       setSelectedStation('');
     setSelectedMatch(id);
-    setView('queue');
+    setView(match?.status === 'complete' ? 'results' : 'mine');
     setSearch('');
-    document.getElementById('my-matches')?.scrollIntoView({ behavior: 'smooth' });
+    requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(
+        `.pool-score-selection [data-player-match-id="${CSS.escape(id)}"]`,
+      );
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'center' });
+    });
   };
   const playerMatches =
     data && player
@@ -251,7 +258,6 @@ export function usePlayerEventHub(planId: string) {
     player,
     playerName,
     journey,
-    usingLinkedDefault,
     playerMatches,
     completed,
     nextMatch,
@@ -382,7 +388,8 @@ function usePlayerReporting(
         return 'settled';
       if (
         !matchPresentation(match).canReport ||
-        (match.status === 'complete' && scoreApprovalPolicy(data, match) === 'review')
+        (match.status === 'complete' &&
+          !['event', 'pool'].includes(scoreApprovalPolicy(data, match)))
       )
         return 'unavailable';
       const report = ownReports?.find((item) => item.matchId === match.id);

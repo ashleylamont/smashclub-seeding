@@ -79,3 +79,15 @@
 #profile-crowd-picks-heading {
   scroll-margin-block-start: calc(var(--nav-h, 0px) + var(--s3));
 }
+
+/* Keep the match finder close when there is no featured set. */
+.crowd-picks-idle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  font-size: var(--fs-sm);
+}
+.crowd-picks-idle h2 {
+  font-size: var(--fs-md);
+}

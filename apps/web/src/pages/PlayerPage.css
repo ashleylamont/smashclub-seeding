@@ -39,8 +39,9 @@
 }
 
 .profile-name {
+  font-family: var(--display);
   font-size: var(--fs-3xl);
-  line-height: 0.92;
+  line-height: 1.08;
   letter-spacing: -0.01em;
   margin-bottom: var(--s2);
 }
@@ -74,10 +75,8 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--s2);
-  font-family: var(--display);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
+  font-weight: 600;
+  font-size: var(--fs-sm);
   color: var(--text-soft);
 }
 
@@ -109,10 +108,8 @@
 }
 
 .profile-stats dt {
-  font-family: var(--display);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-weight: 600;
+  font-size: var(--fs-sm);
   color: var(--text-soft);
   margin-bottom: var(--s1);
 }
@@ -129,7 +126,7 @@
   font-family: var(--font-body);
   font-weight: 400;
   color: var(--text-soft);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   margin: var(--s2) 0 0;
   line-height: 1.45;
 }
@@ -229,29 +226,9 @@
   display: block;
 }
 
-/*
- * Outcome is carried by a coloured left edge *and* by the W/L glyph in the
- * result column, so it never depends on colour alone.
- */
-.match-table tbody tr {
-  --match-result-border: transparent;
-}
-
-.match-table tbody tr.win {
-  --match-result-border: var(--good);
-}
-
-.match-table tbody tr.loss {
-  --match-result-border: var(--bad);
-}
-
+/* The result column carries the outcome in words or a W/L glyph and colour. */
 .match-table tbody tr.decay {
-  --match-result-border: var(--warn);
   color: var(--text-soft);
-}
-
-.match-table .match-log-date {
-  border-left: 3px solid var(--match-result-border);
 }
 
 .result-win {
@@ -313,17 +290,27 @@
   .headline-label {
     justify-content: flex-start;
   }
-  /* One stat per row when stacked, so the detail line under each figure has the
-     width to be a sentence rather than four words deep. */
+  /* On phones give the detail the full line below the figure. */
   .profile-stats {
     grid-template-columns: minmax(0, 1fr);
     border-left: none;
     border-top: 1px solid var(--border);
   }
   .profile-stats .stat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: var(--s2);
     padding: var(--s3) 0;
     border-right: none;
     border-bottom: 1px solid var(--border);
+  }
+  .profile-stats .stat-detail {
+    grid-column: 1 / -1;
+    margin-top: var(--s1);
+  }
+  .profile-stats dd.num {
+    font-size: var(--fs-lg);
   }
   .match-history-scroll {
     max-height: none;
@@ -368,7 +355,6 @@
     align-items: start;
     gap: var(--s1) var(--s3);
     padding: var(--s3) var(--s2);
-    border-inline-start: 3px solid var(--match-result-border);
     border-bottom: 1px solid var(--border);
   }
 
@@ -384,7 +370,6 @@
 
   .match-table .match-log-date {
     grid-area: date;
-    border-left: 0;
     color: var(--text-soft);
     font-size: var(--fs-xs);
   }

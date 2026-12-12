@@ -34,9 +34,6 @@
   flex-direction: column;
   gap: var(--s3);
 }
-.ops-match-playing {
-  border-top: 3px solid var(--accent);
-}
 .ops-match-player-names {
   display: flex;
   align-items: center;
@@ -107,7 +104,8 @@
   max-width: 650px;
 }
 .guest-pass-expiry {
-  border-left: var(--s1) solid var(--accent);
+  background: var(--accent-bg);
+  border-radius: var(--r2);
   padding: var(--s3) var(--s4);
 }
 .guest-report-status {
@@ -129,38 +127,6 @@
   }
 }
 
-.player-match-filter {
-  display: grid;
-  grid-template-columns: auto minmax(180px, 320px) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--s3) var(--s4);
-  margin: 0 !important;
-}
-.player-match-filter label {
-  font-weight: 700;
-  white-space: nowrap;
-}
-.player-filter-option {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-  max-width: 100%;
-}
-.player-filter-option-label {
-  min-width: 0;
-}
-.player-filter-option .chip {
-  flex: none;
-}
-.player-match-filter .player-filter-option-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.player-match-filter .muted {
-  margin: 0;
-  font-size: var(--fs-sm);
-  line-height: var(--line-body);
-}
 .ops-page .pool-score-selection {
   margin: 0;
 }
@@ -190,6 +156,11 @@
   padding: var(--s1) 0 var(--s4);
 }
 .player-match-controls .pool-flow-filter {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: var(--fs-md);
   margin: 0;
 }
 .player-match-secondary-filters {
@@ -208,15 +179,9 @@
   flex-wrap: wrap;
 }
 @media (max-width: 700px) {
-  .player-match-filter {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--s2);
-  }
-  .player-match-filter select {
-    width: 100%;
-  }
   .player-match-secondary-filters {
     display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
     gap: var(--s3);
   }
   .player-match-refine .ops-toolbar > label {

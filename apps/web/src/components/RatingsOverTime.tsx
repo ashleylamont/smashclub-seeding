@@ -208,38 +208,6 @@ export function RatingsOverTime({ players }: RatingsOverTimeProps) {
         </ul>
       )}
 
-      {/* The legend is also the selection: click to drop a player. */}
-      <ul className="chart-legend">
-        {selected.map(({ playerId, slot }) => (
-          <li key={playerId}>
-            <Button
-              variant="plain"
-              type="button"
-              className="legend-item"
-              onClick={() => toggle(playerId)}
-              title="Remove from chart"
-            >
-              <svg className="legend-swatch" width="22" height="8" aria-hidden="true">
-                <line
-                  x1="0"
-                  y1="4"
-                  x2="22"
-                  y2="4"
-                  stroke={SERIES_SLOTS[slot]}
-                  strokeWidth="2"
-                  strokeDasharray={SERIES_DASH[slot]}
-                />
-              </svg>
-              <span className="legend-name">{nameById.get(playerId) ?? '?'}</span>
-              <span className="legend-remove" aria-hidden="true">
-                ×
-              </span>
-            </Button>
-          </li>
-        ))}
-        {selected.length === 0 && <li className="muted">Search above to add a player.</li>}
-      </ul>
-
       {selected.length === 0 ? (
         <p className="no-data">No players selected.</p>
       ) : nightly.isPending ? (
@@ -337,6 +305,38 @@ export function RatingsOverTime({ players }: RatingsOverTimeProps) {
           </LineChart>
         </ResponsiveContainer>
       )}
+
+      {/* The legend is also the selection: click to drop a player. */}
+      <ul className="chart-legend">
+        {selected.map(({ playerId, slot }) => (
+          <li key={playerId}>
+            <Button
+              size="small"
+              type="button"
+              className="legend-item"
+              onClick={() => toggle(playerId)}
+              title="Remove from chart"
+            >
+              <svg className="legend-swatch" width="22" height="8" aria-hidden="true">
+                <line
+                  x1="0"
+                  y1="4"
+                  x2="22"
+                  y2="4"
+                  stroke={SERIES_SLOTS[slot]}
+                  strokeWidth="2"
+                  strokeDasharray={SERIES_DASH[slot]}
+                />
+              </svg>
+              <span className="legend-name">{nameById.get(playerId) ?? '?'}</span>
+              <span className="legend-remove" aria-hidden="true">
+                ×
+              </span>
+            </Button>
+          </li>
+        ))}
+        {selected.length === 0 && <li className="muted">Search above to add a player.</li>}
+      </ul>
     </section>
   );
 }

@@ -9,7 +9,7 @@ import { Sparkline } from './Sparkline';
 import { CharacterIcons } from './CharacterIcons';
 import { BoardLegend } from './BoardLegend';
 import { PlayerProfilePreview } from './PlayerProfilePreview';
-import { tierClass } from '../lib/format';
+import { formatDate, tierClass } from '../lib/format';
 import './Leaderboard.css';
 
 /**
@@ -37,6 +37,7 @@ export interface PlayerTrend {
 interface Props {
   /** Already filtered and re-ranked by the page; see lib/activity. */
   rows: LeaderboardRow[];
+  historyUnavailable: boolean;
   trends: Map<string, PlayerTrend>;
   /** Whether players with no event in the last six months are excluded. */
   hideInactive: boolean;
@@ -159,8 +160,8 @@ function lastSeenChip(row: LeaderboardRow): { text: string; className: string; t
     className: row.activityPenalty > 0 ? 'seen-lapsed' : 'seen-away',
     title:
       row.activityPenalty > 0
-        ? `Last seen ${row.lastPlayedDate}. ${row.missedEvents} club nights missed, costing ${Math.round(row.activityPenalty)} points.`
-        : `Last seen ${row.lastPlayedDate}. No attendance deduction.`,
+        ? `Last seen ${formatDate(row.lastPlayedDate)}. ${row.missedEvents} club nights missed, costing ${Math.round(row.activityPenalty)} points.`
+        : `Last seen ${formatDate(row.lastPlayedDate)}. No attendance deduction.`,
   };
 }
 
@@ -201,6 +202,8 @@ function formLabel(form: boolean[]): string {
  */
 function sortKeyNote(row: LeaderboardRow, field: SortField): string | null {
   switch (field) {
+    case 'lastSeen':
+      return lastSeenChip(row).text;
     case 'certainty':
       return `${Math.round(confidenceWidth(row.sampleConfidence))}% conf`;
     case 'eventCount':
@@ -214,6 +217,7 @@ function sortKeyNote(row: LeaderboardRow, field: SortField): string | null {
 export function Leaderboard({
   rows,
   trends,
+  historyUnavailable,
   hideInactive,
   onHideInactiveChange,
   inactiveCount,
@@ -223,6 +227,14 @@ export function Leaderboard({
   });
   const [view, setView] = useState(initialView);
   const { query, companyFilter, sortField, descending } = view;
+  const direction =
+    sortField === 'lastSeen'
+      ? descending
+        ? 'most recent first'
+        : 'least recent first'
+      : descending
+        ? 'highest first'
+        : 'lowest first';
   const sortLabelId = useId();
   const rankLabel = hideInactive && inactiveCount > 0 ? 'Active rank' : 'Published rank';
 
@@ -355,7 +367,7 @@ export function Leaderboard({
               size="small"
               type="button"
               className="sort-direction"
-              aria-label={`Sorted ${descending ? 'highest first' : 'lowest first'}. Reverse the order.`}
+              aria-label={`Sorted ${direction}. Reverse the order.`}
               onClick={() => updateView({ descending: !descending })}
             >
               <span aria-hidden="true">{descending ? '▾' : '▴'}</span>
@@ -363,7 +375,7 @@ export function Leaderboard({
           </div>
         </div>
 
-        <p className="board-count muted num">
+        <p className="board-count muted" role="status">
           {rankLabel} · {visible.length}/{rows.length} players
           {inactiveCount > 0 && (
             <span className="board-count-note">
@@ -402,7 +414,7 @@ export function Leaderboard({
               aria-pressed={sortField === column.field}
               aria-label={
                 sortField === column.field
-                  ? `Sorted by ${column.name}, ${descending ? 'highest first' : 'lowest first'}. Reverse the order.`
+                  ? `Sorted by ${column.name}, ${direction}. Reverse the order.`
                   : `Sort by ${column.name}`
               }
               onClick={() => sortBy(column.field as SortField)}
@@ -438,6 +450,15 @@ export function Leaderboard({
                  * as colour and height — movement, form, the penalty marker —
                  * are spelled out here or they are not announced at all.
                  */
+                aria-description={[
+                  row.companyCode ?? 'Independent',
+                  `Skill estimate ${Math.round(row.skillRating)} ± ${Math.round(row.skillSd)}`,
+                  `${row.eventCount} event${row.eventCount === 1 ? '' : 's'}`,
+                  seen.text,
+                  ...(sortField === 'certainty'
+                    ? [`${Math.round(row.sampleConfidence * 100)}% confidence`]
+                    : []),
+                ].join(', ')}
                 aria-label={[
                   `${row.name}, ${rankLabel.toLowerCase()} ${row.rank}`,
                   `${row.league}`,
@@ -450,7 +471,9 @@ export function Leaderboard({
                     : []),
                   movementLabel(row.rankDelta),
                   `${row.wins} won, ${row.losses} lost`,
-                  `recent form ${formLabel(trend?.form ?? [])}`,
+                  historyUnavailable
+                    ? 'recent form unavailable'
+                    : `recent form ${formLabel(trend?.form ?? [])}`,
                 ].join(', ')}
               >
                 <span className={`rank num${podium ? ` rank-${row.rank}` : ''}`}>{row.rank}</span>
@@ -483,7 +506,7 @@ export function Leaderboard({
                   </span>
                   <span className="identity-meta">
                     {row.companyCode ?? 'IND'}
-                    {/* The league is on the row's left edge as colour. A phone
+                    {/* The dot beside the name shows the league. A phone
                         has no hover and the legend is a scroll away, so the
                         narrow layout names it here too. */}
                     <span className="identity-league">{row.league}</span>
@@ -560,34 +583,19 @@ export function Leaderboard({
       </ol>
 
       {visible.length === 0 && (
-        <p className="board-empty">
-          No players match those filters.{' '}
-          <Button
-            variant="plain"
-            type="button"
-            className="link-button"
-            onClick={() => updateView({ query: '', companyFilter: 'all' })}
-          >
-            Clear them
-          </Button>
-          {/* Offered separately from "clear": the inactivity setting is on by
-              default, so folding it into the same button would quietly undo a
-              default the member never chose to change. */}
-          {hideInactive && inactiveCount > 0 && (
-            <>
-              {' '}
-              or{' '}
-              <Button
-                variant="plain"
-                type="button"
-                className="link-button"
-                onClick={() => onHideInactiveChange(false)}
-              >
-                include the {inactiveCount} inactive
+        <div className="board-empty">
+          <p>No players match those filters.</p>
+          <div className="ui-actions">
+            <Button size="small" onClick={() => updateView({ query: '', companyFilter: 'all' })}>
+              Clear them
+            </Button>
+            {hideInactive && inactiveCount > 0 && (
+              <Button size="small" onClick={() => onHideInactiveChange(false)}>
+                Include the {inactiveCount} inactive
               </Button>
-            </>
-          )}
-        </p>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );

@@ -43,6 +43,7 @@ for (const width of [390, 1440])
         });
 
         await page.goto(`/play/${PLAN_ID}?pool=${playing.division}%3A${playing.poolIndex}`);
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         const card = page.locator(`[data-player-match-id="${playing.id}"]`);
         const score = card.getByRole('spinbutton').first();
         await score.fill('2');
@@ -50,20 +51,29 @@ for (const width of [390, 1440])
         const pools = page.getByRole('region', { name: 'Pools', exact: true });
         const poolRow = pools.getByRole('row', { name: new RegExp(PLAYER_NAME) }).first();
         const results = page.getByRole('region', { name: 'Results', exact: true });
+        await page.getByRole('tab', { name: 'Pools', exact: true }).click();
         await expect(poolRow).toBeVisible();
         expect(previews).toEqual([]);
 
-        for (const [area, name, playerId, evidence] of [
-          [poolRow, PLAYER_NAME, playing.player1Id!, 'pool-preview'],
-          [card, playing.player2Name!, playing.player2Id!, 'match-preview'],
+        for (const [tab, area, name, playerId, evidence] of [
+          ['Pools', poolRow, PLAYER_NAME, playing.player1Id!, 'pool-preview'],
+          ['Matches', card, playing.player2Name!, playing.player2Id!, 'match-preview'],
           [
+            'Brackets',
             page.locator(`[data-match-id="${bracketMatch.id}"]`),
             bracketMatch.player1Name!,
             bracketMatch.player1Id!,
             'bracket-preview',
           ],
-          [results, recorded.player1Name!, recorded.player1Id!, 'recorded-result-preview'],
+          [
+            'Results',
+            results,
+            recorded.player1Name!,
+            recorded.player1Id!,
+            'recorded-result-preview',
+          ],
         ] as const) {
+          await page.getByRole('tab', { name: tab, exact: true }).click();
           const trigger = area.getByRole('button', { name: `Preview ${name}` });
           if (width === 390) await trigger.tap({ timeout: 3000 });
           else await trigger.press('Enter', { timeout: 3000 });
@@ -86,10 +96,12 @@ for (const width of [390, 1440])
           await page.keyboard.press('Escape');
           await expect(dialog).toBeHidden();
           await expect(trigger).toBeFocused();
-          await expect(score).toHaveValue('2');
           await page.screenshot({ path: testInfo.outputPath(`${evidence}-closed.png`) });
+          await page.getByRole('tab', { name: 'Matches', exact: true }).click();
+          await expect(score).toHaveValue('2');
         }
 
+        await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
         const bracket = page.getByRole('region', { name: 'Brackets', exact: true });
         await expect(bracket.getByText('Winner of Semi-final B')).toBeVisible();
         await expect(

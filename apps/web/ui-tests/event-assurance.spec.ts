@@ -52,6 +52,7 @@ test(
         );
       }
     await page.goto(`/live/${PLAN_ID}`);
+    await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
     const brackets = page.locator('.event-brackets');
     await expect(brackets.getByRole('heading', { name: 'Round 2', exact: true })).toBeVisible();
     await expect(brackets).toContainText('Winner of Round 3 match 2');
@@ -140,11 +141,13 @@ test(
       ],
     });
     await page.goto(`/play/${PLAN_ID}`);
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await ready(page);
     const card = page.locator('article.ops-match').filter({ hasText: next.label });
     const score = card.getByRole('spinbutton').nth(0);
     await score.fill('2');
     await expect(card.getByRole('button', { name: 'Confirm result', exact: true })).toBeEnabled();
+    await page.getByRole('tab', { name: 'Pools', exact: true }).click();
     const start = page.getByRole('button', { name: 'We’re here — start match' });
     await expect(start).toBeEnabled();
     await start.focus();
@@ -156,6 +159,7 @@ test(
       stationId: queue.stationId,
       expectedRevision: revision,
     });
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(card).toHaveCount(1);
     await expect(card).toContainText(next.player1Name!);
     await expect(score).toHaveValue('2');
@@ -164,6 +168,7 @@ test(
     // before asynchronous rendering, which can shift this viewport by pixels.
     await score.fill('0');
     await score.blur();
+    await page.getByRole('tab', { name: 'Pools', exact: true }).click();
     await ready(page);
     await start.evaluate((element) => {
       const box = element.getBoundingClientRect();

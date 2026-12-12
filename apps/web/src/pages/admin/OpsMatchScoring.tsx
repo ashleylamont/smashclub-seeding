@@ -10,6 +10,7 @@ import {
 import { TRPCClientError } from '@trpc/client';
 import { useConfirmation } from '../../lib/confirmation';
 import { Select, SelectItem } from '../../components/ui/Select';
+import { Dialog } from '../../components/ui/Dialog';
 import { Button } from '../../components/ui/Button';
 import { ScoreFields, type ScoreInputValue } from '../../components/ScoreFields';
 import { trpc } from '../../lib/trpc';
@@ -22,7 +23,7 @@ import { dispatchShortcut, focusDispatchTarget } from './dispatchKeyboard';
 type Match = Overview['matches'][number];
 type Outcome = 'played' | 'forfeit' | 'bye';
 type Action = (work: () => Promise<unknown>, message?: string) => Promise<void>;
-export type ScoreEditor = { focus: () => boolean };
+export type ScoreEditor = { focus: (mode?: 'dialog') => boolean };
 
 function replayScoreDraft(
   match: Match,
@@ -61,6 +62,7 @@ export function MatchScoring({
   callDesk,
   children,
   scoreEditorRef,
+  queueFeedback,
 }: {
   match: Match;
   disabled: boolean;
@@ -68,8 +70,10 @@ export function MatchScoring({
   callDesk?: UntakenCallDesk;
   children: ReactNode;
   scoreEditorRef?: Ref<ScoreEditor>;
+  queueFeedback?: string;
 }) {
   const confirmAction = useConfirmation();
+  const [dialog, setDialog] = useState(false);
   const [editing, setEditing] = useState<'live' | 'final' | null>(null);
   const [replaySource, setReplaySource] = useState<string>();
   const [revision, setRevision] = useState(match.revision);
@@ -102,6 +106,7 @@ export function MatchScoring({
     ('reviewPoolGames' in match && match.reviewPoolGames) ||
     ('reviewPlayoffPoolWinner' in match && match.reviewPlayoffPoolWinner);
   const begin = (mode: 'live' | 'final', resultType?: 'forfeit') => {
+    setDialog(false);
     setEditing(mode);
     setReplaySource(canReviewWinner ? (match.winnerId ?? undefined) : undefined);
     setRevision(match.revision);
@@ -118,6 +123,7 @@ export function MatchScoring({
     editing !== null,
     disabled,
     () => begin('final'),
+    () => setDialog(true),
   );
   const reviewScore = async (score1: number, score2: number) => {
     setReviewing(true);
@@ -165,195 +171,232 @@ export function MatchScoring({
       throw cause;
     }
   };
+  // Closing the queue dialog leaves the draft in the selected match for the score shortcut.
+  const form = editing && (
+    <form
+      className="ops-score-form"
+      {...formProps}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (disabled || reviewing || stale || (needsScores && (score1 === '' || score2 === '')))
+          return;
+        if (replayScore || (requireDecisive && score1 === score2)) return;
+        if (!needsScores && !participatingWinner) return;
+        if (
+          editing === 'final' &&
+          outcome === 'forfeit' &&
+          !(await confirmAction(
+            `Record ${winnerId === match.player1Id ? match.player1Name : match.player2Name} as the winner by forfeit? This records advancement with no played games or rating input.`,
+          ))
+        )
+          return;
+        let correctionToken = approvedToken;
+        if (reviewPoolGames && !correctionToken && score1 !== '' && score2 !== '') {
+          correctionToken = await reviewScore(score1, score2);
+          if (!correctionToken) return;
+        }
+        void act(
+          async () => {
+            if (editing === 'live')
+              await trpc.eventOps.updateLiveScore.mutate({
+                matchId: match.id,
+                expectedRevision: revision,
+                expectedProgressRevision: progressRevision,
+                score1: score1 === '' ? 0 : score1,
+                score2: score2 === '' ? 0 : score2,
+              });
+            else if (correctionToken && score1 !== '' && score2 !== '')
+              await saveReviewedScore(score1, score2, correctionToken);
+            else {
+              try {
+                await trpc.eventOps.reportScore.mutate({
+                  matchId: match.id,
+                  expectedRevision: revision,
+                  requestId,
+                  // The shared legacy endpoint requires numeric wire values;
+                  // native forfeits are recorded with null game scores.
+                  score1: outcome === 'played' && score1 !== '' ? score1 : 0,
+                  score2: outcome === 'played' && score2 !== '' ? score2 : 0,
+                  outcome,
+                  ...(outcome !== 'played' ? { winnerId } : {}),
+                });
+              } catch (cause) {
+                setCallConflict({ requestId, matchIds: returnUntakenCallMatchIds(cause) });
+                throw cause;
+              }
+            }
+            setEditing(null);
+          },
+          editing === 'live'
+            ? 'Live score updated · match still playing'
+            : outcome === 'forfeit'
+              ? 'Forfeit recorded locally · no played games'
+              : correctionToken
+                ? 'Pool score corrected · confirmed places and finals kept'
+                : 'Score recorded locally',
+        );
+      }}
+    >
+      <strong id={titleId}>{scoreFormTitle(editing, outcome, match.status === 'complete')}</strong>
+      {stale && (
+        <p role="alert" className="error-text">
+          Another TO updated this match. Cancel and reopen to use the latest score.
+        </p>
+      )}
+      {reviewError && (
+        <p role="alert" className="error-text">
+          {reviewError}
+        </p>
+      )}
+      {needsScores ? (
+        <ScoreFields
+          player1Name={match.player1Name}
+          player2Name={match.player2Name}
+          score1={score1}
+          score2={score2}
+          disabled={reviewing}
+          requireDecisive={requireDecisive}
+          onScore1={(value) => {
+            setScore1(value);
+            setRequestId(crypto.randomUUID());
+            setReviewError('');
+          }}
+          onScore2={(value) => {
+            setScore2(value);
+            setRequestId(crypto.randomUUID());
+            setReviewError('');
+          }}
+        />
+      ) : (
+        <p>
+          No game score is needed. Choose the advancing player; this result contributes no played
+          games or rating input.
+        </p>
+      )}
+      {editing === 'final' && (
+        <OutcomeFields
+          match={match}
+          outcome={outcome}
+          winnerId={winnerId}
+          disabled={reviewing}
+          onOutcome={(value) => {
+            setOutcome(value);
+            setWinnerId('');
+            setRequestId(crypto.randomUUID());
+          }}
+          onWinner={(id) => {
+            setWinnerId(id);
+            setRequestId(crypto.randomUUID());
+          }}
+        />
+      )}
+      {callDesk && !stale && callConflict?.requestId === requestId && (
+        <UntakenCallRecovery matchIds={callConflict.matchIds} desk={callDesk} />
+      )}
+      {replayScore && (
+        <FinalsSlotReplayReview
+          key={requestId}
+          score={replayScore}
+          callDesk={callDesk}
+          stale={stale}
+          disabled={disabled}
+          act={act}
+          close={() => setEditing(null)}
+        />
+      )}
+      <div className="ops-match-actions">
+        {!replayScore && (
+          <Button
+            type="submit"
+            variant="primary"
+            aria-disabled={reviewing || undefined}
+            disabled={
+              disabled ||
+              stale ||
+              (needsScores && [score1, score2].includes('')) ||
+              (!needsScores && !participatingWinner) ||
+              (requireDecisive && score1 === score2)
+            }
+          >
+            {editing === 'live'
+              ? 'Save live score'
+              : outcome === 'forfeit'
+                ? 'Confirm forfeit'
+                : approvedToken
+                  ? 'Retry correction'
+                  : reviewPoolGames
+                    ? 'Review correction'
+                    : 'Confirm result'}
+          </Button>
+        )}
+        <Button type="button" disabled={reviewing} onClick={() => setEditing(null)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
   return (
     <>
-      <div className="ops-match-actions">
+      <MatchActions match={match} disabled={disabled} openShortcut={openShortcut} begin={begin}>
         {children}
-        {match.status === 'playing' && (
-          <Button size="small" disabled={disabled} onClick={() => begin('live')}>
-            Update live score
-          </Button>
-        )}
-        <Button
-          size="small"
-          disabled={disabled}
-          aria-keyshortcuts={openShortcut}
-          onClick={() => begin('final')}
+      </MatchActions>
+      {form && dialog && scoreEditorRef ? (
+        <Dialog
+          title={`${match.player1Name} vs ${match.player2Name}`}
+          open
+          onOpenChange={setDialog}
+          onOpenAutoFocus={(event) => focusQueueScore(event, formProps.ref.current)}
         >
-          {match.status === 'complete' ? 'Correct score' : 'Finish match'}
-        </Button>
-        {match.status !== 'complete' && match.player1Id && match.player2Id && (
-          <Button size="small" disabled={disabled} onClick={() => begin('final', 'forfeit')}>
-            Record forfeit
-          </Button>
-        )}
-      </div>
-      {editing && (
-        <form
-          className="ops-score-form"
-          {...formProps}
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (disabled || reviewing || stale || (needsScores && (score1 === '' || score2 === '')))
-              return;
-            if (replayScore || (requireDecisive && score1 === score2)) return;
-            if (!needsScores && !participatingWinner) return;
-            if (
-              editing === 'final' &&
-              outcome === 'forfeit' &&
-              !(await confirmAction(
-                `Record ${winnerId === match.player1Id ? match.player1Name : match.player2Name} as the winner by forfeit? This records advancement with no played games or rating input.`,
-              ))
-            )
-              return;
-            let correctionToken = approvedToken;
-            if (reviewPoolGames && !correctionToken && score1 !== '' && score2 !== '') {
-              correctionToken = await reviewScore(score1, score2);
-              if (!correctionToken) return;
-            }
-            void act(
-              async () => {
-                if (editing === 'live')
-                  await trpc.eventOps.updateLiveScore.mutate({
-                    matchId: match.id,
-                    expectedRevision: revision,
-                    expectedProgressRevision: progressRevision,
-                    score1: score1 === '' ? 0 : score1,
-                    score2: score2 === '' ? 0 : score2,
-                  });
-                else if (correctionToken && score1 !== '' && score2 !== '')
-                  await saveReviewedScore(score1, score2, correctionToken);
-                else {
-                  try {
-                    await trpc.eventOps.reportScore.mutate({
-                      matchId: match.id,
-                      expectedRevision: revision,
-                      requestId,
-                      // The shared legacy endpoint requires numeric wire values;
-                      // native forfeits are recorded with null game scores.
-                      score1: outcome === 'played' && score1 !== '' ? score1 : 0,
-                      score2: outcome === 'played' && score2 !== '' ? score2 : 0,
-                      outcome,
-                      ...(outcome !== 'played' ? { winnerId } : {}),
-                    });
-                  } catch (cause) {
-                    setCallConflict({ requestId, matchIds: returnUntakenCallMatchIds(cause) });
-                    throw cause;
-                  }
-                }
-                setEditing(null);
-              },
-              editing === 'live'
-                ? 'Live score updated · match still playing'
-                : outcome === 'forfeit'
-                  ? 'Forfeit recorded locally · no played games'
-                  : correctionToken
-                    ? 'Pool score corrected · confirmed places and finals kept'
-                    : 'Score recorded locally',
-            );
-          }}
-        >
-          <strong id={titleId}>
-            {scoreFormTitle(editing, outcome, match.status === 'complete')}
-          </strong>
-          {stale && (
-            <p role="alert" className="error-text">
-              Another TO updated this match. Cancel and reopen to use the latest score.
-            </p>
-          )}
-          {reviewError && (
-            <p role="alert" className="error-text">
-              {reviewError}
-            </p>
-          )}
-          {needsScores ? (
-            <ScoreFields
-              player1Name={match.player1Name}
-              player2Name={match.player2Name}
-              score1={score1}
-              score2={score2}
-              disabled={reviewing}
-              requireDecisive={requireDecisive}
-              onScore1={(value) => {
-                setScore1(value);
-                setRequestId(crypto.randomUUID());
-                setReviewError('');
-              }}
-              onScore2={(value) => {
-                setScore2(value);
-                setRequestId(crypto.randomUUID());
-                setReviewError('');
-              }}
-            />
-          ) : (
-            <p>
-              No game score is needed. Choose the advancing player; this result contributes no
-              played games or rating input.
-            </p>
-          )}
-          {editing === 'final' && (
-            <OutcomeFields
-              match={match}
-              outcome={outcome}
-              winnerId={winnerId}
-              disabled={reviewing}
-              onOutcome={(value) => {
-                setOutcome(value);
-                setWinnerId('');
-                setRequestId(crypto.randomUUID());
-              }}
-              onWinner={(id) => {
-                setWinnerId(id);
-                setRequestId(crypto.randomUUID());
-              }}
-            />
-          )}
-          {callDesk && !stale && callConflict?.requestId === requestId && (
-            <UntakenCallRecovery matchIds={callConflict.matchIds} desk={callDesk} />
-          )}
-          {replayScore && (
-            <FinalsSlotReplayReview
-              key={requestId}
-              score={replayScore}
-              callDesk={callDesk}
-              stale={stale}
-              disabled={disabled}
-              act={act}
-              close={() => setEditing(null)}
-            />
-          )}
-          <div className="ops-match-actions">
-            {!replayScore && (
-              <Button
-                type="submit"
-                variant="primary"
-                aria-disabled={reviewing || undefined}
-                disabled={
-                  disabled ||
-                  stale ||
-                  (needsScores && [score1, score2].includes('')) ||
-                  (!needsScores && !participatingWinner) ||
-                  (requireDecisive && score1 === score2)
-                }
-              >
-                {editing === 'live'
-                  ? 'Save live score'
-                  : outcome === 'forfeit'
-                    ? 'Confirm forfeit'
-                    : approvedToken
-                      ? 'Retry correction'
-                      : reviewPoolGames
-                        ? 'Review correction'
-                        : 'Confirm result'}
-              </Button>
-            )}
-            <Button type="button" disabled={reviewing} onClick={() => setEditing(null)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
+          {queueFeedback && <p role="alert">{queueFeedback}</p>}
+          {form}
+        </Dialog>
+      ) : (
+        form
       )}
     </>
+  );
+}
+
+function focusQueueScore(event: Event, form: HTMLFormElement | null) {
+  event.preventDefault();
+  (form?.querySelector<HTMLInputElement>('input[type=number]:enabled') ?? form)?.focus();
+}
+
+function MatchActions({
+  match,
+  disabled,
+  openShortcut,
+  begin,
+  children,
+}: {
+  match: Match;
+  disabled: boolean;
+  openShortcut?: string;
+  begin: (mode: 'live' | 'final', resultType?: 'forfeit') => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ops-match-actions">
+      {children}
+      {match.status === 'playing' && (
+        <Button size="small" disabled={disabled} onClick={() => begin('live')}>
+          Update live score
+        </Button>
+      )}
+      <Button
+        size="small"
+        disabled={disabled}
+        aria-keyshortcuts={openShortcut}
+        onClick={() => begin('final')}
+      >
+        {match.status === 'complete' ? 'Correct score' : 'Finish match'}
+      </Button>
+      {match.status !== 'complete' && match.player1Id && match.player2Id && (
+        <Button size="small" disabled={disabled} onClick={() => begin('final', 'forfeit')}>
+          Record forfeit
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -370,12 +413,19 @@ function useDispatchScoreFocus(
   editing: boolean,
   disabled: boolean,
   openFinalScore: () => void,
+  showDialog: () => void,
 ) {
   const scoreForm = useRef<HTMLFormElement>(null);
   const scoreTitleId = useId();
   const focusOnOpen = useRef(false);
   useImperativeHandle(scoreEditorRef, () => ({
-    focus() {
+    focus(mode) {
+      if (mode === 'dialog') {
+        if (disabled) return false;
+        if (!editing) openFinalScore();
+        showDialog();
+        return true;
+      }
       // Reopening through begin would replace the draft, revision and request ID.
       if (editing) return focusDispatchTarget(scoreForm.current);
       if (disabled) return false;

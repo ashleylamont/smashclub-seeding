@@ -21,10 +21,10 @@ These synthetic accounts exist only in the local harness. Its database resets wh
 
 1. Open control as admin. The event has eighteen entrants in four uneven pools: five/four in each division. One pool is finished and confirmed, with a Stage match underway elsewhere.
 2. Open a second browser profile as the assigned TO using `/operate/<planId>`. Record scores and watch the other desk refresh. Try recording a stale score draft; it must require review.
-3. Submit a score as the rehearsal player. Approve or reject it from a TO desk. Player reports do not immediately become official results.
+3. Submit a score as the rehearsal player. Check that the first valid result advances the native draw and that only the TO can correct it.
 4. Use the Ready filter, assign a station and start a match. Occupied stations and players already playing cannot be double-booked.
 5. Preview a late arrival into a four-player pool. Existing assignments and completed scores remain intact. Withdraw an entrant and explicitly resolve outstanding forfeits, then reconfirm pool advancement.
-6. Publish an announcement and award multiple prizes. Check the event board and the OBS view.
+6. Award multiple prizes and check the event results. Confirm the intermission QR opens the public event page when guest invitations are hidden.
 7. In the planner, inspect championship qualifiers and the consolation draw, including byes. Export the handoff for the four brackets. Refresh all linked sources from event control after updating Challonge.
 8. Download a results graphic from confirmed pool standings or completed tournament results. Unfinished matches never imply final placements.
 
@@ -75,4 +75,4 @@ Invitations rotate on 15-minute boundaries. Scanning exchanges the invitation fo
 
 **Show a rotating QR on the OBS overlay** is a separate option. Stream viewers can scan it too. Keep it off to share invitations only at the venue. The demo enables both options on its synthetic event, while newly created events default to off. QR links use the site's current origin; for an actual phone scan, open the site at an address reachable from that phone.
 
-The overlay's bottom strip now lists the three most recent confirmed results. A new result triggers an eight-second animated `GG!` banner confined to that strip. Corrections use `CORRECTED`; byes and forfeits are described as such. Several arriving results are queued, opening/reloading the overlay does not replay old wins, and reduced-motion preferences remove the animation. The announcement returns after the result banner.
+The overlay's bottom strip now lists the three most recent confirmed results. A new result triggers an eight-second animated `GG!` banner confined to that strip. Corrections use `CORRECTED`; byes and forfeits are described as such. Several arriving results are queued, opening/reloading the overlay does not replay old wins, and reduced-motion preferences remove the animation. The results strip returns after the banner.

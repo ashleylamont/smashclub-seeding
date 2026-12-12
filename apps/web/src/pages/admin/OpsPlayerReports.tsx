@@ -19,6 +19,11 @@ export function PlayerReports({
   act: Action;
   callDesk: UntakenCallDesk;
 }) {
+  if (
+    data.settings.scoreReportingMode === 'first_report' &&
+    !data.reports.some((r) => r.status === 'pending')
+  )
+    return <ApprovedCharacterReports data={data} />;
   return (
     <section
       className="card"
@@ -147,7 +152,7 @@ function ApprovedCharacterReports({ data }: { data: Overview }) {
   if (!reports.length) return null;
   const players = reportPlayers(data);
   return (
-    <Disclosure title="Reported characters from approved scores">
+    <Disclosure title="Reported characters">
       <ul className="ops-audit-list">
         {reports.map((report) => (
           <li key={report.id}>

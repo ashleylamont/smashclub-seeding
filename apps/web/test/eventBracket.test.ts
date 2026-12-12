@@ -21,7 +21,7 @@ describe('public bracket semantics', () => {
     expect(liveBracketStatus(bye)).toBe('Bye');
     const lower = matches.find((m) => m.bracketLane === 'losers')!;
     expect(liveBracketSide(lower, 0, labels)).toBe(`Loser of ${labels.get(lower.parent1MatchId!)}`);
-    expect(liveBracketStatus(lower)).toBe('Waiting for feeders');
+    expect(liveBracketStatus(lower)).toBe('Waiting for earlier matches');
     expect(liveBracketSide({ ...lower, parent1MatchId: null }, 0, labels)).toBe('To be decided');
     expect(liveBracketSide({ ...lower, parent1MatchId: 'missing' }, 0, labels)).toBe(
       'Loser of previous match',
@@ -48,7 +48,7 @@ describe('public bracket semantics', () => {
     );
     expect(liveBracketStatus({ ...result, winnerId: null })).toBe('No contest');
     expect(liveBracketStatus({ ...result, outcome: 'forfeit' })).toBe('Forfeit');
-    expect(liveBracketStatus({ ...result, called: true, status: 'playing' })).toBe('Called');
+    expect(liveBracketStatus({ ...result, called: true, status: 'playing' })).toBe('Playing now');
     expect(liveBracketSide({ ...result, player1Id: null, winnerId: null }, 0, new Map())).toBe(
       'No entrant',
     );

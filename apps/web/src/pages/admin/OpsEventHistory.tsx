@@ -20,7 +20,7 @@ const categories = [
   ['draw', 'Pools and draw'],
   ['settings', 'Settings and stations'],
   ['results', 'Results and publication'],
-  ['broadcast', 'Announcements and prizes'],
+  ['broadcast', 'Broadcast and prizes'],
 ] as const;
 
 export function OpsEventHistory({

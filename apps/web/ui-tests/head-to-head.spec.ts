@@ -278,3 +278,13 @@ for (const theme of ['dark', 'light'] as const)
       expect(fixture.unexpected).toEqual([]);
     });
   }
+
+test('Smashmas holly fits both player pickers on a phone', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await comparisonFixture(page);
+  await page.clock.setFixedTime(new Date('2026-12-10'));
+  await page.goto(pairUrl(ALICE.id, BEA.id));
+  await expect(page.getByRole('link', { name: 'Swap players' })).toBeVisible();
+  await expect(page.locator('.smashmas-holly')).toHaveCount(2);
+  await review(page, info, 'holly');
+});

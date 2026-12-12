@@ -162,9 +162,14 @@
   gap: var(--s3);
   font-size: var(--fs-sm);
 }
-.projection-legend > span {
-  border-left: 3px solid var(--projection-color, var(--border));
-  padding-left: var(--s2);
+.projection-legend > span::before {
+  content: '';
+  display: inline-block;
+  width: var(--s2);
+  height: var(--s2);
+  border-radius: 50%;
+  margin-right: var(--s2);
+  background: var(--projection-color, var(--border));
 }
 .projection-stage-line {
   position: absolute;
@@ -189,7 +194,7 @@
 }
 .projection-pool {
   padding: var(--s3);
-  border-left: 3px solid var(--accent);
+  border-radius: var(--r2);
   background: var(--surface);
 }
 .projection-pool h5 {
@@ -284,8 +289,8 @@
 .projection-set {
   position: absolute;
   padding: 7px 9px;
-  border: 1px solid var(--border-strong);
-  border-left: 3px solid var(--projection-color);
+  border: 1px solid var(--projection-color, var(--border-strong));
+  border-radius: var(--r1);
   background: var(--surface);
   font: var(--fs-sm)/20px var(--mono);
 }

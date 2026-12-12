@@ -103,21 +103,29 @@ for (const width of [390, 1440])
         });
         await page.goto(`/play/${PLAN_ID}?${params}`);
         const hub = page.locator('.player-event-hub');
-        const progress = page.getByRole('complementary', { name: 'Your progress' });
+        const progress = page.getByRole('region', { name: 'Your progress' });
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         await expect(hub.getByText(/scan a guest reporting QR/)).toBeVisible();
-        await expect(progress.getByRole('heading')).toContainText(PLAYER_NAME);
+        await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
+        await expect(progress).toContainText(PLAYER_NAME);
         await expect(progress).toHaveAttribute('data-journey-state', state);
         await expect(progress).toContainText(summary);
         await expect(page.getByText(/follow published pairings for your next stage/i)).toHaveCount(
           0,
         );
-        const nextMatch = progress.getByRole('button', { name: /^View (current|next) match$/ });
+        const nextMatch = page.locator('#my-matches').getByRole('button', { name: 'Report score' });
         const mixedStage = hub.getByText('Other pool sets are still in progress.', { exact: true });
         if (state === 'active') {
           await expect(mixedStage).toBeVisible();
           await nextMatch.press('Enter');
-          await expect(page.locator('[data-player-match-id="fixture-final"]')).toBeFocused();
+          await expect(
+            page
+              .getByText(/scan.*QR/i)
+              .filter({ visible: true })
+              .first(),
+          ).toBeVisible();
+          if (width === 1440) await page.keyboard.press('Escape');
         } else {
           await expect(mixedStage).toHaveCount(0);
           await expect(nextMatch).toHaveCount(0);
@@ -125,13 +133,14 @@ for (const width of [390, 1440])
           if (state !== 'bracket_finished')
             await expect(hub.getByText('No bracket is recorded for this player.')).toBeVisible();
         }
-        const nav = page.getByRole('navigation', { name: 'Event sections' });
-        await nav.getByRole('link', { name: 'Results' }).press('Enter');
-        await expect(page).toHaveURL(/#event-results$/);
+        const nav = page.getByRole('tablist', { name: 'Event Night sections' });
+        await nav.getByRole('tab', { name: 'Results' }).press('Enter');
+        await expect(nav.getByRole('tab', { selected: true })).toHaveText('Results');
         await expect(page.getByRole('region', { name: 'Results', exact: true })).toContainText(
           PLAYER_NAME,
         );
         if (state === 'active' || state === 'bracket_finished') {
+          await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
           const draw = page.getByRole('button', { name: 'Full draw & bracket standings' });
           await draw.press('Enter');
           await expect(draw).toHaveAttribute('aria-expanded', 'true');
@@ -209,12 +218,12 @@ for (const width of [390, 1440])
 
       await page.goto(`/play/${PLAN_ID}?player=${player}`);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      const progress = page.getByRole('complementary', { name: 'Your progress' });
-      await expect(progress.getByRole('heading')).toContainText(PLAYER_NAME);
+      const progress = page.getByRole('region', { name: 'Your progress' });
+      await expect(progress).toContainText(PLAYER_NAME);
       await expect(progress).toContainText('You are withdrawn');
-      const nav = page.getByRole('navigation', { name: 'Event sections' });
-      await nav.getByRole('link', { name: 'Brackets' }).press('Enter');
-      await expect(page).toHaveURL(/#event-brackets$/);
+      const nav = page.getByRole('tablist', { name: 'Event Night sections' });
+      await nav.getByRole('tab', { name: 'Brackets' }).press('Enter');
+      await expect(nav.getByRole('tab', { selected: true })).toHaveText('Brackets');
       const draw = page.getByRole('region', { name: 'Brackets', exact: true });
       await expect(draw.getByText('No bracket is recorded for this player.')).toBeVisible();
       await expect(draw.getByRole('heading', { name: 'Your bracket path' })).toHaveCount(0);
@@ -239,9 +248,8 @@ for (const width of [390, 1440])
         animations: 'disabled',
       });
 
-      const filter = page.getByRole('combobox', { name: 'Show matches for' });
-      await filter.press('Enter');
-      await page.getByRole('option', { name: 'Everyone' }).press('Enter');
+      const filter = page.getByRole('combobox', { name: 'Find your matches' });
+      await page.getByRole('button', { name: 'Clear player' }).press('Enter');
       await expect(filter).toHaveAttribute('data-value', '');
       await expect(draw.getByText(/Qualification is pending/)).toBeVisible();
       await expect(draw.getByText('Waiting for qualifiers').first()).toBeVisible();

@@ -10,8 +10,8 @@
       content="Club rankings for Super Smash Bros., computed from Challonge tournament history."
     />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#07090a" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#eeece4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101116" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f2e9" media="(prefers-color-scheme: light)" />
     <title>Smash Club Rankings</title>
     <script>
       // Applies the stored colour-scheme preference before first paint, so a
@@ -25,6 +25,8 @@
         /* Storage can throw; the OS preference is a fine fallback. */
       }
     </script>
+    <!-- The field and controls must paint before the application modules resolve. -->
+    <link rel="stylesheet" href="/src/index.css" />
   </head>
   <body>
     <div id="root"></div>

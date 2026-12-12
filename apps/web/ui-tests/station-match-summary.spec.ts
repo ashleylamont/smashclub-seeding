@@ -89,7 +89,7 @@ for (const theme of ['dark', 'light'] as const) {
       expect(unexpected).toEqual([]);
     });
 
-    test(`${theme} ${width}px pool rounds distinguish called, playing and completed matches`, async ({
+    test(`${theme} ${width}px pool rounds show a called match as playing until completion`, async ({
       page,
     }, testInfo) => {
       const { overview, snapshot, unexpected, match, station, alias } = await stationMatchFixture(
@@ -118,11 +118,11 @@ for (const theme of ['dark', 'light'] as const) {
       const roundRow = rounds.getByRole('listitem').filter({ hasText: alias }).filter({
         hasText: match.player2Name!,
       });
-      await expect(calls.getByText(`Called · ${station.name}`, { exact: true })).toBeVisible();
+      await expect(calls.getByText(`Playing now · ${station.name}`, { exact: true })).toBeVisible();
       await disclosure.press('Enter');
       await expect(disclosure).toBeFocused();
-      await expect(roundRow.getByText('Called', { exact: true })).toBeVisible();
-      await expect(roundRow.getByText('Playing now', { exact: true })).toHaveCount(0);
+      await expect(roundRow.getByText('Playing now', { exact: true })).toBeVisible();
+      await expect(roundRow.getByText('Called', { exact: true })).toHaveCount(0);
       await capture(
         page,
         '.player-event-hub',

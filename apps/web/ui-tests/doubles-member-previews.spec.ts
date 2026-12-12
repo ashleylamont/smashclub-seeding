@@ -92,7 +92,9 @@ for (const width of [320, 390, 1440])
         const results = page.getByRole('region', { name: 'Results', exact: true });
         const result = results.locator('article.event-match').filter({ hasText: team }).first();
 
+        await page.getByRole('tab', { name: 'Pools', exact: true }).click();
         await expect(pool).toContainText(team);
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         await expect(card.getByText('Unlinked pair').first()).toBeVisible();
         const versus = card.getByText('vs', { exact: true });
         expect(
@@ -102,16 +104,19 @@ for (const width of [320, 390, 1440])
             return text.getClientRects().length;
           }),
         ).toBe(1);
+        await page.getByRole('tab', { name: 'Results', exact: true }).click();
         await expect(results).toContainText(team);
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         await score.fill('2');
         expect(requests).toEqual([]);
 
-        for (const [name, area] of [
-          ['match', card],
-          ['pool', pool],
-          ['bracket', bracket],
-          ['result', result],
+        for (const [name, tab, area] of [
+          ['match', 'Matches', card],
+          ['pool', 'Pools', pool],
+          ['bracket', 'Brackets', bracket],
+          ['result', 'Results', result],
         ] as const) {
+          await page.getByRole('tab', { name: tab, exact: true }).click();
           const first = area.getByRole('button', { name: `Preview ${firstAlias}`, exact: true });
           const second = memberButton(area, secondAlias);
           for (const trigger of [first, second]) {
@@ -140,6 +145,7 @@ for (const width of [320, 390, 1440])
         for (const name of [team, 'Unlinked pair', 'Winner of Semi-final B'])
           await expect(memberButton(page, name)).toHaveCount(0);
 
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
         const trigger = memberButton(card, secondAlias);
         if (width < 1440) await trigger.tap();
         else await trigger.press('Enter');
@@ -174,6 +180,7 @@ test.describe('same-name doubles members on a narrow phone', () => {
       await page.goto(`/play/${PLAN_ID}?pool=${playing.division}%3A${playing.poolIndex}`);
       const card = page.locator(`[data-player-match-id="${playing.id}"]`);
       const score = card.getByRole('spinbutton').first();
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       await score.fill('2');
       expect(requests).toEqual([]);
 
@@ -211,7 +218,7 @@ test('the native doubles archive links recorded members without opening a report
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { fixture, playing, requests } = await doublesEvent(page, { status: 'complete' });
-  await page.goto(`/play/${PLAN_ID}?pool=${playing.division}%3A${playing.poolIndex}#results`);
+  await page.goto(`/play/${PLAN_ID}?pool=${playing.division}%3A${playing.poolIndex}#event-results`);
   const results = page.getByRole('region', { name: 'Results', exact: true });
   const trigger = memberButton(results, firstAlias).first();
   await expect(trigger).toBeVisible();

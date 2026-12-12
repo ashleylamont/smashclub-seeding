@@ -1,3 +1,6 @@
+import { Select, SelectItem } from '../../components/ui/Select';
+import type { poolStandings } from '../../lib/eventQueue';
+import { poolTitle } from '../../lib/poolFlow';
 import { Button } from '../../components/ui/Button';
 import type { trpc } from '../../lib/trpc';
 
@@ -19,9 +22,9 @@ export function OpsMatchSummary({
       {(['playing', 'ready', 'waiting', 'complete'] as const).map((status) => (
         <Button
           type="submit"
-          variant="plain"
+          variant={filter === status ? 'primary' : 'default'}
           key={status}
-          className={`ops-stat ${filter === status ? 'selected' : ''}`}
+          className="ui-count-filter"
           aria-pressed={filter === status}
           onClick={() => onSelect(status)}
         >
@@ -48,5 +51,41 @@ export function OpsMatchSummary({
         </Button>
       ))}
     </div>
+  );
+}
+
+export function MatchGroupFilter({
+  plan,
+  pools,
+  value,
+  onChange,
+}: {
+  plan: Awaited<ReturnType<typeof trpc.eventOps.overview.query>>['plan'];
+  pools: ReturnType<typeof poolStandings>;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const ladder = plan.structureOptions?.pipeline?.qualification.kind === 'ladder';
+  return (
+    <label>
+      {ladder ? 'Stage' : 'Pool'}
+      <Select value={value} onValueChange={onChange}>
+        <SelectItem value="all">
+          {ladder ? 'Ladder and brackets' : 'All pools and brackets'}
+        </SelectItem>
+        {pools.map((pool) => {
+          const key = `${pool.division}:${pool.poolIndex}`;
+          return (
+            <SelectItem key={key} value={key}>
+              {ladder
+                ? pools.length === 1
+                  ? 'Ladder'
+                  : `${pool.division === 'upper' ? 'Upper' : 'Lower'} ladder`
+                : poolTitle(key, plan.structure, 'caption')}
+            </SelectItem>
+          );
+        })}
+      </Select>
+    </label>
   );
 }

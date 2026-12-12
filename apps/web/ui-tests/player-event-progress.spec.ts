@@ -44,7 +44,8 @@ async function finishedPools(page: Page) {
   return { fixture, beforeDraw, afterDraw: { ...snapshot, plan: beforeDraw.plan } };
 }
 
-const progress = (page: Page) => page.locator('.player-event-overview');
+const progress = (page: Page) =>
+  page.getByRole('complementary', { name: /^(Pool|Event) progress$/ });
 const pendingCopy = 'The finals draw is pending.';
 
 for (const theme of ['dark', 'light'] as const)
@@ -68,11 +69,12 @@ for (const theme of ['dark', 'light'] as const)
       await ready(page);
       await page.screenshot({ path: testInfo.outputPath('pools-complete-finals-pending.png') });
 
-      const bracketLink = page.getByRole('link', { name: 'Brackets', exact: true });
+      const bracketLink = page.getByRole('tab', { name: 'Brackets', exact: true });
       await bracketLink.focus();
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/#event-brackets$/);
+      await expect(bracketLink).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByRole('heading', { name: 'Finals qualification' })).toBeVisible();
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
       const poolFilter = page.getByLabel('Your pool');
       const first = beforeDraw.matches.find((match) => match.player1Name === PLAYER_NAME)!;
       const poolCount = beforeDraw.matches.filter(
@@ -96,6 +98,7 @@ for (const theme of ['dark', 'light'] as const)
       ).toEqual([]);
 
       await chooseOption(poolFilter, '');
+      await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
       const partialMatches = afterDraw.matches.map((match) =>
         match.stage === 'group' && match.division === 'lower'
           ? { ...match, status: 'ready', outcome: null, score1: null, score2: null, winnerId: null }

@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { expect, it } from 'vitest';
 import { captureBaseline, decide, reduceDecision, stableId } from '../src/tournament/domain';
 import { reviewLateDoublesPair, type LateDoublesPair } from '../src/tournament/lateDoublesPair';
@@ -61,6 +62,7 @@ it('keeps the selected division and chooses the smallest pristine pool, then its
 });
 
 it('invalidates a preview when a report arrives, even if the result was never accepted', () => {
+  historicalReports();
   const state = draw('pools_finals');
   const before = reviewLateDoublesPair(state, request());
   expect(before.allowed).toBe(true);

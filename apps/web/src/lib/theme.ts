@@ -77,10 +77,3 @@ export const THEME_LABELS: Record<ThemeMode, string> = {
   light: 'Light',
   dark: 'Dark',
 };
-
-/** A glyph that reads at 11px: half-filled for "follow the OS". */
-export const THEME_GLYPHS: Record<ThemeMode, string> = {
-  system: '◐',
-  light: '☀',
-  dark: '☾',
-};

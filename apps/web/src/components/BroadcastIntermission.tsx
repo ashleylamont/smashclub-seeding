@@ -7,7 +7,7 @@ import {
   type ProgressData,
   type ProgressPage,
 } from '../lib/broadcastProgress';
-import { liveBracketWinner } from '../lib/eventBracket';
+import { bracketFeedLabels, liveBracketWinner } from '../lib/eventBracket';
 import { linkedFinalCaption } from '../lib/linkedFinalCaption';
 import { poolTitle } from '../lib/poolFlow';
 import { matchParticipantName, matchPresentation } from '../lib/matchPresentation';
@@ -15,6 +15,7 @@ import { finalsFieldLabel, qualifierDetail } from '../lib/qualification';
 import { BroadcastLadderStandings } from './BroadcastLadderStandings';
 import { EventBracketLane, EventPlacementMatches } from './EventBracketLane';
 import { IntermissionRecentResults } from './IntermissionRecentResults';
+import { GuestQr } from './GuestQr';
 import { NemesisMark } from './NemesisMark';
 import { OverlayTwitchLink } from './OverlayTwitch';
 import { Button } from './ui/Button';
@@ -35,19 +36,19 @@ function useReducedMotion() {
 }
 
 export function BroadcastIntermission({
+  festive,
   data,
   content,
   seconds,
-  announcement,
   controls,
   twitchChannel,
   preferRecent,
   reportingQr,
 }: {
+  festive: boolean;
   data: ProgressData;
   content: ProgressContent;
   seconds: number;
-  announcement: string;
   controls: boolean;
   twitchChannel: string;
   preferRecent: boolean;
@@ -83,6 +84,8 @@ export function BroadcastIntermission({
   );
   const multiplePages = pages.length > 1;
   const page = pages[index]!;
+  const headingId = useId();
+  const isRecent = page.kind === 'recent-results';
   const move = useCallback(
     (direction: number, fromPage?: string) => {
       if (!multiplePages) return;
@@ -121,16 +124,22 @@ export function BroadcastIntermission({
     return () => window.removeEventListener('keydown', key);
   }, [move, multiplePages]);
   const closed = ['complete', 'cancelled'].includes(data.plan.status);
-  const labels = new Map(data.matches.map((match) => [match.id, match.label]));
+  const showPagination = multiplePages || controls;
+  const labels = bracketFeedLabels(data.matches);
   const entrantNames = new Map(data.entrants.map(({ id, name }) => [id, name]));
 
   return (
-    <section className="broadcast-intermission" aria-label="Tournament progress">
+    <section
+      className="broadcast-intermission"
+      aria-label="Tournament progress"
+      data-smashmas={festive || undefined}
+    >
+      {festive && <span className="smashmas-lights" aria-hidden="true" />}
       <header className="intermission-heading">
-        <NemesisMark />
+        <NemesisMark festive={festive} />
         <div>
           <p>Smash Club</p>
-          <h1>{data.plan.name}</h1>
+          <h1 id={headingId}>{isRecent ? 'Recent results' : data.plan.name}</h1>
         </div>
         <span>
           {data.plan.status === 'cancelled'
@@ -139,7 +148,14 @@ export function BroadcastIntermission({
               ? 'Event complete'
               : 'Intermission'}
         </span>
-        {reportingQr}
+        {reportingQr ?? (
+          <section className="broadcast-guest-pass" aria-label="Public event page">
+            <div className="broadcast-guest-heading">
+              <strong>Event page</strong>
+            </div>
+            <GuestQr value={eventUrl(data)} label="Scan to view the event" />
+          </section>
+        )}
       </header>
       <div className="intermission-content" key={page.key}>
         {page.kind === 'pool' ? (
@@ -165,13 +181,23 @@ export function BroadcastIntermission({
         ) : page.kind === 'linked' ? (
           <LinkedBracketPage page={page} closed={closed} />
         ) : page.kind === 'recent-results' ? (
-          <IntermissionRecentResults matches={page.matches} />
+          <IntermissionRecentResults matches={page.matches} labelledBy={headingId} />
         ) : page.kind === 'placement' ? (
           <>
             <div className="intermission-section-heading">
               <h2>{page.bracket.title ?? 'Finals'}</h2>
             </div>
-            <EventPlacementMatches matches={page.matches} labels={labels} recordedOnly={closed} />
+            <EventPlacementMatches
+              entrants={page.bracket.entrantIds.length}
+              rankStart={page.bracket.rankStart}
+              totalSets={
+                data.matches.filter((m) => m.nativeBracketId === page.bracket.id && m.placement)
+                  .length
+              }
+              matches={page.matches}
+              labels={labels}
+              recordedOnly={closed}
+            />
           </>
         ) : page.kind === 'bracket' ? (
           <>
@@ -230,40 +256,43 @@ export function BroadcastIntermission({
           </div>
         )}
       </div>
-      <footer className="intermission-footer">
-        {announcement && <p className="intermission-announcement">{announcement}</p>}
-        <div className="intermission-navigation">
-          <div className="intermission-pagination">
-            <span>
-              Page {index + 1} / {pages.length}
-            </span>
-            {multiplePages &&
-              (reduced ? (
-                <span className="intermission-rotation-state">Manual</span>
-              ) : paused ? (
-                <span className="intermission-rotation-state">Paused</span>
-              ) : (
-                <PageTimer
-                  key={`${keys}:${page.key}:${seconds}`}
-                  seconds={seconds}
-                  onNext={advance}
-                />
-              ))}
+      {(showPagination || twitchChannel) && (
+        <footer className="intermission-footer">
+          <div className="intermission-navigation">
+            {showPagination && (
+              <div className="intermission-pagination">
+                <span>
+                  Page {index + 1} / {pages.length}
+                </span>
+                {multiplePages &&
+                  (reduced ? (
+                    <span className="intermission-rotation-state">Manual</span>
+                  ) : paused ? (
+                    <span className="intermission-rotation-state">Paused</span>
+                  ) : (
+                    <PageTimer
+                      key={`${keys}:${page.key}:${seconds}`}
+                      seconds={seconds}
+                      onNext={advance}
+                    />
+                  ))}
+              </div>
+            )}
+            {twitchChannel && <OverlayTwitchLink channel={twitchChannel} />}
+            {controls && multiplePages && (
+              <div className="intermission-controls">
+                <Button onClick={() => move(-1)}>Previous page</Button>
+                <Button onClick={() => move(1)}>Next page</Button>
+                {!reduced && (
+                  <Button onClick={() => setPaused((value) => !value)}>
+                    {paused ? 'Resume rotation' : 'Pause rotation'}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
-          {twitchChannel && <OverlayTwitchLink channel={twitchChannel} />}
-          {controls && multiplePages && (
-            <div className="intermission-controls">
-              <Button onClick={() => move(-1)}>Previous page</Button>
-              <Button onClick={() => move(1)}>Next page</Button>
-              {!reduced && (
-                <Button onClick={() => setPaused((value) => !value)}>
-                  {paused ? 'Resume rotation' : 'Pause rotation'}
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-      </footer>
+        </footer>
+      )}
     </section>
   );
 }
@@ -380,7 +409,7 @@ function poolOrderLabel({ orderStatus, placementSource }: PoolPanel, closed: boo
       return 'Recorded order · results changed';
     if (placementSource === 'automatic') return 'Confirmed by set wins';
     if (placementSource === 'challonge') return 'Placements from Challonge';
-    if (placementSource === 'manual') return 'Confirmed by an organiser';
+    if (placementSource === 'manual') return 'Places · Confirmed by an organiser';
     return 'Recorded places';
   }
   if (closed) return 'Places unconfirmed';
@@ -413,7 +442,11 @@ function PoolStandingsPanel({
   const slotGroups = new Map<string, number[]>();
   for (const slot of remaining) {
     const detail = qualifierDetail(slot, entrantNames) ?? 'Awaiting qualification';
-    const key = `${shortStage(slot.stage)} · ${detail}`;
+    const stage = shortStage(slot.stage);
+    const key =
+      slot.status === 'review_pending'
+        ? `${stage} qualification · ${detail}`
+        : `${stage} · ${detail}`;
     const places = slotGroups.get(key) ?? [];
     places.push(slot.place);
     slotGroups.set(key, places);
@@ -526,13 +559,11 @@ function LinkedBracketPage({
             const presentation = matchPresentation(match, closed);
             const status =
               presentation.status ??
-              (match.called
-                ? 'Called'
-                : match.status === 'playing'
-                  ? 'Playing'
-                  : match.status === 'blocked'
-                    ? 'On hold'
-                    : 'Upcoming');
+              (match.status === 'playing' || match.called
+                ? 'Playing'
+                : match.status === 'blocked'
+                  ? 'On hold'
+                  : 'Upcoming');
             return (
               <tr key={match.id}>
                 <td>{linkedFinalCaption(match)?.identifier ?? match.label}</td>

@@ -11,6 +11,7 @@ test(
     await page.setViewportSize({ width: 390, height: 844 });
     const fixture = await mockEvent(page, { role: 'player' });
     await page.goto(`/play/${PLAN_ID}`);
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     const card = page.locator('article.ops-match').filter({ hasText: PLAYER_NAME }).first();
     await expect(card).toBeVisible();
     const caption = card.locator('.ops-match-meta > span').first();
@@ -174,6 +175,7 @@ for (const role of [undefined, 'player'] as const) {
     await expect(page.getByRole('alert')).toContainText('Could not load');
     options.failure = false;
     await page.getByRole('button', { name: 'Retry' }).click();
+    await page.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(page.locator('article.ops-match').first()).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
     expect(fixture.unexpected).toEqual([]);
@@ -187,6 +189,7 @@ test(
     const fixture = await mockEvent(page, { bracket: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/live/${PLAN_ID}`);
+    await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
     const brackets = page.locator('.event-brackets');
     await expect(brackets).toContainText('Semi-final A · Bye');
     await expect(brackets).toContainText('Winner of Semi-final B');

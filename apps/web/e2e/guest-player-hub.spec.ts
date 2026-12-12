@@ -1,4 +1,4 @@
-import { chooseOption, clearInput, matchCard } from '../test-support/controls';
+import { chooseScore, chooseOption, matchCard } from '../test-support/controls';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
 type Match = {
@@ -91,10 +91,11 @@ test('signed-out player hub browses without a pass and reuses a venue pass acros
   try {
     const visitor = await guest.newPage();
     await visitor.goto(`/play/${planId}?pool=upper%3A0`);
+    await visitor.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(visitor.getByText(/scan a guest reporting QR or ask a TO/)).toBeVisible();
     await expect(visitor.getByLabel('Your pool')).toHaveAttribute('data-value', 'upper:0');
     const focusedPlayer = snapshot.matches[0]!.player1Id;
-    await chooseOption(visitor.getByLabel('Show matches for'), focusedPlayer);
+    await chooseOption(visitor.getByLabel('Find your matches'), focusedPlayer);
     await expect(visitor.getByLabel('Match view', { exact: true })).toHaveAttribute(
       'data-value',
       'mine',
@@ -106,27 +107,26 @@ test('signed-out player hub browses without a pass and reuses a venue pass acros
         (match) => match.player1Id === focusedPlayer || match.player2Id === focusedPlayer,
       ).length,
     );
-    expect(
-      await visitor
-        .locator('.pool-score-selection')
-        .evaluate(
-          (section) =>
-            section.compareDocumentPosition(document.querySelector('.pool-flow-stations')!) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
-    ).toBeTruthy();
-    await expect(visitor.getByRole('heading', { name: 'Your stations' })).toBeVisible();
-    await expect(visitor.locator('article.ops-match input[type="number"]')).toHaveCount(0);
+    await expect(visitor.getByRole('tab', { name: 'Matches', selected: true })).toBeVisible();
+    await expect(focusedCards.locator('.ui-result-choice')).toHaveCount(0);
+    await visitor.getByRole('tab', { name: 'Pools', exact: true }).click();
+    const stations = visitor.getByRole('heading', { name: 'Your stations' });
+    const ticket = visitor.getByRole('region', { name: 'Your next match' });
+    await expect(stations).toBeVisible();
+    await expect(ticket).toBeVisible();
+    const ticketBox = (await ticket.boundingBox())!;
+    expect(ticketBox.y + ticketBox.height).toBeLessThanOrEqual((await stations.boundingBox())!.y);
     await visitor.reload();
-    await expect(visitor.getByLabel('Show matches for')).toHaveAttribute(
+    await expect(visitor.getByLabel('Find your matches')).toHaveAttribute(
       'data-value',
       focusedPlayer,
     );
+    await visitor.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(visitor.getByLabel('Match view', { exact: true })).toHaveAttribute(
       'data-value',
       'mine',
     );
-    await chooseOption(visitor.getByLabel('Show matches for'), '');
+    await chooseOption(visitor.getByLabel('Find your matches'), '');
     await expect(visitor.getByLabel('Match view', { exact: true })).toHaveAttribute(
       'data-value',
       'matches',
@@ -144,17 +144,18 @@ test('signed-out player hub browses without a pass and reuses a venue pass acros
     await visitor.goto(
       `/guest/${planId}?pool=upper%3A0#token=${encodeURIComponent(invitation.token)}`,
     );
+    await visitor.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(visitor.locator('.guest-pass-expiry')).toContainText('valid until revoked');
     await expect.poll(() => new URL(visitor.url()).hash).toBe('');
-    await visitor.getByRole('link', { name: 'Pools', exact: true }).click();
-    await expect(visitor).toHaveURL(new RegExp(`/play/${planId}.*#event-pools$`));
+    await visitor.getByRole('tab', { name: 'Pools', exact: true }).click();
+    await expect(visitor.getByRole('tab', { name: 'Pools', selected: true })).toBeVisible();
     await expect(visitor.getByRole('heading', { name: 'Pool progress & standings' })).toBeVisible();
     await expect(visitor.getByLabel('Your pool')).toHaveAttribute('data-value', 'upper:0');
-    await visitor.getByRole('link', { name: 'Find my matches', exact: true }).click();
+    await visitor.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(visitor.locator('.guest-pass-expiry')).toContainText('valid until revoked');
     await expect(visitor.getByLabel('Your pool')).toHaveAttribute('data-value', 'upper:0');
     await chooseOption(visitor.getByLabel('Match view', { exact: true }), 'matches');
-    await expect(visitor.locator('article.ops-match input[type="number"]').first()).toBeVisible();
+    await expect(visitor.locator('article.ops-match .ui-result-choice').first()).toBeVisible();
     await visitor.evaluate((id) => {
       const key = `nemesis:guest:${id}`;
       const pass = JSON.parse(localStorage.getItem(key)!);
@@ -165,15 +166,18 @@ test('signed-out player hub browses without a pass and reuses a venue pass acros
     await expect(
       visitor.getByRole('heading', { name: 'Your guest pass has expired' }),
     ).toBeVisible();
+    await visitor.getByRole('tab', { name: 'Matches', exact: true }).click();
     await chooseOption(visitor.getByLabel('Match view', { exact: true }), 'matches');
     expect(await visitor.locator('article.ops-match').count()).toBeGreaterThan(0);
-    await expect(visitor.locator('article.ops-match input[type="number"]')).toHaveCount(0);
+    await expect(visitor.locator('article.ops-match .ui-result-choice')).toHaveCount(0);
     await visitor.goto(`/guest/${planId}#token=invalid`);
     await expect(visitor.locator('.error-text')).toBeVisible();
+    await visitor.getByRole('tab', { name: 'Pools', exact: true }).click();
     await expect(
       visitor.getByRole('heading', { name: 'Find your station', exact: true }),
     ).toBeVisible();
     await visitor.goto(`/guest/${planId}#token=${encodeURIComponent(invitation.token)}`);
+    await visitor.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(visitor.locator('.guest-pass-expiry')).toContainText('valid until revoked');
     await mutate(page.request, 'eventOps.guests.configure', {
       planId,
@@ -181,10 +185,11 @@ test('signed-out player hub browses without a pass and reuses a venue pass acros
       showOnOverlay: false,
     });
     await expect(visitor.getByRole('heading', { name: 'Refresh your guest pass' })).toBeVisible();
+    await visitor.getByRole('tab', { name: 'Pools', exact: true }).click();
     await expect(
       visitor.getByRole('heading', { name: 'Find your station', exact: true }),
     ).toBeVisible();
-    await expect(visitor.locator('article.ops-match input[type="number"]')).toHaveCount(0);
+    await expect(visitor.locator('article.ops-match .ui-result-choice')).toHaveCount(0);
     await mutate(page.request, 'eventOps.settings', {
       planId,
       published: false,
@@ -221,6 +226,7 @@ test('guest access survives browser revisits and hours, retains passes on networ
   try {
     const first = await context.newPage();
     await first.goto(`/guest/${planId}#token=${encodeURIComponent(invitation.token)}`);
+    await first.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(first.locator('.guest-pass-expiry')).toContainText('valid until revoked');
     const persisted = await context.storageState();
     await context.close();
@@ -232,9 +238,10 @@ test('guest access survives browser revisits and hours, retains passes on networ
     const returned = await context.newPage();
     await returned.clock.install({ time: new Date(Date.now() + 8 * 60 * 60_000) });
     await returned.goto(`/play/${planId}`);
+    await returned.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(returned.locator('.guest-pass-expiry')).toContainText('valid until revoked');
     await chooseOption(returned.getByLabel('Match view', { exact: true }), 'matches');
-    await expect(returned.locator('article.ops-match input[type="number"]').first()).toBeVisible();
+    await expect(returned.locator('article.ops-match .ui-result-choice').first()).toBeVisible();
     const guestRead = /\/api\/trpc\/[^?]*eventOps\.guests\.matches/;
     await returned.route(guestRead, (route) => route.abort('failed'));
     await expect(
@@ -262,15 +269,16 @@ test('guest access survives browser revisits and hours, retains passes on networ
       published: true,
       playerReports: true,
     });
+    await returned.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(returned.locator('.guest-pass-expiry')).toContainText('valid until revoked');
-    await expect(returned.locator('article.ops-match input[type="number"]').first()).toBeVisible();
+    await expect(returned.locator('article.ops-match .ui-result-choice').first()).toBeVisible();
     await mutate(page.request, 'eventOps.guests.rotate', { planId });
     await expect(returned.getByRole('heading', { name: 'Refresh your guest pass' })).toBeVisible();
     // Saved credentials are always revalidated, including after a reset.
     expect(
       await returned.evaluate((id) => localStorage.getItem(`nemesis:guest:${id}`) !== null, planId),
     ).toBe(true);
-    await expect(returned.locator('article.ops-match input[type="number"]')).toHaveCount(0);
+    await expect(returned.locator('article.ops-match .ui-result-choice')).toHaveCount(0);
     expect(await returned.locator('article.ops-match').count()).toBeGreaterThan(0);
     const replacement = await mutate<{ token: string }>(
       page.request,
@@ -278,15 +286,16 @@ test('guest access survives browser revisits and hours, retains passes on networ
       { planId },
     );
     await returned.goto(`/guest/${planId}#token=${encodeURIComponent(replacement.token)}`);
+    await returned.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(returned.locator('.guest-pass-expiry')).toContainText('valid until revoked');
     await chooseOption(returned.getByLabel('Match view', { exact: true }), 'matches');
-    await expect(returned.locator('article.ops-match input[type="number"]').first()).toBeVisible();
+    await expect(returned.locator('article.ops-match .ui-result-choice').first()).toBeVisible();
   } finally {
     await context.close();
   }
 });
 
-test('a selected attendee keeps their draft through board navigation and Everyone, with selection restored on a revisit', async ({
+test('a selected attendee keeps their draft through board navigation and clearing a player, with selection restored on a revisit', async ({
   page,
   browser,
   baseURL,
@@ -299,23 +308,36 @@ test('a selected attendee keeps their draft through board navigation and Everyon
     const attendee = await context.newPage();
     const match = snapshot.matches.find((item) => item.status === 'ready')!;
     await attendee.goto(`/play/${planId}?player=${match.player1Id}`);
+    await attendee.getByRole('tab', { name: 'Matches', exact: true }).click();
     const card = matchCard(attendee, match.id);
-    await card.getByRole('spinbutton').nth(0).fill('2');
-    for (const section of ['Brackets', 'Pools', 'Results', 'What next', 'Find my matches']) {
-      await attendee.getByRole('link', { name: section, exact: true }).click();
-      await expect(card.getByRole('spinbutton').nth(0)).toHaveValue('2');
+    await chooseScore(card, 0, '2–0');
+    for (const section of ['Brackets', 'Pools', 'Results']) {
+      await attendee.getByRole('tab', { name: section, exact: true }).click();
+      await attendee.getByRole('tab', { name: 'Matches', exact: true }).click();
+      await expect(card.getByRole('button', { name: '2–0', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     }
     await expect(attendee.locator('#event-pools .event-pool')).toHaveCount(1);
-    await chooseOption(attendee.getByLabel('Show matches for'), '');
-    await expect(card.getByRole('spinbutton').nth(0)).toHaveValue('2');
-    await expect(attendee.getByLabel('Show matches for')).toHaveAttribute('data-value', '');
+    await chooseOption(attendee.getByLabel('Find your matches'), '');
+    await expect(card.getByRole('button', { name: '2–0', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(attendee.getByLabel('Find your matches')).toHaveAttribute('data-value', '');
     expect(new URL(attendee.url()).searchParams.has('player')).toBe(false);
-    await chooseOption(attendee.getByLabel('Show matches for'), match.player1Id);
-    await expect(card.getByRole('spinbutton').nth(0)).toHaveValue('2');
-    await card.getByRole('button', { name: /Submit score/ }).click();
-    await expect(card.getByRole('status')).toHaveText('Your report: 2 – 0 · Awaiting TO approval');
+    await chooseOption(attendee.getByLabel('Find your matches'), match.player1Id);
+    await expect(card.getByRole('button', { name: '2–0', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await card.getByRole('button', { name: 'Confirm result' }).click();
+    await expect(card.getByRole('status')).toHaveText('Your report: 2 – 0 · Confirmed result');
     await attendee.reload();
-    await expect(attendee.getByLabel('Show matches for')).toHaveAttribute(
+    await attendee.getByRole('tab', { name: 'Matches', exact: true }).click();
+
+    await expect(attendee.getByLabel('Find your matches')).toHaveAttribute(
       'data-value',
       match.player1Id,
     );
@@ -324,9 +346,11 @@ test('a selected attendee keeps their draft through board navigation and Everyon
       path: testInfo.outputPath('personal-board-real-api-phone.png'),
       fullPage: true,
     });
-    await chooseOption(attendee.getByLabel('Show matches for'), '');
+    await chooseOption(attendee.getByLabel('Find your matches'), '');
     await attendee.reload();
-    await expect(attendee.getByLabel('Show matches for')).toHaveAttribute('data-value', '');
+    await attendee.getByRole('tab', { name: 'Matches', exact: true }).click();
+
+    await expect(attendee.getByLabel('Find your matches')).toHaveAttribute('data-value', '');
     expect(
       await attendee.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
     ).toBe(true);
@@ -335,7 +359,7 @@ test('a selected attendee keeps their draft through board navigation and Everyon
   }
 });
 
-test('QR and unlinked attendees confirm recorded results or flag a different score without overwriting it', async ({
+test('QR and unlinked attendees can read a result but cannot edit or dispute it', async ({
   page,
   browser,
   baseURL,
@@ -363,33 +387,20 @@ test('QR and unlinked attendees confirm recorded results or flag a different sco
   try {
     const guest = await reporter.newPage();
     await guest.goto(`/guest/${planId}#token=${encodeURIComponent(invitation.token)}`);
+    await guest.getByRole('tab', { name: 'Matches', exact: true }).click();
     await chooseOption(guest.getByLabel('Match view', { exact: true }), 'matches');
     const card = matchCard(guest, first.id);
-    await card.locator('input[type="number"]').nth(0).fill('2');
-    await card.locator('input[type="number"]').nth(1).fill('1');
+    await chooseScore(card, 0, '2–1');
     await card.getByRole('button', { name: 'Confirm result', exact: true }).click();
     await expect(card).toContainText('Confirmed result: 2 – 1');
     const other = await second.newPage();
     await other.goto(`/guest/${planId}#token=${encodeURIComponent(invitation.token)}`);
+    await other.getByRole('tab', { name: 'Matches', exact: true }).click();
     await chooseOption(other.getByLabel('Match view', { exact: true }), 'results');
     const otherCard = matchCard(other, first.id);
-    await otherCard.getByRole('button', { name: 'Confirm recorded score', exact: true }).click();
     await expect(
-      otherCard.getByText('Your report: 2 – 1 · Confirmed result', { exact: true }),
-    ).toBeVisible();
-    await otherCard.getByRole('button', { name: 'Report a different score', exact: true }).click();
-    await otherCard.locator('input[type="number"]').nth(0).fill('1');
-    await clearInput(otherCard.getByRole('spinbutton').nth(1));
-    await expect(
-      otherCard.getByRole('button', { name: 'Send different score to TOs' }),
-    ).toBeDisabled();
-    await otherCard.getByRole('spinbutton').nth(1).press('2');
-    await otherCard.getByRole('button', { name: 'Send different score to TOs' }).click();
-    await expect(
-      otherCard.getByText('Your report: 1 – 2 · Different score awaiting TO review', {
-        exact: true,
-      }),
-    ).toBeVisible();
+      otherCard.getByRole('button', { name: /Confirm recorded|different score/ }),
+    ).toHaveCount(0);
     await expect(otherCard).toContainText('Confirmed result: 2 – 1');
     await other.screenshot({
       path: testInfo.outputPath('guest-dispute-mobile.png'),
@@ -401,29 +412,13 @@ test('QR and unlinked attendees confirm recorded results or flag a different sco
     await signIn(attendee.request, 'player@smashclub.dev');
     const signed = await attendee.newPage();
     await signed.goto(`/play/${planId}`);
+    await signed.getByRole('tab', { name: 'Matches', exact: true }).click();
     await chooseOption(signed.getByLabel('Match view', { exact: true }), 'results');
     const signedCard = matchCard(signed, first.id);
-    await signedCard.getByRole('button', { name: 'Confirm recorded score', exact: true }).click();
+    await expect(signedCard).toContainText('Confirmed result: 2 – 1');
     await expect(
-      signedCard.getByText('Your report: 2 – 1 · Confirmed result', { exact: true }),
-    ).toBeVisible();
-    await signedCard.getByRole('button', { name: 'Report a different score', exact: true }).click();
-    await clearInput(signedCard.getByRole('spinbutton').nth(0));
-    await expect(
-      signedCard.getByRole('button', { name: 'Send different score to TOs' }),
-    ).toBeDisabled();
-    await signedCard.getByRole('spinbutton').nth(0).press('2');
-    await clearInput(signedCard.getByRole('spinbutton').nth(1));
-    await expect(
-      signedCard.getByRole('button', { name: 'Send different score to TOs' }),
-    ).toBeDisabled();
-    await signedCard.getByRole('spinbutton').nth(1).press('0');
-    await signedCard.getByRole('button', { name: 'Send different score to TOs' }).click();
-    await expect(
-      signedCard.getByText('Your report: 2 – 0 · Different score awaiting TO review', {
-        exact: true,
-      }),
-    ).toBeVisible();
+      signedCard.getByRole('button', { name: /Confirm recorded|different score/ }),
+    ).toHaveCount(0);
     const official = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
     expect(official.matches.find((match) => match.id === first.id)).toMatchObject({
       status: 'complete',
@@ -460,22 +455,23 @@ test('real account and guest score drafts recover in one tab and clear on identi
     const player = await context.newPage();
     await player.goto(url);
     const card = player.locator(`[data-player-match-id="${match.id}"]`);
-    const scores = card.getByRole('spinbutton');
     const fillDraft = async () => {
-      await scores.nth(0).fill('2');
-      await scores.nth(1).fill('1');
+      await chooseScore(card, 0, '2–1');
       await card.getByRole('button', { name: 'Add characters (optional)' }).click();
       await chooseOption(player.getByRole('dialog').getByRole('combobox').first(), 'fox');
       await player.keyboard.press('Escape');
     };
     const expectDraft = async () => {
-      await expect(scores.nth(0)).toHaveValue('2');
-      await expect(scores.nth(1)).toHaveValue('1');
+      await expect(card.getByRole('button', { name: '2–1', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
       await expect(card.getByRole('button', { name: 'Edit characters (1)' })).toBeVisible();
     };
     const expectClean = async () => {
-      await expect(scores.nth(0)).toHaveValue('0');
-      await expect(scores.nth(1)).toHaveValue('0');
+      await expect(
+        card.getByRole('group', { name: 'Who won?' }).getByRole('button', { pressed: true }),
+      ).toHaveCount(0);
       await expect(card.getByRole('button', { name: 'Add characters (optional)' })).toBeVisible();
     };
     await fillDraft();
@@ -488,11 +484,12 @@ test('real account and guest score drafts recover in one tab and clear on identi
     const popup = await popupEvent;
     const popupScore = popup
       .locator(`[data-player-match-id="${match.id}"]`)
-      .getByRole('spinbutton')
+      .getByRole('group', { name: 'Who won?' })
+      .getByRole('button')
       .first();
-    await expect(popupScore).toHaveValue('0');
+    await expect(popupScore).toHaveAttribute('aria-pressed', 'false');
     await popup.reload();
-    await expect(popupScore).toHaveValue('0');
+    await expect(popupScore).toHaveAttribute('aria-pressed', 'false');
     await popup.close();
 
     const storedDraft = () =>
@@ -515,6 +512,7 @@ test('real account and guest score drafts recover in one tab and clear on identi
     await player.reload();
     await expectDraft();
 
+    await player.getByRole('button', { name: 'Reporting access' }).click();
     await player.getByRole('button', { name: 'Use signed-in reporting' }).click();
     await expectClean();
     await fillDraft();

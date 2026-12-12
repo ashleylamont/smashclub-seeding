@@ -45,7 +45,8 @@ for (const theme of ['dark', 'light'] as const) {
       });
 
       await page.goto(`/play/${PLAN_ID}`);
-      const matches = page.locator('#my-matches');
+      await page.getByRole('tab', { name: 'Matches', exact: true }).click();
+      const matches = page.getByRole('tabpanel', { name: 'Matches', exact: true });
       const view = matches.getByRole('combobox', { name: 'Match view' });
       const openMatches = page.getByRole('option', {
         name: 'Open matches & some results',
@@ -89,7 +90,7 @@ for (const theme of ['dark', 'light'] as const) {
       expect(
         (
           await new AxeBuilder({ page })
-            .include('#my-matches')
+            .include('.player-event-hub')
             .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
             .analyze()
         ).violations,
@@ -129,8 +130,9 @@ test.describe('focused match counts', () => {
         ];
 
         await page.goto(`/play/${PLAN_ID}`);
-        const matches = page.locator('#my-matches');
-        const player = matches.getByRole('combobox', { name: 'Show matches for' });
+        await page.getByRole('tab', { name: 'Matches', exact: true }).click();
+        const matches = page.getByRole('tabpanel', { name: 'Matches', exact: true });
+        const player = page.getByRole('combobox', { name: 'Find your matches' });
         const view = matches.getByRole('combobox', { name: 'Match view' });
         const summary = matches.locator('.player-matches-heading p');
         const cards = matches.getByRole('article');

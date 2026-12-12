@@ -65,7 +65,7 @@ export function CrowdPicks({
     return (
       <section
         id="crowd-picks"
-        className="card crowd-picks crowd-picks-anchor"
+        className={`crowd-picks crowd-picks-anchor ${preview ? 'card' : 'crowd-picks-idle'}`}
         aria-labelledby="crowd-picks-join"
       >
         <h2 id="crowd-picks-join">Crowd Picks</h2>
@@ -186,7 +186,7 @@ function SignedInCrowdPicks({
   const interrupted = !connected || picks.isError;
   if (!current) {
     return (
-      <section className="card crowd-picks" aria-labelledby={heading}>
+      <section className="crowd-picks crowd-picks-idle" aria-labelledby={heading}>
         <h2 id={heading}>Crowd Picks</h2>
         {interrupted ? (
           <Notice tone="warning">Crowd Picks updates interrupted.</Notice>

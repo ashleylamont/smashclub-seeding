@@ -74,7 +74,7 @@ test('TO prints selected pool sheets with stable public QR and unclipped A4 pair
     autoAcceptScores: true,
     expectedRevision: 0,
   });
-  await page.goto(`/admin/event-operations?plan=${planId}`);
+  await page.goto(`/admin/event-operations?plan=${planId}&view=setup`);
   await page.getByText('Pool queues and stations', { exact: true }).click();
   await page.getByRole('button', { name: 'Print pool sheets', exact: true }).click();
   const preview = page.getByRole('dialog', { name: 'Print pool sheets', exact: true });

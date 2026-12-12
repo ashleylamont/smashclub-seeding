@@ -1,3 +1,4 @@
+import { chooseScore } from '../test-support/controls';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
 type Match = {
@@ -132,14 +133,14 @@ test('guests and signed-in attendees run a pool station and immediately advance 
       .locator('article.pool-flow-station')
       .filter({ has: guestPage.getByRole('heading', { name: station.name, exact: true }) });
     await guestStation.getByRole('button', { name: 'We’re here — start match' }).click();
+    await guestPage.getByRole('tab', { name: 'Matches', exact: true }).click();
     const guestCard = guestPage.locator('article.ops-match').filter({
       has: guestPage.getByRole('heading', {
         name: `${first.player1Name} vs ${first.player2Name}`,
         exact: true,
       }),
     });
-    await guestCard.locator('input[type="number"]').nth(0).fill('2');
-    await guestCard.locator('input[type="number"]').nth(1).fill('1');
+    await chooseScore(guestCard, 0, '2–1');
     await expect(
       guestCard.getByRole('button', { name: 'Confirm result', exact: true }),
     ).toBeEnabled();
@@ -164,6 +165,7 @@ test('guests and signed-in attendees run a pool station and immediately advance 
         data.stationQueues.find((queue) => queue.stationId === station.id)!.nextMatchId,
     )!;
     expect(next.id).not.toBe(first.id);
+    await guestPage.getByRole('tab', { name: 'Pools', exact: true }).click();
     await expect(guestStation).toContainText(`${next.player1Name}`);
     await signIn(attendee.request, 'player@smashclub.dev');
     const attendeePage = await attendee.newPage();
@@ -172,14 +174,14 @@ test('guests and signed-in attendees run a pool station and immediately advance 
       .locator('article.pool-flow-station')
       .filter({ has: attendeePage.getByRole('heading', { name: station.name, exact: true }) });
     await attendeeStation.getByRole('button', { name: 'We’re here — start match' }).click();
+    await attendeePage.getByRole('tab', { name: 'Matches', exact: true }).click();
     const attendeeCard = attendeePage.locator('article.ops-match').filter({
       has: attendeePage.getByRole('heading', {
         name: `${next.player1Name} vs ${next.player2Name}`,
         exact: true,
       }),
     });
-    await attendeeCard.locator('input[type="number"]').nth(0).fill('2');
-    await attendeeCard.locator('input[type="number"]').nth(1).fill('0');
+    await chooseScore(attendeeCard, 0, '2–0');
     await page.goto(
       `/overlay/${planId}?presentation=gameplay&station=${station.id}&pool=upper%3A0&controls=0`,
     );

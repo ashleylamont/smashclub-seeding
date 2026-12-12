@@ -17,9 +17,9 @@ test('public night board and user-initiated overlay capture controls', async ({
   await expect(page.getByRole('heading', { name: 'Find your station', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pool progress & standings' })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/play/${plan.id}$`));
-  await page.getByRole('link', { name: 'Find my matches', exact: true }).click();
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   await expect(page.locator('article.ops-match').first()).toBeVisible();
-  await page.getByRole('link', { name: 'Results', exact: true }).click();
+  await page.getByRole('tab', { name: 'Results', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Recorded results' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('event-board-mobile.png'), fullPage: true });
@@ -215,6 +215,7 @@ test('public bracket rounds show byes, dependencies, mains and scheduling holds'
     await route.fulfill({ response: remote, json: payload });
   });
   await page.goto(`/live/${plan.id}`);
+  await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
   const brackets = page.locator('.event-brackets');
   await expect(brackets.getByRole('heading', { name: 'upper · Championship' })).toBeVisible();
   await expect(brackets.getByRole('heading', { name: 'Semi-finals', exact: true })).toBeVisible();
@@ -226,6 +227,7 @@ test('public bracket rounds show byes, dependencies, mains and scheduling holds'
   await expect(
     brackets.getByRole('img', { name: 'Mains Mario', exact: true }).first(),
   ).toBeVisible();
+  await page.getByRole('tab', { name: 'Pools', exact: true }).click();
   const heldPool = page.locator('.event-pool').filter({ hasText: 'upper · Pool A' });
   await expect(heldPool).toContainText('On hold');
 });

@@ -56,10 +56,11 @@ export function intermissionRecentResults(matches: readonly ResultMatch[]) {
         match.score2 >= 0)
     );
   });
-  const results = confirmed.filter((match) => match.outcome !== 'bye').slice(0, 2);
+  const limit = 8;
+  const results = confirmed.filter((match) => match.outcome !== 'bye').slice(0, limit);
   return [
     ...results,
-    ...confirmed.filter((match) => match.outcome === 'bye').slice(0, 2 - results.length),
+    ...confirmed.filter((match) => match.outcome === 'bye').slice(0, limit - results.length),
   ];
 }
 
@@ -90,14 +91,23 @@ export function verifiedResultCaption(match: ResultMatch) {
   return match.labelFromStructure ? match.label : linkedFinalCaption(match)?.text;
 }
 
-export function resultHeadline(match: ResultMatch): string {
+/** Keep the score separate so the overlay can reserve space for both names. */
+export function resultParts(match: ResultMatch): [string] | [string, string, string] {
   if (match.outcome === 'bye') {
     const winner = recordedByeWinner(match);
-    return winner ? `${winner} advances · bye` : 'Bye recorded';
+    return [winner ? `${winner} advances · bye` : 'Bye recorded'];
   }
   const first = match.winnerId === match.player1Id;
   const winner = (first ? match.player1Name : match.player2Name) || 'Player';
   const loser = (first ? match.player2Name : match.player1Name) || 'Opponent';
-  if (match.outcome === 'forfeit') return `${winner} advances · ${loser} forfeits`;
-  return `${winner} ${first ? match.score1 : match.score2}–${first ? match.score2 : match.score1} ${loser}`;
+  if (match.outcome === 'forfeit') return [`${winner} advances · ${loser} forfeits`];
+  return [
+    winner,
+    `${first ? match.score1 : match.score2}–${first ? match.score2 : match.score1}`,
+    loser,
+  ];
+}
+
+export function resultHeadline(match: ResultMatch): string {
+  return resultParts(match).join(' ');
 }

@@ -1,8 +1,4 @@
-import {
-  isUntakenCall,
-  matchParticipantName,
-  matchPresentation,
-} from '../../lib/matchPresentation';
+import { matchParticipantName, matchPresentation } from '../../lib/matchPresentation';
 import { linkedFinalCaption } from '../../lib/linkedFinalCaption';
 import { useConfirmation } from '../../lib/confirmation';
 import { Select, SelectItem } from '../../components/ui/Select';
@@ -30,6 +26,7 @@ export function MatchCard({
   callDesk,
   sharedDispatch,
   scoreEditorRef,
+  queueFeedback,
 }: {
   match: Match;
   missingMains?: {
@@ -44,16 +41,19 @@ export function MatchCard({
   liveOwned: boolean;
   act: Action;
   callDesk?: UntakenCallDesk;
-  sharedDispatch?: { resourceRevision: number; dispatch: DispatchCommandController };
+  sharedDispatch?: {
+    resourceRevision: number;
+    dispatch: DispatchCommandController;
+  };
   scoreEditorRef?: Ref<ScoreEditor>;
+  queueFeedback?: string;
 }) {
   const confirmAction = useConfirmation();
   const eligible = sharedDispatch ? [] : eligibleStations(match, stations);
   const active = match.status === 'playing';
   const sharedCall = active && sharedDispatch;
-  const untakenCall = isUntakenCall(match, liveOwned);
   const hasLiveScore = typeof match.liveScore1 === 'number' || typeof match.liveScore2 === 'number';
-  const label = matchLabel(match, canStart, untakenCall);
+  const label = matchLabel(match, canStart);
   const caption = linkedFinalCaption(match)?.text ?? match.label;
   return (
     <article
@@ -67,11 +67,9 @@ export function MatchCard({
       <MatchContestants match={match} />
       {active && (
         <p className="ops-delivery">
-          {untakenCall
-            ? 'Waiting for play to start'
-            : liveOwned && !hasLiveScore
-              ? 'Match in progress'
-              : 'Live game score · match still in progress'}
+          {liveOwned && !hasLiveScore
+            ? 'Match in progress'
+            : 'Live game score · match still in progress'}
         </p>
       )}
       {!native && (
@@ -91,7 +89,7 @@ export function MatchCard({
           </ul>
         )}
       {sharedDispatch ? (
-        <p className="ops-match-assignment">{sharedStationContext(match, stations)}</p>
+        <SharedStationContext match={match} stations={stations} />
       ) : (
         <label className="ops-station">
           Station
@@ -138,6 +136,7 @@ export function MatchCard({
         act={act}
         callDesk={callDesk}
         scoreEditorRef={scoreEditorRef}
+        queueFeedback={queueFeedback}
       >
         {sharedCall && (
           <ActiveCallControls
@@ -229,15 +228,22 @@ function MatchContestants({ match }: { match: Match }) {
   );
 }
 
-function sharedStationContext(match: Match, stations: Overview['stations']) {
-  if (match.stationId) {
-    const station = stations.find((item) => item.id === match.stationId);
-    return station ? `Station · ${station.name}` : 'Assigned station unavailable';
-  }
-  if (match.status !== 'playing') return 'No station assigned';
-  return match.callLocation
-    ? `Call location · ${match.callLocation}`
-    : 'Any available ordinary setup';
+function SharedStationContext({
+  match,
+  stations,
+}: {
+  match: Match;
+  stations: Overview['stations'];
+}) {
+  const station = stations.find((item) => item.id === match.stationId);
+  const location = match.stationId
+    ? station
+      ? `Station · ${station.name}`
+      : 'Assigned station unavailable'
+    : match.status !== 'playing'
+      ? 'No station assigned'
+      : match.callLocation && `Call location · ${match.callLocation}`;
+  return location ? <p className="ops-match-assignment">{location}</p> : null;
 }
 
 function eligibleStations(match: Match, stations: Overview['stations']) {
@@ -248,10 +254,9 @@ function eligibleStations(match: Match, stations: Overview['stations']) {
         station.currentMatchId === match.id),
   );
 }
-function matchLabel(match: Match, canStart: boolean, untakenCall: boolean) {
+function matchLabel(match: Match, canStart: boolean) {
   const presentation = matchPresentation(match);
   if (presentation.status) return presentation.status;
-  if (untakenCall) return 'Called';
   if (match.status === 'playing') return 'Playing now';
   return canStart ? 'Ready to start' : 'Waiting';
 }

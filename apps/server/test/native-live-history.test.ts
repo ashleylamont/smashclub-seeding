@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import { eventOperators, user, eventMatches, type Db } from '@smashclub/db';
@@ -210,6 +211,7 @@ describe('organiser event history', () => {
     });
   });
   it('shows guest submissions, TO review and corrections with stable match references without guest credentials', async () => {
+    historicalReports();
     const planId = await seedNativeDraft(db);
     await runtime.lock(nativeAdmin, planId);
     await runtime.command(nativeAdmin, planId, 'review-mode', {
@@ -277,6 +279,7 @@ describe('organiser event history', () => {
     );
   });
   it('records correction provenance when a review changes the settled score', async () => {
+    historicalReports();
     const planId = await seedNativeDraft(db);
     await runtime.lock(nativeAdmin, planId);
     const operator = caller().eventOps.live;
@@ -288,7 +291,7 @@ describe('organiser event history', () => {
         command: {
           kind: 'score',
           matchId: match.id,
-          expectedRevision: match.revision,
+          expectedRevision: match.revision + (requestId === 'record' ? 0 : 1),
           score1: 2,
           score2,
           outcome: 'played',

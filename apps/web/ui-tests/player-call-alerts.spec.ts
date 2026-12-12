@@ -59,8 +59,8 @@ async function callFixture(page: Page) {
   const enableAlerts = async () => {
     await page.goto(`/play/${PLAN_ID}?player=${match.player1Id}`);
     const alerts = page.getByRole('switch', { name: 'Match call alerts' });
-    await alerts.press('Space');
-    await expect(alerts).toBeChecked();
+    await expect(alerts).toHaveCount(0);
+    await ready(page);
     return page.getByRole('status', { name: 'Player call announcements' });
   };
   return { ...fixture, snapshot, match, call, removeCall, poll, enableAlerts };
@@ -74,17 +74,14 @@ test('player alerts baseline on reload, ignore stale/repeated polls and only ann
   const alerts = page.getByRole('switch', { name: 'Match call alerts' });
   const announcement = page.getByRole('status', { name: 'Player call announcements' });
   await page.goto(`/play/${PLAN_ID}?player=${match.player1Id}`);
-  await expect(alerts).not.toBeChecked();
+  await expect(alerts).toHaveCount(0);
+  await ready(page);
   call(11, 'Window setup');
   await poll();
-  await expect(announcement).toBeEmpty();
-  await alerts.press('Space');
-  await expect(alerts).toBeChecked();
-  await expect(announcement).toBeEmpty();
+  await expect(announcement).toContainText('Window setup');
   await page.reload();
-  await expect(alerts).toBeChecked();
+  await ready(page);
   await expect(announcement).toBeEmpty();
-
   snapshot.callSnapshotVersion = 12;
   Object.assign(match, { status: 'ready', called: false, callSequence: undefined });
   await poll();
@@ -134,18 +131,18 @@ test('player alerts baseline on reload, ignore stale/repeated polls and only ann
   call(19, null);
   Object.assign(match, { winnerId: null, score1: null, score2: null });
   await poll();
-  await expect(announcement).toContainText('Any available ordinary setup');
+  await expect(announcement).toContainText(`Match called. Play ${opponent}.`);
   snapshot.callSnapshotVersion = 20;
   Object.assign(match, { status: 'blocked', called: false, callSequence: undefined });
   await poll();
   await expect(announcement).toContainText('Call cancelled.');
   await expect(announcement).not.toContainText('Any available ordinary setup');
 
-  const select = page.getByRole('combobox', { name: 'Show matches for' });
+  const select = page.getByRole('combobox', { name: 'Find your matches' });
   await chooseOption(select, match.player2Id!);
-  await expect(alerts).not.toBeChecked();
+  await expect(alerts).toHaveCount(0);
   await expect(announcement).toBeEmpty();
-  await chooseOption(select, '');
+  await page.getByRole('button', { name: 'Clear player' }).press('Enter');
   await expect(alerts).toHaveCount(0);
   expect(starts).toEqual([]);
   expect(submissions).toEqual([]);
@@ -255,26 +252,25 @@ for (const theme of ['dark', 'light']) {
       await page.clock.install();
       const { match, call, poll, unexpected } = await callFixture(page);
       await page.goto(`/play/${PLAN_ID}?player=${match.player1Id}`);
-      const selection = page.getByRole('combobox', { name: 'Show matches for' });
+      const selection = page.getByRole('combobox', { name: 'Find your matches' });
       const alerts = page.getByRole('switch', { name: 'Match call alerts' });
       const announcement = page.getByRole('status', { name: 'Player call announcements' });
       await expect(selection).toBeVisible();
       await selection.focus();
-      await page.keyboard.press('Tab');
-      await expect(alerts).toBeFocused();
-      await page.keyboard.press('Space');
-      await expect(alerts).toBeChecked();
+      await expect(alerts).toHaveCount(0);
+      await ready(page);
       await expect(announcement).toBeEmpty();
       await expect(announcement).toHaveAttribute('aria-atomic', 'true');
       const location = 'The setup beside the courtyard entrance near the registration desk';
       call(11, location);
       await poll();
       await expect(announcement).toContainText(`Match called. Play ${opponent} at ${location}.`);
-      await expect(alerts).toBeFocused();
+      await expect(selection).toBeFocused();
       await expect(announcement.locator('.banner')).toHaveCSS('animation-name', 'none');
       expect(
         await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches),
       ).toBe(true);
+      await page.getByRole('tab', { name: 'Brackets', exact: true }).click();
       await page.getByRole('button', { name: 'Full draw & bracket standings' }).click();
       await expect(page.locator('.event-brackets')).toBeVisible();
       await ready(page);
@@ -293,9 +289,8 @@ for (const theme of ['dark', 'light']) {
       await ready(page);
       await page.screenshot({ path: testInfo.outputPath('viewport.png') });
       await page.screenshot({ path: testInfo.outputPath('active.png'), fullPage: true });
-      await alerts.press('Space');
-      await expect(alerts).not.toBeChecked();
-      await expect(announcement).toBeEmpty();
+      await page.getByRole('button', { name: 'Clear player' }).press('Enter');
+      await expect(announcement).toHaveCount(0);
       expect(unexpected).toEqual([]);
     });
   }

@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgresStore } from '@rotorsoft/act-pg';
 import { players, sets } from '@smashclub/db';
@@ -275,6 +276,7 @@ describe('rolling qualifier decisions on isolated PostgreSQL', () => {
   });
 
   it('corrects played pool games without rewriting the automatic order or finals after play', async () => {
+    historicalReports();
     const planId = await seedNativeDraft(cluster.db);
     const live = await runtime();
     const send = (command: TournamentCommand, requestId: string = crypto.randomUUID()) =>
@@ -620,6 +622,7 @@ describe('rolling qualifier decisions on isolated PostgreSQL', () => {
 
   for (const first of ['call-final', 'submit-dispute'])
     it(`keeps the report and actual identities coherent when ${first} wins a same-head call/review race`, async () => {
+      historicalReports();
       const planId = await seedNativeDraft(cluster.db);
       const second = first === 'call-final' ? 'submit-dispute' : 'call-final';
       const race = orderedRace(planId, first, second);

@@ -1,3 +1,4 @@
+import { historicalReports } from './helpers/historicalScore';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildDoubleEliminationTree, buildEliminationTree } from '@smashclub/tournament-formats';
@@ -108,6 +109,7 @@ describe('withdrawal from a native knockout', () => {
   }
 
   it('protects a played report on a downstream pairing that would change', () => {
+    historicalReports();
     const { state, downstream, playerId } = capturedDownstreamReport();
     expect([downstream.player1Id, downstream.player2Id]).not.toContain(playerId);
     const preview = attendancePreview(state, { action: 'withdraw', playerId });
@@ -121,6 +123,7 @@ describe('withdrawal from a native knockout', () => {
   });
 
   it('permits advancement past a downstream report for an earlier revision', () => {
+    historicalReports();
     const { state, downstream, playerId, otherFeeder } = capturedDownstreamReport();
     const currentMatch = state.matches.find((match) => match.id === downstream.id)!;
     currentMatch.revision++;
@@ -135,6 +138,7 @@ describe('withdrawal from a native knockout', () => {
   });
 
   it('preserves a pending played report when withdrawal holds an already started pairing', () => {
+    historicalReports();
     const baseline = knockoutBaseline();
     baseline.settings.dispatchMode = 'shared';
     baseline.settings.scoreReportingMode = 'to_review';
@@ -342,6 +346,7 @@ describe('explicit native attendance restoration', () => {
   });
 
   it('retains current pending reports and their revision for normal approval after restoration', () => {
+    historicalReports();
     let state = initial();
     state.settings.scoreReportingMode = 'to_review';
     state = apply(state, score(state.matches[0]!), false);

@@ -1,5 +1,8 @@
+import { SmashmasTree } from '../components/Smashmas';
 import { Button } from '../components/ui/Button';
-import { useMemo } from 'react';
+import { Disclosure } from '../components/ui/Disclosure';
+import { Notice } from '../components/ui/Feedback';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { trpc } from '../lib/trpc';
@@ -26,6 +29,25 @@ const SPARK_LENGTH = 12;
 const ACTIVITY_TICK_MS = 60 * 60 * 1000;
 /** Remembered across visits: every row is a link, so the board remounts often. */
 const HIDE_INACTIVE_KEY = 'rankings.hideInactive';
+
+const compactLayout = '(max-width: 860px)';
+
+function subscribeToLayout(onChange: () => void) {
+  const query = matchMedia(compactLayout);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+function BoardSummary({ children, coverage }: { children: ReactNode; coverage: string }) {
+  const compact = useSyncExternalStore(subscribeToLayout, () => matchMedia(compactLayout).matches);
+  return compact ? (
+    <Disclosure className="hero-summary" title={`Stats · ${coverage}`}>
+      {children}
+    </Disclosure>
+  ) : (
+    <div className="hero-summary">{children}</div>
+  );
+}
 
 export function LeaderboardPage() {
   const now = useNow(ACTIVITY_TICK_MS);
@@ -55,7 +77,7 @@ export function LeaderboardPage() {
   );
 
   /**
-   * The masthead eyebrow says what the ladder covers. The nav already carries the
+   * The coverage line says what the ladder covers. The nav already carries the
    * club name, so repeating it here would spend the most prominent small line on
    * nothing.
    *
@@ -75,7 +97,7 @@ export function LeaderboardPage() {
       new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
     const first = span(dates[0]!);
     const last = span(dates[dates.length - 1]!);
-    return `${events} · ${first === last ? first : `${first} – ${last}`}`;
+    return first === last ? `${events} in ${first}` : `${events} from ${first} to ${last}`;
   }, [tournaments.data, leaderboard.data]);
 
   /**
@@ -110,7 +132,7 @@ export function LeaderboardPage() {
     return (
       <div className="page">
         <LiveEventEntry />
-        <div className="skeleton-hero" />
+        <div className="skeleton-hero hero" />
         <p className="loading-text">Loading rankings…</p>
       </div>
     );
@@ -119,19 +141,12 @@ export function LeaderboardPage() {
     return (
       <div className="page">
         <LiveEventEntry />
-        <p className="error-text">Failed to load rankings: {leaderboard.error.message}</p>
-        <p className="muted">
-          The board is served by the club's own API — if this keeps happening the server is probably
-          down rather than your connection.{' '}
-          <Button
-            variant="plain"
-            type="button"
-            className="link-button"
-            onClick={() => void leaderboard.refetch()}
-          >
+        <Notice tone="danger">
+          Rankings couldn’t load.{' '}
+          <Button size="small" onClick={() => void leaderboard.refetch()}>
             Try again
           </Button>
-        </p>
+        </Notice>
       </div>
     );
   }
@@ -183,85 +198,102 @@ export function LeaderboardPage() {
       <LiveEventEntry />
       <header className="hero">
         <div className="hero-headline">
-          <p className="hero-eyebrow">{coverage}</p>
-          <h1 className="hero-title">Rankings</h1>
+          <div className="rankings-title">
+            <h1 className="hero-title">Rankings</h1>
+            <SmashmasTree />
+          </div>
+          <p className="hero-coverage">{coverage}</p>
           <p className="hero-sub muted">
-            {hasAttendancePenalty
-              ? 'Skill estimate adjusted for attendance.'
-              : 'Ranked by skill estimate.'}{' '}
+            <span className="hero-basis">
+              {hasAttendancePenalty
+                ? 'Skill estimate adjusted for attendance.'
+                : 'Ranked by skill estimate.'}{' '}
+            </span>
             <InfoTip label="How ranking works">
+              {hasAttendancePenalty
+                ? 'Rankings use skill estimates adjusted for attendance.'
+                : 'Rankings use skill estimates.'}{' '}
               {policyLine} The smaller figure shows the skill estimate and its ± band. Play more and
               the band narrows.
             </InfoTip>
           </p>
         </div>
 
-        {summary && (
-          <dl className="hero-stats">
-            <div className="stat">
-              <dt>Players</dt>
-              <dd className="num">{summary.players}</dd>
-            </div>
-            <div className="stat">
-              <dt>Sets rated</dt>
-              <dd className="num">{summary.sets}</dd>
-            </div>
-            <div className="stat">
-              <dt>Median rating</dt>
-              <dd className="num">
-                {summary.median ? Math.round(summary.median.clubRating) : '—'}
-              </dd>
-            </div>
-            {summary.climber && (
-              <div className="stat stat-climber">
-                <dt>Biggest climb</dt>
-                <dd>
-                  <span className="stat-climber-name">{summary.climber.name}</span>
-                  <span className="stat-climber-delta num"> ▲{summary.climber.rankDelta}</span>
+        <BoardSummary coverage={coverage}>
+          {summary && (
+            <dl className="hero-stats">
+              <div className="stat">
+                <dt>Players</dt>
+                <dd className="num">{summary.players}</dd>
+              </div>
+              <div className="stat">
+                <dt>Sets rated</dt>
+                <dd className="num">{summary.sets}</dd>
+              </div>
+              <div className="stat">
+                <dt>Median rating</dt>
+                <dd className="num">
+                  {summary.median ? Math.round(summary.median.clubRating) : '—'}
                 </dd>
               </div>
-            )}
-            {summary.streak && (
-              <div className="stat stat-streak">
-                <dt>Longest streak</dt>
-                <dd>
-                  <span className="stat-climber-name">{summary.streak.name}</span>
-                  <span className="stat-streak-count num">
-                    {' '}
-                    {summary.streak.attendanceStreak} in a row
-                  </span>
-                </dd>
-              </div>
-            )}
-          </dl>
-        )}
+              {summary.climber && (
+                <div className="stat stat-climber">
+                  <dt>Biggest climb</dt>
+                  <dd>
+                    <span className="stat-climber-name">{summary.climber.name}</span>
+                    <span className="stat-climber-delta num"> ▲{summary.climber.rankDelta}</span>
+                  </dd>
+                </div>
+              )}
+              {summary.streak && (
+                <div className="stat stat-streak">
+                  <dt>Attendance streak</dt>
+                  <dd>
+                    <span className="stat-climber-name">{summary.streak.name}</span>
+                    <span className="stat-streak-count num">
+                      {' '}
+                      {summary.streak.attendanceStreak} nights
+                    </span>
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
 
-        <p className="hero-meta muted">
-          {computedAt ? `Updated ${timeAgo(computedAt)}` : 'No recompute yet'} · model{' '}
-          <code>{model}</code>
-          <InfoTip label="Rating model">
-            WHR fits eligible played results across the club’s history. Later results can revise
-            historical estimates.
-          </InfoTip>
-          {/* Says so here as well as on the control, because the stats above
-              count this field and would otherwise look simply wrong to anyone
-              who knows how many people are in the club. */}
-          {hideInactive &&
-            board.inactiveCount > 0 &&
-            ` · ${board.inactiveCount} inactive not counted`}
-        </p>
+          <p className="hero-meta muted">
+            {computedAt ? `Updated ${timeAgo(computedAt)}` : 'No recompute yet'} · model{' '}
+            <code>{model}</code>
+            <InfoTip label="Rating model">
+              WHR fits eligible played results across the club’s history. Later results can revise
+              historical estimates.
+            </InfoTip>
+          </p>
+        </BoardSummary>
+
+        <div className="ui-actions">
+          <Button asChild size="small">
+            <Link to="/head-to-head" aria-label="Compare players head to head">
+              Compare players
+            </Link>
+          </Button>
+          {leaderboard.data.crowdPicksEnabled && (
+            <Button asChild size="small">
+              <Link to="/crowd-picks">Crowd Picks</Link>
+            </Button>
+          )}
+        </div>
       </header>
 
-      <div className="ui-actions">
-        <Button asChild size="small">
-          <Link to="/head-to-head">Compare players head to head</Link>
-        </Button>
-        {leaderboard.data.crowdPicksEnabled && (
-          <Button asChild size="small">
-            <Link to="/crowd-picks">Crowd Picks</Link>
+      {ratingHistory.isError && (
+        <Notice tone="danger">
+          {ratingHistory.data
+            ? 'Rating history couldn’t refresh.'
+            : 'Recent form, trends and rating history are unavailable.'}{' '}
+          <Button size="small" onClick={() => void ratingHistory.refetch()}>
+            Retry history
           </Button>
-        )}
-      </div>
+        </Notice>
+      )}
 
       {leaderboard.data.rows.length === 0 ? (
         <div className="empty-state">
@@ -272,6 +304,7 @@ export function LeaderboardPage() {
         </div>
       ) : (
         <Leaderboard
+          historyUnavailable={ratingHistory.isError && !ratingHistory.data}
           rows={rows}
           trends={trends}
           hideInactive={hideInactive}

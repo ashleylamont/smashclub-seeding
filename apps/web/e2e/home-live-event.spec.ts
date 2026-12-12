@@ -155,6 +155,7 @@ test('home discovers open events, offers every format and keeps guest access on 
     await open.click();
     await expect(visitor).toHaveURL(new RegExp(`/play/${singles.planId}$`));
     await expect(visitor.getByRole('heading', { name: singlesName, exact: true })).toBeVisible();
+    await visitor.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(visitor.getByText(/scan a guest reporting QR or ask a TO/)).toBeVisible();
     await expect(watch).toHaveAttribute('href', 'https://www.twitch.tv/rehearsal_stream');
     await expect(visitor.getByRole('button', { name: 'Load Twitch player' })).toHaveCount(0);
@@ -193,6 +194,7 @@ test('home discovers open events, offers every format and keeps guest access on 
       singles,
     );
     await visitor.goto(`/guest/${singles.planId}#token=${encodeURIComponent(invitation.token)}`);
+    await visitor.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(visitor.locator('.guest-pass-expiry')).toContainText('valid until revoked');
     await visitor.goto('/');
     await entry
@@ -200,9 +202,10 @@ test('home discovers open events, offers every format and keeps guest access on 
       .filter({ hasText: singlesName })
       .getByRole('link', { name: 'Open live tournament' })
       .click();
+    await visitor.getByRole('tab', { name: 'Matches', exact: true }).click();
     await expect(visitor.locator('.guest-pass-expiry')).toContainText('valid until revoked');
     await chooseOption(visitor.getByLabel('Match view', { exact: true }), 'matches');
-    await expect(visitor.locator('article.ops-match input[type="number"]').first()).toBeVisible();
+    await expect(visitor.locator('article.ops-match .ui-result-choice').first()).toBeVisible();
     await visitor.goto('/');
     // Wait for the initial discovery request before exercising the next poll.
     await expect(open).toHaveCount(2);

@@ -1,4 +1,4 @@
-import { chooseOption, clearInput, matchCard } from '../test-support/controls';
+import { chooseScore, chooseOption, clearInput, matchCard } from '../test-support/controls';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
 type Match = {
@@ -95,11 +95,10 @@ test('an unlinked signed-in attendee reports different players and loses the for
       { exact: true },
     );
     await expect(preLockNotice).toBeVisible();
-    await expect(
-      reporting.getByRole('button', { name: 'Submit score for TO approval' }),
-    ).toHaveCount(0);
+    await expect(reporting.getByRole('button', { name: 'Confirm result' })).toHaveCount(0);
     await mutate(page.request, 'eventOps.softLockPools', { planId, confirm: true });
     await expect(preLockNotice).toHaveCount(0);
+    await reporting.getByRole('tab', { name: 'Matches', exact: true }).click();
     await chooseOption(
       reporting.getByRole('combobox', { name: 'Match view', exact: true }),
       'matches',
@@ -109,12 +108,9 @@ test('an unlinked signed-in attendee reports different players and loses the for
     );
     for (const match of chosen) {
       const card = matchCard(reporting, match.id);
-      await card.locator('input[type="number"]').nth(0).fill('2');
-      await card.locator('input[type="number"]').nth(1).fill('1');
-      await card.getByRole('button', { name: 'Submit score for TO approval' }).click();
-      await expect(card.getByRole('status')).toHaveText(
-        'Your report: 2 – 1 · Awaiting TO approval',
-      );
+      await chooseScore(card, 0, '2–1');
+      await card.getByRole('button', { name: 'Confirm result' }).click();
+      await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Confirmed result');
     }
     const reports = await query<{ id: string; matchId: string; status: string }[]>(
       attendee.request,
@@ -122,23 +118,17 @@ test('an unlinked signed-in attendee reports different players and loses the for
       { planId },
     );
     expect(reports).toHaveLength(2);
-    expect(reports.every((report) => report.status === 'pending')).toBe(true);
-    const beforeApproval = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
+    expect(reports.every((report) => report.status === 'approved')).toBe(true);
+    const recorded = await query<Snapshot>(page.request, 'eventOps.snapshot', { planId });
     expect(
-      beforeApproval.matches
+      recorded.matches
         .filter((match) => chosen.some((item) => item.id === match.id))
-        .every((match) => match.status === 'ready'),
+        .every((match) => match.status === 'complete'),
     ).toBe(true);
-    await mutate(page.request, 'eventOps.reviewReport', {
-      reportId: reports[0]!.id,
-      approve: true,
-    });
     await expect(matchCard(reporting, reports[0]!.matchId)).toContainText(
       'Confirmed result: 2 – 1',
     );
-    await expect(
-      reporting.getByRole('button', { name: 'Submit score for TO approval' }).first(),
-    ).toBeVisible();
+    await expect(reporting.getByRole('button', { name: 'Confirm result' }).first()).toBeVisible();
     await mutate(page.request, 'eventOps.settings', {
       planId,
       published: false,
@@ -148,9 +138,7 @@ test('an unlinked signed-in attendee reports different players and loses the for
       'This event is unavailable or has not been published.',
     );
     await expect(reporting.locator('article.ops-match:visible')).toHaveCount(0);
-    await expect(
-      reporting.getByRole('button', { name: 'Submit score for TO approval' }),
-    ).toHaveCount(0);
+    await expect(reporting.getByRole('button', { name: 'Confirm result' })).toHaveCount(0);
   } finally {
     await attendee.close();
   }
@@ -216,14 +204,18 @@ test('TO live scores stay unfinished while station options and pool holds follow
   await expect(page.getByRole('option', { name: 'Station A', exact: true })).toHaveCount(0);
   await expect(page.getByRole('option', { name: 'Station B', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
   await page.getByText('Pool queues and stations', { exact: true }).click();
   const schedule = page.locator('article.ops-pool-schedule').filter({ hasText: 'Lower Pool A' });
   await schedule.getByRole('checkbox', { name: 'Allow this pool to play now' }).uncheck();
   await schedule.getByRole('button', { name: 'Save pool settings' }).click();
+  await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
   await expect(lowerCard).toContainText('This pool is scheduled for a later wave.');
   await expect(lowerCard.getByRole('button', { name: 'Start match', exact: true })).toBeDisabled();
+  await page.getByRole('tab', { name: 'Event setup', exact: true }).press('Enter');
   await schedule.getByRole('checkbox', { name: 'Allow this pool to play now' }).check();
   await schedule.getByRole('button', { name: 'Save pool settings' }).click();
+  await page.getByRole('tab', { name: 'Run matches', exact: true }).press('Enter');
   await expect(lowerCard.getByRole('button', { name: 'Start match', exact: true })).toBeEnabled();
   await upperCard.getByRole('button', { name: 'Finish match', exact: true }).click();
   await clearInput(upperCard.getByRole('spinbutton').nth(0));

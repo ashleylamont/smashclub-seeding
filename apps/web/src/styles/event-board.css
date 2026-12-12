@@ -6,9 +6,8 @@ section.app-event-board {
   --event-orange: var(--warn);
   --event-muted: var(--text-soft);
   --event-rule: var(--border);
-  background: var(--bg-elev);
-  padding: var(--s5);
-  border: 1px solid var(--border);
+  padding-block: var(--s4);
+  border-top: 1px solid var(--border);
   font-family: var(--font-body);
   color: var(--text);
 }
@@ -21,6 +20,7 @@ section.app-event-board h3 {
 }
 section.app-event-board :is(.event-pool, .event-prize, .event-bracket-match) {
   background: var(--surface);
+  border-radius: var(--r2);
 }
 section.app-event-board :is(.event-stations, .event-pool-progress, .event-brackets) {
   margin: var(--s4) 0;
@@ -30,7 +30,8 @@ section.app-event-board :is(.event-live-note, .event-pool > p, .event-prize p) {
   line-height: var(--line-body);
 }
 section.app-event-board :is(.event-match-meta, .event-bracket-match small, .event-pool thead) {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-label);
+  text-transform: none;
 }
 section.app-event-board :is(.event-bracket-match > div, .event-pool table) {
   font-size: var(--fs-sm);
@@ -45,8 +46,89 @@ section.app-event-board .event-match.is-playing {
 section.app-event-board .event-match.is-playing .event-match-meta {
   color: var(--text-soft);
 }
-@media (max-width: 600px) {
-  section.app-event-board {
-    padding: var(--s4);
+section.app-event-board :is(.event-pool, .event-prize) {
+  padding: var(--s4);
+  border-top: 0;
+}
+section.app-event-board .event-pool header > span {
+  font-size: var(--fs-label);
+  text-transform: none;
+  font-weight: 600;
+}
+section.app-event-board .event-pool tbody th {
+  color: var(--text-h);
+}
+section.app-event-board .event-bracket-match.is-playing {
+  background: var(--action-tint);
+  border-color: var(--action);
+}
+
+section.app-event-board .event-match-status {
+  font-size: var(--fs-label);
+  letter-spacing: normal;
+  text-transform: none;
+}
+section.app-event-board .qualification-standings-table {
+  & :is(th, td):first-child:not([colspan]) {
+    inline-size: 5ch;
+    text-align: right;
+  }
+  & :is(th, td):nth-child(2) {
+    text-align: left;
+  }
+}
+
+/* The app draw shares its wiring with the overlay. Keep its score column aligned
+   even when an entrant opens a profile or has multiple character icons. */
+section.app-event-board {
+  .event-bracket-round h4 {
+    font: 600 var(--fs-lg)/1.2 var(--display);
+    color: var(--text-h);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .event-bracket-match {
+    border-radius: var(--r1);
+    padding: var(--s2) var(--s3);
+  }
+  .event-bracket-match > small {
+    margin-block-end: var(--s1);
+  }
+  .bracket-entrant {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s2);
+    min-width: 0;
+  }
+  .bracket-entrant > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .bracket-entrant .bracket-seed {
+    min-inline-size: 2ch;
+    text-align: end;
+    font-family: var(--mono);
+    margin: 0;
+  }
+  .event-bracket-match > div {
+    align-items: center;
+    gap: var(--s1);
+    padding-block: var(--s1);
+  }
+  .event-bracket-match > div + div {
+    border-block-start: 1px solid var(--border);
+  }
+  .event-bracket-match > div > b {
+    font: 600 var(--fs-lg)/1.25 var(--mono);
+    padding-inline: var(--s1);
+  }
+  .event-bracket-match .is-winner {
+    font-weight: 700;
+  }
+  .event-placement-grid {
+    margin-block-start: var(--s3);
+  }
+  .event-bracket-match:has([data-selected-entrant]) {
+    border-color: var(--tier-1);
   }
 }

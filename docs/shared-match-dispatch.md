@@ -6,7 +6,7 @@ and qualification, not the setup on which a set must be played.
 
 ## Set up the night
 
-Lock the native draw, then open **Run matches → Use a flexible shared match
+Lock the native draw, then open **Event setup → Use a flexible shared match
 queue**. Enter **Ordinary concurrent matches** and select any existing stations
 that should remain separately reserved. Selecting a named station subtracts it
 from the initial ordinary count until you explicitly edit that count. Review the
@@ -18,9 +18,9 @@ pool holds and score policies. An active set on an old ordinary station retains
 its original station fact and gets that station's name as its call location. It
 counts as ordinary occupancy; it is not moved to Main stage. Existing imported
 or captured nights retain their station-bank behavior until this deliberate
-conversion. Fresh nights offer shared setup as the primary Run matches action.
+conversion. Configure the queue in **Event setup** before calling the first match.
 
-After setup, capacity controls sit in the **Capacity and named stations** disclosure so current calls and pairings lead the desk.
+In **Run matches**, the **Capacity and named stations** shortcut takes you back to Event setup. Queue preparation and automatic Crowd Picks also live there.
 
 Ordinary capacity and named stations are independent. One ordinary setup plus
 Main stage permits one ordinary call and one Main stage set at the same time.
@@ -34,25 +34,24 @@ stations continue to use their own availability.
 
 ## Call, play and release
 
-**Ready and waiting pairings** is a private TO view. It distinguishes known
-opponents from unknown qualifiers, held pools, unavailable players, occupied
-capacity and score reports awaiting review. Search or change Queue view to
-inspect waiting pairings. A pending score report holds that pairing for review
-without consuming a setup; rejecting it restores readiness.
+Open **Run matches** to see available pairings and active matches together.
+Use **Playing now**, **Ready to start**, **Waiting** or **Finished** to focus
+on one group. Select **Show full queue** to return to the overview.
+Waiting can include unknown qualifiers, held pools, unavailable players,
+occupied setups or unresolved reports from older events.
 
-**Call ordinary match** reserves one ordinary slot and both players, including
-the members of a doubles pair. An optional call location is a human instruction,
-not another tracked resource. The call appears on public/player screens, but the
-suggested order and snoozing information do not.
+**Call match** reserves one ordinary slot and both players, including
+the members of a doubles pair. Add a location under **Call options** if the
+players need directions. A location does not consume a separate named station.
+The pairing appears immediately as **Playing now** on the desk, player ticket
+and live display. Queue order and snooze notes stay private.
 
-A call does not claim that play occurred. **Return untaken call** releases its
-slot without creating actual-play evidence. **Mark playing** is optional for
-ordinary sets; live score entry also records actual play. **Start named station**
-is an explicit start suitable for Main stage and broadcast. Returning a set that
-has actually started releases its resources while retaining its actual-play and
-live-score facts; it does not undo a result or make an unsafe bracket correction
-permissible. Recording a result releases occupancy normally. Reporting UI
-improvements that remove older self-run Start prerequisites are tracked in #53.
+If the players never took the call, use **Return untaken call**. Entering
+a live score or starting a named station records actual play. For a started
+set, **Release capacity** frees the setup and preserves the live score and
+play history. Recording a result normally releases capacity automatically.
+The first valid score counts immediately on new native events. Only a TO can
+correct a recorded result.
 
 Calls survive unrelated score updates. A feeder correction cannot change a currently called pairing until a TO explicitly returns the untaken call. Releasing an actually started set retains its actual-play facts, so corrections still require a ruling rather than silently replacing its opponents.
 

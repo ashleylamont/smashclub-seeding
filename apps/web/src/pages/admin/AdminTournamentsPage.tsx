@@ -45,11 +45,16 @@ export function AdminTournamentsPage() {
       <RegisterForm onDone={invalidate} />
 
       <div className="section">
-        <h2>Tournaments</h2>
+        <h2 id="tournaments-title">Tournaments</h2>
         {tournaments.isPending && <p className="loading-text">Loading…</p>}
         {tournaments.isError && <p className="error-text">{tournaments.error.message}</p>}
         {tournaments.data && (
-          <div className="table-scroll">
+          <div
+            className="table-scroll"
+            role="region"
+            aria-labelledby="tournaments-title"
+            tabIndex={0}
+          >
             <table className="data-table">
               <thead>
                 <tr>
@@ -73,12 +78,12 @@ export function AdminTournamentsPage() {
       </div>
 
       <div className="section">
-        <h2>Job log</h2>
+        <h2 id="job-log-title">Job log</h2>
         {jobs.isPending && <p className="loading-text">Loading…</p>}
         {jobs.isError && <p className="error-text">{jobs.error.message}</p>}
         {jobs.data && jobs.data.length === 0 && <p className="muted">No jobs yet.</p>}
         {jobs.data && jobs.data.length > 0 && (
-          <div className="table-scroll">
+          <div className="table-scroll" role="region" aria-labelledby="job-log-title" tabIndex={0}>
             <table className="data-table">
               <thead>
                 <tr>
@@ -345,7 +350,7 @@ function TournamentRow({
         {tournament.provider === 'native' ? (
           <a href={`/events/${encodeURIComponent(tournament.slug)}`}>Nemesis event results →</a>
         ) : (
-          <>
+          <div className="ui-actions">
             <Button
               size="small"
               type="button"
@@ -354,7 +359,7 @@ function TournamentRow({
               onClick={() => sync.mutate()}
             >
               {sync.isPending ? 'Syncing…' : 'Sync now'}
-            </Button>{' '}
+            </Button>
             <Button
               size="small"
               type="button"
@@ -363,7 +368,7 @@ function TournamentRow({
               onClick={() => syncApi.mutate()}
             >
               {syncApi.isPending ? 'Syncing…' : 'Sync (API)'}
-            </Button>{' '}
+            </Button>
             {isLive ? (
               <Button
                 size="small"
@@ -385,7 +390,7 @@ function TournamentRow({
                 {setLive.isPending ? 'Starting…' : `Go live (${LIVE_HOURS}h)`}
               </Button>
             )}
-          </>
+          </div>
         )}
       </td>
     </tr>

@@ -130,14 +130,14 @@ for (const width of [390, 1440])
         );
       }
       await page.goto(`/play/${PLAN_ID}?player=${player}`);
-      const progress = page.getByRole('complementary', { name: 'Your progress' });
+      const progress = page.getByRole('region', { name: 'Your progress' });
+      await expect(progress).toBeVisible();
+      await expect(page.getByText('Choose your name to find your matches.')).toHaveCount(0);
       if (state === 'finished') {
         await expect(progress).toHaveAttribute('data-journey-state', 'bracket_finished');
         await expect(progress).toContainText('Your published bracket run is finished');
         await expect(progress).toContainText('while the event continues');
-        await expect(
-          progress.getByRole('button', { name: /^View (current|next) match$/ }),
-        ).toHaveCount(0);
+        await expect(progress.getByRole('button', { name: 'Report score' })).toHaveCount(0);
         await expect(page.locator('#event-results')).toContainText(name(opponent));
       } else if (state === 'loser-path') {
         await expect(progress).toHaveAttribute('data-journey-state', 'awaiting_opponent');

@@ -101,6 +101,7 @@ test('stale recovery waits for a pending submission and gives its new revision a
     await route.fulfill({ status: 500, json: batch ? [error] : error });
   });
   await page.goto(`/play/${PLAN_ID}`);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
   const card = page.locator(`[data-player-match-id="${match.id}"]`);
   const scores = card.getByRole('spinbutton');
   const submit = card.getByRole('button', { name: /Submit score/ });
