@@ -31,12 +31,31 @@ import { seedCrowdPicks } from './seedCrowdPicks';
 import { RecomputeTrigger } from '../recompute/trigger';
 import { seedDevData } from './seedFixtures';
 import { seedOperations } from './seedOperations';
-import { seedPracticeLadder } from './seedPracticeLadder';
+import { seedPracticeLadders } from './seedPracticeLadder';
 import { seedHistoricalEvent } from './seedHistoricalEvent';
 
 const migrationsFolder = fileURLToPath(
   new URL('../../../../packages/db/migrations', import.meta.url),
 );
+
+function sandboxPublicOrigin(value?: string) {
+  if (!value) return undefined;
+  const url = URL.parse(value);
+  if (
+    !url ||
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error(
+      'SANDBOX_PUBLIC_URL must be an HTTP or HTTPS origin, such as https://practice.example.com.',
+    );
+  }
+  return url.origin;
+}
 
 export interface DevHarness {
   url: string;
@@ -59,6 +78,9 @@ export async function startDevHarness(
   const port = options.port ?? Number(process.env.PORT ?? 3000);
   const cacheDir = options.sandbox ? undefined : (options.cacheDir ?? process.env.DEV_CACHE_DIR);
   const webDistDir = options.webDistDir ?? process.env.WEB_DIST_DIR;
+  const publicOrigin = options.sandbox
+    ? sandboxPublicOrigin(process.env.SANDBOX_PUBLIC_URL)
+    : undefined;
   const log = options.quiet ? () => undefined : (message: string) => console.log(message);
 
   const client = new PGlite();
@@ -80,7 +102,8 @@ export async function startDevHarness(
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
     DATABASE_URL: 'pglite://memory',
     BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
-    BETTER_AUTH_URL: `http://localhost:${port}`,
+    BETTER_AUTH_URL: publicOrigin ?? `http://localhost:${port}`,
+    TRUST_PROXY: options.sandbox ? process.env.TRUST_PROXY : undefined,
     ADMIN_EMAILS: adminEmail,
     PORT: String(port),
     // When provided, the harness also serves the built SPA, so the browser
@@ -103,6 +126,7 @@ export async function startDevHarness(
       `http://127.0.0.1:${port}`,
       `http://localhost:${webPort}`,
       `http://127.0.0.1:${webPort}`,
+      ...(publicOrigin ? [publicOrigin] : []),
     ],
   });
   const recomputeTrigger = new RecomputeTrigger(db, 500);
@@ -155,29 +179,35 @@ export async function startDevHarness(
     );
   const rehearsalPlanId = await seedOperations(db);
   const historicalPlanId = await seedHistoricalEvent(db);
-  const practicePlanId = options.sandbox && (await seedPracticeLadder(db, adminEmail));
+  const practice = options.sandbox && (await seedPracticeLadders(db, nativeRuntime, adminEmail));
 
   await nativeRuntime.recover();
   const crowdPicks =
     options.crowdPicks ?? (process.env.CROWD_PICKS_PILOT === 'true' ? 'open' : undefined);
   if (env.CROWD_PICKS_PILOT && crowdPicks) {
     await seedCrowdPicks(db, nativeRuntime, rehearsalPlanId, adminEmail, crowdPicks === 'open');
-    log(`  Crowd Picks rehearsal: http://localhost:${webPort}/play/${rehearsalPlanId}`);
+    log(
+      `  Crowd Picks rehearsal: ${publicOrigin ?? `http://localhost:${webPort}`}/play/${rehearsalPlanId}`,
+    );
   }
   const stopNative = startNativeWorker(nativeRuntime, db, (error) => app.log.error(error));
   await app.listen({ port, host: options.sandbox ? '0.0.0.0' : '127.0.0.1' });
   const url = `http://127.0.0.1:${port}`;
+  const linkOrigin = publicOrigin ?? url;
   log(`\ndev harness listening on ${url}`);
   log(`  admin:  ${adminEmail} / ${password}`);
   log(`  player: ${userEmail} / ${password}`);
   log(`  rehearsal player: rehearsal-player@smashclub.dev / ${password}`);
   log(`  event TO: organiser@smashclub.dev / ${password}`);
-  log(`  rehearsal: ${url}/live/${rehearsalPlanId}`);
-  log(`  control: ${url}/admin/event-operations?plan=${rehearsalPlanId}`);
-  log(`  historical repair: ${url}/admin/event-planner?plan=${historicalPlanId}`);
-  if (practicePlanId) {
-    log(`  practice ladder desk: ${url}/operate/${practicePlanId}`);
-    log(`  practice ladder planner: ${url}/admin/event-planner?plan=${practicePlanId}`);
+  log(`  rehearsal: ${linkOrigin}/live/${rehearsalPlanId}`);
+  log(`  control: ${linkOrigin}/admin/event-operations?plan=${rehearsalPlanId}`);
+  log(`  historical repair: ${linkOrigin}/admin/event-planner?plan=${historicalPlanId}`);
+  if (practice) {
+    log(`  practice ladder desk: ${linkOrigin}/operate/${practice.freshPlanId}`);
+    log(
+      `  practice ladder planner: ${linkOrigin}/admin/event-planner?plan=${practice.freshPlanId}`,
+    );
+    log(`  in-progress practice ladder desk: ${linkOrigin}/operate/${practice.underwayPlanId}`);
   }
 
   return {

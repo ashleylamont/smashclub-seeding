@@ -2,25 +2,28 @@
 set -euo pipefail
 
 image=${1:?Pass the sandbox image to test}
-container="$(docker run -d --network none "$image")"
+container=
 cleanup() {
   status=$?
+  if [[ -z "$container" ]]; then return; fi
   if (( status != 0 )); then docker logs --tail 35 "$container" >&2; fi
   docker rm -f "$container" >/dev/null
 }
 trap cleanup EXIT
 
-ready=false
-for _ in {1..90}; do
-  if docker exec "$container" node -e 'fetch("http://127.0.0.1:3310/healthz").then(async r => { if (!(await r.json()).ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; });' >/dev/null 2>&1; then
-    ready=true
-    break
-  fi
-  if [[ "$(docker inspect --format '{{.State.Running}}' "$container")" != true ]]; then break; fi
-  sleep 1
-done
-test "$ready" = true
+start_sandbox() {
+  container="$(docker run -d --network none "$@" "$image")"
+  for _ in {1..90}; do
+    if docker exec "$container" node -e 'fetch("http://127.0.0.1:3310/healthz").then(async r => { if (!(await r.json()).ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; });' >/dev/null 2>&1; then
+      return
+    fi
+    if [[ "$(docker inspect --format '{{.State.Running}}' "$container")" != true ]]; then break; fi
+    sleep 1
+  done
+  return 1
+}
 
+start_sandbox
 docker exec -i "$container" node --input-type=module - <<'JS'
 import assert from 'node:assert/strict';
 const origin = 'http://127.0.0.1:3310';
@@ -73,22 +76,84 @@ const firstRound = state.matches.filter(({ status }) => status === 'ready');
 for (const match of firstRound.slice(0, 14)) await report(match);
 state = await rpc('eventOps.snapshot', { planId: practice.id });
 assert.deepEqual(state.qualification[0].activeRounds.map(({ round }) => round), [1, 2]);
-for (let pass = 0; pass < 20 && !state.qualification[0].complete; pass++) {
-  const ready = state.matches.filter(({ status }) => status === 'ready');
-  assert.ok(ready.length, 'Practice qualification stalled.');
-  for (const match of ready) await report(match);
-  state = await rpc('eventOps.snapshot', { planId: practice.id });
+async function drawFinals(planId, state) {
+  for (let pass = 0; pass < 20 && !state.qualification[0].complete; pass++) {
+    const ready = state.matches.filter(({ status }) => status === 'ready');
+    assert.ok(ready.length, 'Practice qualification stalled.');
+    for (const match of ready) await report(match);
+    state = await rpc('eventOps.snapshot', { planId });
+  }
+  assert.equal(state.qualification[0].complete, true);
+  const preview = await rpc('eventOps.native.preview', { planId });
+  assert.equal(preview.allowed, true, preview.issues.join(' '));
+  await rpc('eventOps.native.generate', { planId, revisionToken: preview.revisionToken }, true);
+  return rpc('eventOps.snapshot', { planId });
 }
-assert.equal(state.qualification[0].complete, true);
-const preview = await rpc('eventOps.native.preview', { planId: practice.id });
-assert.equal(preview.allowed, true);
-await rpc('eventOps.native.generate', {
-  planId: practice.id,
-  revisionToken: preview.revisionToken,
-}, true);
-state = await rpc('eventOps.snapshot', { planId: practice.id });
+state = await drawFinals(practice.id, state);
 assert.equal(state.nativeBrackets.length, 5);
 assert.equal(state.nativeBrackets[0].title, 'Championship');
-console.log('Sandbox login, 40 entrants, 12 stations, overlapping ladder rounds and five finals verified.');
 
+const underway = plans.find((plan) => plan.name === 'Practice Ladder · In progress');
+assert.ok(underway);
+state = await rpc('eventOps.snapshot', { planId: underway.id });
+assert.equal(state.plan.status, 'underway');
+assert.equal(state.plan.liveOwned, true);
+assert.equal(state.nativeBrackets.length, 0);
+const [ladder] = state.qualification;
+assert.equal(ladder.round, 3);
+assert.equal(ladder.rounds, 4);
+assert.equal(ladder.standingsThroughRound, 2);
+assert.equal(ladder.complete, false);
+assert.equal(ladder.played, 4);
+assert.equal(ladder.scheduled, 8);
+assert.equal(ladder.standings.length, 16);
+assert.equal(state.matches.filter(({ outcome }) => outcome === 'played').length, 20);
+assert.equal((await rpc('eventOps.native.preview', { planId: underway.id })).allowed, false);
+
+state = await drawFinals(underway.id, state);
+assert.equal(state.nativeBrackets.length, 1);
+const [championship] = state.nativeBrackets;
+assert.equal(championship.entrantIds.length, 16);
+const opening = state.matches.filter((match) =>
+  match.nativeBracketId === championship.id && match.nativeRound === 1);
+assert.equal(opening.length, 8);
+for (const match of opening) await report(match);
+state = await rpc('eventOps.snapshot', { planId: underway.id });
+const placements = state.matches.filter((match) =>
+  match.nativeBracketId === championship.id &&
+  match.parent1Outcome === 'loser' && match.parent2Outcome === 'loser');
+assert.equal(placements.length, 4);
+for (const match of placements) {
+  assert.equal(match.status, 'ready');
+  assert.equal(match.player1Id, opening.find(({ id }) => id === match.parent1MatchId).player2Id);
+  assert.equal(match.player2Id, opening.find(({ id }) => id === match.parent2MatchId).player2Id);
+}
+console.log('Sandbox login, fresh practice ladder, seeded round three and Championship placement feeds verified.');
+JS
+
+docker rm -f "$container" >/dev/null
+container=
+start_sandbox -e SANDBOX_PUBLIC_URL=https://practice.example.test -e TRUST_PROXY=true
+[[ "$(docker logs "$container" 2>&1)" == *'in-progress practice ladder desk: https://practice.example.test/operate/'* ]]
+docker exec -i "$container" node --input-type=module - <<'JS'
+import assert from 'node:assert/strict';
+const local = 'http://127.0.0.1:3310';
+const origin = process.env.SANDBOX_PUBLIC_URL;
+const headers = { host: new URL(origin).host, 'x-forwarded-proto': 'https', origin };
+const signIn = (origin) => fetch(`${local}/api/auth/sign-in/email`, {
+  method: 'POST',
+  headers: { ...headers, origin, 'content-type': 'application/json' },
+  body: JSON.stringify({ email: 'organiser@smashclub.dev', password: 'devpassword123' }),
+});
+assert.equal((await signIn('https://untrusted.example.test')).status, 403);
+const login = await signIn(origin);
+assert.equal(login.status, 200, await login.text());
+const cookies = login.headers.getSetCookie();
+assert.ok(cookies.some((header) => /^__Secure-.*session_token=.*; Secure(?:;|$)/.test(header)));
+const session = await fetch(`${local}/api/auth/get-session`, {
+  headers: { ...headers, cookie: cookies.map((header) => header.split(';')[0]).join('; ') },
+});
+assert.equal(session.status, 200);
+assert.equal((await session.json()).user.email, 'organiser@smashclub.dev');
+console.log('Sandbox HTTPS proxy origin, secure organiser session and rejection of unrelated origins verified.');
 JS
