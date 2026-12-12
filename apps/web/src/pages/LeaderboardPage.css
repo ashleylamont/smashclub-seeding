@@ -221,8 +221,14 @@
     width: min(74%, 662px);
     height: 138px;
     border-start-end-radius: var(--r3);
-    background: url('../components/snowline.svg') right bottom / cover no-repeat;
+    background-image: var(--cabin-lights, none), url('../components/snowline.svg');
+    background-position: right bottom;
+    background-size: cover;
+    background-repeat: no-repeat;
     mask-image: linear-gradient(to right, transparent, black 48%);
+  }
+  [data-smashmas] .hero:has(.smashmas-tree [aria-pressed='true'])::before {
+    --cabin-lights: url('../components/cabin-lights.svg');
   }
   .hero-headline {
     min-width: 0;

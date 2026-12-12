@@ -6,7 +6,7 @@ import {
   Smashmas,
   useSmashmas,
 } from '../lib/smashmas';
-import { LooseBulb, SmashmasSettings, Snow } from './Smashmas';
+import { LooseBulb, SmashmasSettings, Snow, Snowman } from './Smashmas';
 import { useState, useEffect, useRef } from 'react';
 import { Link, Outlet, useMatch, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -248,6 +248,7 @@ export function Layout() {
       {motion && <Snow key={String(burst)} burst={burst} />}
 
       <footer className="app-footer">
+        {motion && <Snowman />}
         <span>Smash Club</span>
         <div className="app-footer-links">
           <Link to="/changelog">Changelog</Link>

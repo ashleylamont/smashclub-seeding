@@ -221,3 +221,7 @@ Opened all twelve crackers at each size in both themes, checked for dialog overf
 On port 5173, inspected the closed and open crackers, the repaired light and the profile parcel in both themes on phone and desktop. A Chromium touch swipe exposed a missed reveal when the browser suppressed click. The pull now completes on horizontal pointer release. The regression checks keyboard activation, dragging past the edge with a mouse and revealing one joke per swipe or tap. The motion check covers the repair switch and the parcel dropped by the sleigh.
 
 After the copy review, replayed the final six jokes and checked wraparound on the live 390 and 1440 pixel previews in both themes. No dialog overflow occurred.
+
+### Cabin and snowman
+
+After adding the club’s jokes, played through all 19 crackers on port 5173 at 320 dark, 390 light and 1440 in both themes. All 76 reveals fit the dialog. Checked the longest lines, the reset from 19 to 1, the cabin lights and all four states of the footer snowman. The tree switches a second illustration layer on and off. The snowman has keyboard controls and can be rebuilt after losing all three stocks.

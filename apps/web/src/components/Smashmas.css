@@ -446,3 +446,34 @@
     display: none;
   }
 }
+
+.app-footer .smashmas-snowman {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-inline-size: calc(13ch + 52px);
+  text-decoration: none;
+  font-size: var(--fs-xs);
+}
+.smashmas-snowman svg {
+  width: 52px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .smashmas-snowman svg {
+    animation: snowman-land 250ms ease-out;
+    transform-origin: center bottom;
+  }
+  @keyframes snowman-land {
+    from {
+      transform: translateY(-6px);
+    }
+    66% {
+      transform: scale(1.09, 0.89);
+    }
+  }
+}
+@media print {
+  .smashmas-snowman {
+    display: none !important;
+  }
+}

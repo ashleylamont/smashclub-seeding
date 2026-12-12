@@ -516,6 +516,19 @@ for (const theme of ['dark', 'light'] as const)
         'aria-pressed',
         'true',
       );
+      expect(
+        await page
+          .locator('.hero')
+          .evaluate(
+            (el) =>
+              getComputedStyle(el, '::before').backgroundImage.match(/(?:^|\), )url\("/g)?.length,
+          ),
+      ).toBe(2);
+      const snowman = page.locator('.smashmas-snowman');
+      for (const state of ['2 stocks', 'Last stock', 'Out in pools', '3 stocks']) {
+        await snowman.press('Enter');
+        await expect(snowman).toHaveText(state);
+      }
       const present = page.getByRole('button', { name: 'Unwrap a Smashmas present' });
       await present.press('Enter');
       const dialog = page.getByRole('dialog');

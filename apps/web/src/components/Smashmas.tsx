@@ -61,14 +61,42 @@ export function Holly() {
 
 const crackers = [
   ['Why was the snowman scared of pools?', 'That’s where his dad ended up.'],
-  ['How do you know it’s Christmas on a Joy-Con?', 'The stick gets a little snow drift.'],
+  ['How do you know it’s Smashmas on a Joy-Con?', 'The stick gets a little snow drift.'],
   [
     'What’s the difference between Santa and my doubles partner?',
     'Santa only has to carry this much once a year.',
   ],
-  ['What am I getting for Christmas?', 'Grabbed, probably. I keep holding shield.'],
-  ['What did I get my little brother for Christmas?', 'The controller I swore was fine.'],
+  ['What am I getting for Smashmas?', 'Grabbed, probably. I keep holding shield.'],
+  ['What did I get my little brother for Smashmas?', 'The controller I swore was fine.'],
   ['Santa asked, “Have you been good this year?”', '“Does online count?”'],
+  ['What do Smash players hang above the fireplace?', 'Three stockings.'],
+  ['What’s Captain Falcon’s favourite Smashmas drink?', 'Falcon Punch.'],
+  ['Why did the Smash player return their Smashmas presents?', 'They’d agreed on no items.'],
+  ['How do Melee players get to the North Pole?', 'Wavedashing through the snow.'],
+  ['Why did Ganondorf press B on Smashmas Eve?', 'So his punch would land on Boxing Day.'],
+  [
+    'Why does the winner of the Smashmas tournament make the gravy?',
+    'They’re the only one with any stock left.',
+  ],
+  [
+    'Why did everyone panic when Kirby turned up wearing a Santa hat?',
+    'They remembered how he gets his hats.',
+  ],
+  [
+    'How many Fire Emblem characters does it take to carve a Smashmas turkey?',
+    'One, but Sakurai brought eight just in case.',
+  ],
+  ['Why does nobody remember the second verse of Silent Night?', 'Jigglypuff sang the first.'],
+  ['Why were the Three Wise Men disqualified from the Smash tournament?', 'They brought items.'],
+  ['Why was there no room at the inn in the Smash Bros. nativity?', 'EVERYONE IS HERE!'],
+  [
+    'Why did Cloud’s credit card get declined during Smashmas shopping?',
+    'He’d already broken his Limit.',
+  ],
+  [
+    'What’s the difference between Little Mac and a dodgy prawn at Smashmas lunch?',
+    'The prawn’s coming back up.',
+  ],
 ];
 
 function Cracker({ index, next }: { index: number; next: () => void }) {
@@ -333,5 +361,64 @@ export function Snow({ burst = false }: { burst?: boolean }) {
         />
       ))}
     </div>
+  );
+}
+
+export function Snowman() {
+  const [stocks, setStocks] = useState(3);
+  const caption = ['Out in pools', 'Last stock', '2 stocks', '3 stocks'][stocks];
+  return (
+    <Button
+      variant="plain"
+      className="link-button smashmas-snowman"
+      aria-label={
+        stocks ? `Snowman, ${caption}. Take a stock` : 'Out in pools. Rebuild the snowman'
+      }
+      onClick={() => setStocks(stocks ? stocks - 1 : 3)}
+    >
+      <svg key={stocks} viewBox="0 0 80 76" aria-hidden="true">
+        <ellipse cx="40" cy="69" rx="36" ry="5" fill="#78c9e4" />
+        {stocks > 0 ? (
+          <g stroke="#598593" strokeWidth="1.3" fill="#fffdf4">
+            {stocks > 2 && <ellipse cx="40" cy="57" rx="24" ry="15" />}
+            <g transform={`translate(0 ${stocks === 2 ? 15 : stocks === 1 ? 36 : 0})`}>
+              {stocks > 1 && (
+                <>
+                  <path
+                    stroke="#9f6431"
+                    strokeWidth="3"
+                    d="M29 43L9 29m7 4v-9m37 18 20-16m-6 5 8 2"
+                  />
+                  <ellipse cx="40" cy="40" rx="19" ry="15" />
+                  <path
+                    stroke="#20253c"
+                    strokeLinecap="round"
+                    strokeWidth="5"
+                    d="M39 41h.1m0 7h.1"
+                  />
+                  <path
+                    fill="#e1364a"
+                    stroke="#922341"
+                    d="M25 29q15 5 30 0v6l-5 1 5 11-7 1-4-11-19-2z"
+                  />
+                </>
+              )}
+              <circle cx="40" cy="21" r="14" />
+              <path stroke="#20253c" strokeLinecap="round" strokeWidth="3.8" d="M31 21h.1m9 0h.1" />
+              <path fill="#f98d29" stroke="none" d="M36 22l-17 3 17 2Z" />
+              <path fill="#282f44" stroke="#67718d" d="M28 13V2h24v11h7v4H21v-4z" />
+              <path stroke="#eb435d" strokeWidth="3.5" d="M29 10h22" />
+            </g>
+          </g>
+        ) : (
+          <>
+            <path fill="#282f44" d="M42 65l4-13 19 5-4 13 6 2-1 3-31-8 1-4z" />
+            <path fill="#f98d29" d="M27 62L9 68l20-1Z" />
+            <circle fill="#282f44" cx="31" cy="71" r="2" />
+          </>
+        )}
+      </svg>
+      <span aria-live="polite">{caption}</span>
+    </Button>
   );
 }
