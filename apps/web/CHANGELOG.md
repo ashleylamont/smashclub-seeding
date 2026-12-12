@@ -2,6 +2,32 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.32.0
+
+### Minor Changes
+
+- 12 December 2026 · **Feature** · Find your next match from the home page, follow your rounds and report a score from your ticket. [#710](https://github.com/ashleylamont/smashclub-seeding/pull/710) · [build d82ff41](https://github.com/ashleylamont/smashclub-seeding/commit/d82ff413403b6a4b6e295c18aabf3ebf4d5d7908)
+
+  Choose **Find my match** and search for your name. Check your call, previous results and projected bracket. In **Report score**, pick the winner first, then the game count.
+
+  For native tournaments, the first valid report now counts immediately, including on existing events. Only an organiser can change a recorded score. Any older reports awaiting a decision still need an organiser. No data migration is required.
+
+  In **Run matches**, filter the queue, call a pairing or enter a score. Calling a shared match starts play. Station settings, queue preparation and automatic Crowd Picks have moved to **Event setup**.
+
+  OBS recent results show up to eight sets in two rows with head-to-head portraits. Each intermission shows the guest invitation QR code when configured, or a link to the public event. Venue announcements have been removed from Event Night, the organiser desk and OBS.
+
+### Patch Changes
+
+- 12 December 2026 · **Improvement** · Celebrate Smashmas every December with fairy lights, a winter scene on Rankings and a few hidden surprises. [#710](https://github.com/ashleylamont/smashclub-seeding/pull/710) · [build d82ff41](https://github.com/ashleylamont/smashclub-seeding/commit/d82ff413403b6a4b6e295c18aabf3ebf4d5d7908)
+
+  Try the tree and the loose fairy light. Open a present on Rankings or a player profile, then tap or drag the cracker to reveal its punchline. Tap a dotted Smashmas label to see its usual wording. Try the snow globe on **Tournaments** for a surprise recap.
+
+  Choose **Smashmas** in the footer to switch between Automatic, Off and Always on. OBS intermission has its own setting. The refreshed controls, club menu and light and dark themes stay all year.
+
+  On Rankings, follow the biggest climb or attendance streak to a player’s profile. **Recent singles** shows up to three sets, with a shortcut to the full match log.
+
+  Select a night on the rating chart or choose a date to see how your estimate changed. **Most played** opens a head-to-head comparison with a regular opponent. Rankings show confidence as a percentage and give live events a more prominent spot.
+
 ## 0.31.3
 
 ### Patch Changes
