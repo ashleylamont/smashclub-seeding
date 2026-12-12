@@ -34,10 +34,16 @@ docker run --rm -p 127.0.0.1:3310:3310 ghcr.io/ashleylamont/smashclub-seeding:sa
 
 Open <http://localhost:3310/login> and choose **Event organiser** for the desk or
 **Administrator** to edit the event plan. The local password is
-`devpassword123`. Follow the practice desk link in the container output and lock the draw.
-The **Practice Ladder · 40 entrants** then appears in Event Night. It has 30 rated
-dummy players, 10 unrated entrants, 12 stations, four rolling ladder rounds, and
-eight-player finals.
+`devpassword123`. Choose **Practice Ladder · In progress** from Event Night or
+follow its desk link in the container output. The 16 entrants have played two
+full rolling ladder rounds and half of round three. Finish the ladder, then draw
+**Championship**, a single-elimination bracket with placement sets for
+opening-round losers.
+
+To practise from the start, follow the other practice desk link in the container
+output and lock the draw. **Practice Ladder · 40 entrants** then appears in Event
+Night. It has 30 rated dummy players, 10 unrated entrants, 12 stations, four
+rolling ladder rounds, and eight-player finals.
 
 The sandbox uses synthetic fixtures and an in-memory database. Stopping the
 container resets the practice event. Keep the host port bound to localhost so
@@ -50,6 +56,23 @@ To build the sandbox from a checkout:
 docker build --target sandbox -f deploy/Dockerfile -t nemesis:sandbox .
 docker run --rm -p 127.0.0.1:3310:3310 nemesis:sandbox
 ```
+
+To run behind a reverse proxy on the Docker host, pass the browser-facing origin
+to the sandbox:
+
+```bash
+docker run --rm -p 127.0.0.1:3310:3310 \
+  -e SANDBOX_PUBLIC_URL=https://practice.example.com \
+  -e TRUST_PROXY=true \
+  ghcr.io/ashleylamont/smashclub-seeding:sandbox
+```
+
+Proxy the whole origin to `http://127.0.0.1:3310`. Preserve `Host`, set
+`X-Forwarded-Proto` and `X-Forwarded-For` at the proxy, and disable buffering for
+`/api/live` and `/api/live/*` so live updates stream. Sign-in and the printed
+event links use `SANDBOX_PUBLIC_URL`. Give the sandbox its own hostname at the
+root of the site. Keep the proxy private or require access at the proxy because
+the sandbox uses shared practice passwords.
 
 
 ### Rehearse Crowd Picks
