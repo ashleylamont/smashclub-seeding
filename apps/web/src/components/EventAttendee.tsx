@@ -157,7 +157,7 @@ export function PersonalMatch({ hub, data, onReport, path, onBrowse }: AttendeeP
     useTicketHistory(hub);
   const ladder = data.plan.structureOptions?.pipeline?.qualification.kind === 'ladder';
 
-  const { live, eligible, location } = ticketCall(hub, data, current);
+  const { live, eligible, location, festiveHeading } = ticketCall(hub, data, current);
   const instruction = current && nextAction(hub, data, current);
   const ladderMatches = hub.playerMatches.filter(({ stage }) => stage === 'group');
   const completedLadderMatches = ladderMatches.filter(({ status }) => status === 'complete').length;
@@ -171,7 +171,7 @@ export function PersonalMatch({ hub, data, onReport, path, onBrowse }: AttendeeP
       <div className="ladder-personal-heading" data-selected={Boolean(hub.player)}>
         <h2>
           {hub.player ? (
-            <SmashmasTerm festive="Sleigh ticket">Your matches</SmashmasTerm>
+            <SmashmasTerm festive={festiveHeading}>Your matches</SmashmasTerm>
           ) : (
             'Find your match'
           )}
@@ -594,5 +594,9 @@ function ticketCall(hub: PlayerEventHub, data: PublicEventSnapshot, current?: Ma
     canReport(hub, data, current) &&
     (!data.sharedDispatch || current.status === 'playing');
 
-  return { live, eligible, location };
+  const festiveHeading =
+    live && hub.online && hub.publicEvent.isSuccess && current?.player1Id && current.player2Id
+      ? 'Time to sleigh!'
+      : 'Sleigh ticket';
+  return { live, eligible, location, festiveHeading };
 }

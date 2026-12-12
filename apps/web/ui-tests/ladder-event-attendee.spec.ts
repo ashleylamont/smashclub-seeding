@@ -874,7 +874,8 @@ test('Smashmas labels switch in place without changing a player’s call or the 
   await expect(call).toContainText(match.player2Name!);
   await ready(page);
   await page.screenshot({ path: info.outputPath('smashmas-ticket.png'), fullPage: true });
-  await personal.getByRole('button', { name: 'Sleigh ticket' }).press('Enter');
+  await expect(call).toContainText('Playing now');
+  await personal.getByRole('button', { name: 'Time to sleigh!' }).press('Enter');
   await expect(personal.getByRole('button', { name: 'Your matches', exact: true })).toBeFocused();
   await expect(personal.getByRole('button', { name: 'Report score' })).toBeVisible();
   await page.getByRole('button', { name: 'Climb the tree' }).click();
