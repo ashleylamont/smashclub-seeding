@@ -1,4 +1,4 @@
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Clear with the keyboard so controlled fields must preserve the empty edit. */
 export async function clearInput(control: Locator) {
@@ -29,4 +29,12 @@ export async function optionValues(control: Locator) {
     );
   await control.press('Escape');
   return values;
+}
+
+/** Captions describe the round or pool and can be shared by multiple matches. */
+export function matchCard(page: Page, matchId: string) {
+  const id = JSON.stringify(matchId);
+  return page.locator(
+    `article.ops-match:visible:is([data-match-id=${id}], [data-player-match-id=${id}])`,
+  );
 }

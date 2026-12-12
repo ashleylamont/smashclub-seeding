@@ -1,4 +1,4 @@
-import { chooseOption, clearInput } from '../test-support/controls';
+import { chooseOption, clearInput, matchCard } from '../test-support/controls';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
 type Match = {
@@ -299,7 +299,7 @@ test('a selected attendee keeps their draft through board navigation and Everyon
     const attendee = await context.newPage();
     const match = snapshot.matches.find((item) => item.status === 'ready')!;
     await attendee.goto(`/play/${planId}?player=${match.player1Id}`);
-    const card = attendee.locator('article.ops-match').filter({ hasText: match.label });
+    const card = matchCard(attendee, match.id);
     await card.getByRole('spinbutton').nth(0).fill('2');
     for (const section of ['Brackets', 'Pools', 'Results', 'What next', 'Find my matches']) {
       await attendee.getByRole('link', { name: section, exact: true }).click();
@@ -364,7 +364,7 @@ test('QR and unlinked attendees confirm recorded results or flag a different sco
     const guest = await reporter.newPage();
     await guest.goto(`/guest/${planId}#token=${encodeURIComponent(invitation.token)}`);
     await chooseOption(guest.getByLabel('Match view', { exact: true }), 'matches');
-    const card = guest.locator('article.ops-match').filter({ hasText: first.label });
+    const card = matchCard(guest, first.id);
     await card.locator('input[type="number"]').nth(0).fill('2');
     await card.locator('input[type="number"]').nth(1).fill('1');
     await card.getByRole('button', { name: 'Confirm result', exact: true }).click();
@@ -372,7 +372,7 @@ test('QR and unlinked attendees confirm recorded results or flag a different sco
     const other = await second.newPage();
     await other.goto(`/guest/${planId}#token=${encodeURIComponent(invitation.token)}`);
     await chooseOption(other.getByLabel('Match view', { exact: true }), 'results');
-    const otherCard = other.locator('article.ops-match').filter({ hasText: first.label });
+    const otherCard = matchCard(other, first.id);
     await otherCard.getByRole('button', { name: 'Confirm recorded score', exact: true }).click();
     await expect(
       otherCard.getByText('Your report: 2 – 1 · Confirmed result', { exact: true }),
@@ -402,7 +402,7 @@ test('QR and unlinked attendees confirm recorded results or flag a different sco
     const signed = await attendee.newPage();
     await signed.goto(`/play/${planId}`);
     await chooseOption(signed.getByLabel('Match view', { exact: true }), 'results');
-    const signedCard = signed.locator('article.ops-match').filter({ hasText: first.label });
+    const signedCard = matchCard(signed, first.id);
     await signedCard.getByRole('button', { name: 'Confirm recorded score', exact: true }).click();
     await expect(
       signedCard.getByText('Your report: 2 – 1 · Confirmed result', { exact: true }),

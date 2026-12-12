@@ -1,4 +1,4 @@
-import { chooseOption } from '../test-support/controls';
+import { chooseOption, matchCard } from '../test-support/controls';
 import { rpcProcedures, rpcValue } from '../test-support/rpcBatch';
 import type { trpc } from '../src/lib/trpc';
 import { test, expect, type APIRequestContext } from '@playwright/test';
@@ -130,7 +130,7 @@ test('native event progresses from pools through reviewed finals to public club 
       .getByRole('combobox', { name: 'View', exact: true }),
     'all',
   );
-  const firstCard = page.locator('article.ops-match:visible').filter({ hasText: first.label });
+  const firstCard = matchCard(page, first.id);
   await firstCard.getByRole('button', { name: 'Finish match', exact: true }).click();
   await firstCard
     .locator('input[type="number"]')

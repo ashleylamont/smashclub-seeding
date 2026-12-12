@@ -56,7 +56,7 @@ export function MatchCard({
   const label = matchLabel(match, canStart, untakenCall);
   const caption = linkedFinalCaption(match)?.text ?? match.label;
   return (
-    <article className={`card ops-match ops-match-${match.status}`}>
+    <article className={`card ops-match ops-match-${match.status}`} data-match-id={match.id}>
       <div className="ops-match-meta">
         <span>{caption}</span>
         <span className="chip">{label}</span>

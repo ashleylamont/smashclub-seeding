@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { chooseOption } from '../test-support/controls';
+import { chooseOption, matchCard } from '../test-support/controls';
 
 type Match = {
   id: string;
@@ -141,7 +141,7 @@ for (const actor of ['guest', 'signed-in'] as const)
             : `/play/${planId}`,
         );
         await chooseOption(reporting.getByLabel('Show matches for'), target.player1Id);
-        const card = reporting.locator('article.ops-match').filter({ hasText: target.label });
+        const card = matchCard(reporting, target.id);
         const submit = card.getByRole('button', {
           name: automatic ? 'Confirm result' : /^Submit score for (TO )?approval$/,
           exact: true,
@@ -213,7 +213,7 @@ for (const actor of ['guest', 'signed-in'] as const)
               : `/guest/${planId}#token=${encodeURIComponent(token)}`,
           );
           await chooseOption(other.getByLabel('Show matches for'), target.player1Id);
-          const recorded = other.locator('article.ops-match').filter({ hasText: target.label });
+          const recorded = matchCard(other, target.id);
           await recorded
             .getByRole('button', { name: 'Confirm recorded score', exact: true })
             .click();

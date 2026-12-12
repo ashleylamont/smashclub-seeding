@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
-import { chooseOption } from '../test-support/controls';
+import { chooseOption, matchCard } from '../test-support/controls';
 import type { trpc } from '../src/lib/trpc';
 
 type DispatchDesk = Awaited<ReturnType<typeof trpc.eventOps.live.dispatchDesk.query>>;
@@ -170,7 +170,7 @@ test('shared queue: manual order, independent Main stage, capacity reduction and
     await board.goto(`/play/${planId}`);
     const calls = board.getByRole('region', { name: 'Match calls' });
     await expect(calls.getByText('Called · Window setup', { exact: true })).toBeVisible();
-    const personal = board.locator('article.ops-match').filter({ hasText: called.label });
+    const personal = matchCard(board, called.id);
     await expect(personal.locator('.ops-match-meta')).toContainText('Called');
     await expect(personal.locator('.ops-match-meta')).toContainText('Window setup');
     await expect(personal.locator('.ops-match-meta')).not.toContainText('Playing now');
@@ -292,13 +292,13 @@ test('shared queue on a phone: snooze/return, focused scoring, and accessible co
   await finder
     .getByRole('button', { name: /^Remaining matches and waiting reasons/ })
     .press('Enter');
-  const disclosure = finder.locator('.to-player-matches li').filter({
-    has: page.getByText(target.label, { exact: true }),
-  });
+  const disclosure = finder.locator(
+    `.to-player-matches li[data-match-id=${JSON.stringify(target.id)}]`,
+  );
   await expect(disclosure).toContainText('Called · waiting to start');
   await current.getByRole('button', { name: 'Open current match' }).press('Enter');
   await expect(page.locator('#match-desk')).toBeFocused();
-  const card = page.locator('article.ops-match:visible').filter({ hasText: target.label });
+  const card = matchCard(page, target.id);
   await expect(card).toBeVisible();
   const tabBottom = await page
     .locator('.ops-workspace-nav')
@@ -720,7 +720,7 @@ test('web-started Stage assignments are read-only on both cards and change throu
     await broadcast
       .getByRole('button', { name: `Start on ${station.name}`, exact: true })
       .press('Enter');
-    const card = page.locator('article.ops-match:visible').filter({ hasText: match.label });
+    const card = matchCard(page, match.id);
     await expect(card.getByText('Match in progress', { exact: true })).toBeVisible();
     await card.getByRole('button', { name: 'Update live score', exact: true }).press('Enter');
     await card.getByRole('spinbutton').first().fill('1');
