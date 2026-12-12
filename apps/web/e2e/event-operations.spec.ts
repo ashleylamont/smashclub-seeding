@@ -1,4 +1,4 @@
-import { chooseOption } from '../test-support/controls';
+import { chooseOption, matchCard } from '../test-support/controls';
 import { test, expect, type APIRequestContext } from '@playwright/test';
 
 type Match = {
@@ -108,7 +108,7 @@ test('rehearsal: two TOs, score approval, station safety, public board and OBS',
         .getByRole('combobox', { name: 'View', exact: true }),
       'all',
     );
-    const scoreCard = page.locator('article.ops-match:visible').filter({ hasText: ready.label });
+    const scoreCard = matchCard(page, ready.id);
     await scoreCard.getByRole('button', { name: 'Finish match', exact: true }).click();
     await scoreCard.locator('input[type="number"]').nth(0).fill('2');
     await scoreCard.locator('input[type="number"]').nth(1).fill('1');
@@ -130,9 +130,7 @@ test('rehearsal: two TOs, score approval, station safety, public board and OBS',
       playing.player1Id,
     );
     await expect(playerPage.getByRole('button', { name: 'View current match' })).toBeVisible();
-    const playerCard = playerPage
-      .locator('article.ops-match:visible')
-      .filter({ hasText: playing.label });
+    const playerCard = matchCard(playerPage, playing.id);
     await playerCard.locator('input[type="number"]').nth(0).fill('2');
     await playerCard.locator('input[type="number"]').nth(1).fill('0');
     await playerCard.getByRole('button', { name: 'Submit score for TO approval' }).click();
@@ -143,7 +141,7 @@ test('rehearsal: two TOs, score approval, station safety, public board and OBS',
     expect(pendingSnapshot.matches.find((match) => match.id === playing.id)!.status).toBe(
       'playing',
     );
-    const report = page.locator('.ops-report').filter({ hasText: playing.label });
+    const report = page.locator(`.ops-report[data-report-match-id=${JSON.stringify(playing.id)}]`);
     await expect(report).toBeVisible();
     await report.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(
@@ -284,7 +282,7 @@ test('player score draft survives a station dispatch without changing its score 
     const playerPage = await playerContext.newPage();
     await playerPage.goto(`/play/${planId}`);
     await expect(playerPage.getByLabel('Show matches for')).toHaveAttribute('data-value', playerId);
-    const card = playerPage.locator('article.ops-match:visible').filter({ hasText: match.label });
+    const card = matchCard(playerPage, match.id);
     await card.locator('input[type="number"]').nth(0).fill('2');
     await card.locator('input[type="number"]').nth(1).fill('1');
     const submit = card.getByRole('button', { name: 'Submit score for TO approval' });
@@ -337,7 +335,7 @@ test('a rejected player score starts a new request even when its scores are unch
     const playerPage = await playerContext.newPage();
     await playerPage.goto(`/play/${planId}`);
     await expect(playerPage.getByLabel('Show matches for')).toHaveAttribute('data-value', playerId);
-    const card = playerPage.locator('article.ops-match:visible').filter({ hasText: match.label });
+    const card = matchCard(playerPage, match.id);
     await card.locator('input[type="number"]').nth(0).fill('2');
     await card.locator('input[type="number"]').nth(1).fill('1');
     await card.getByRole('button', { name: 'Submit score for TO approval' }).click();
@@ -399,7 +397,7 @@ test('assigned TO can score on a 390px phone without horizontal overflow', async
       'all',
     );
     const match = snapshot.matches[0]!;
-    const card = toPage.locator('article.ops-match:visible').filter({ hasText: match.label });
+    const card = matchCard(toPage, match.id);
     await card.getByRole('button', { name: 'Finish match', exact: true }).click();
     await card.locator('input[type="number"]').nth(0).fill('2');
     await card.locator('input[type="number"]').nth(1).fill('0');

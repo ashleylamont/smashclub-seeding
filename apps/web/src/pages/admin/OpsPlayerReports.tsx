@@ -48,6 +48,7 @@ function ReportRows({ data, disabled, act, callDesk }: Parameters<typeof PlayerR
             className="ops-report"
             key={report.id}
             id={`score-report-${report.id}`}
+            data-report-match-id={report.matchId}
             tabIndex={-1}
           >
             <div>

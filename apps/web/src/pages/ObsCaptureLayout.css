@@ -164,7 +164,14 @@
 @media (orientation: landscape) {
   /* Reserve the planned camera aperture before fitting the variable-size ladder rows. */
   .event-overlay[data-camera='standard'] > .broadcast-rail[data-has-ladder] .broadcast-camera-slot {
-    flex: 0 1 min(46vh, calc(15vw / var(--camera-ratio) + var(--s6)));
+    flex: 0 1
+      min(
+        46vh,
+        calc(
+          17.5vw / var(--camera-ratio) + var(--camera-bottom-inset, var(--s4)) +
+            var(--camera-label-inset, calc(var(--s5) + var(--s4)))
+        )
+      );
     min-height: 0;
   }
   .event-overlay[data-camera] > .broadcast-rail[data-has-ladder] > .broadcast-ladder-rail {
@@ -176,7 +183,7 @@
   position: relative;
   inset: auto;
   width: min(
-    calc(100cqw - 2 * var(--rail-inset)),
+    calc(100cqw - 2 * max(var(--s1), 0.45vw)),
     calc((100cqh - var(--camera-label-inset, calc(var(--s5) + var(--s4)))) * var(--camera-ratio))
   );
   height: auto;
@@ -233,7 +240,7 @@
 
 @media (orientation: landscape) {
   .event-overlay[data-camera='large'] > .broadcast-rail {
-    --large-camera-width: min(17.2vw, calc(25vh * var(--camera-ratio)));
+    --large-camera-width: min(17.5vw, calc(25vh * var(--camera-ratio)));
     --large-camera-height: calc(var(--large-camera-width) / var(--camera-ratio));
     --large-camera-bottom: var(--s2);
     padding: 0 0 calc(var(--large-camera-height) + var(--s5) + var(--large-camera-bottom));

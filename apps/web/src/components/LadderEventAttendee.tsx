@@ -10,7 +10,7 @@ import type { ResultSubmission, ResultSubmissionReceipt } from './CompletedScore
 import { PlayedCharacterReport } from './PlayedCharacterReport';
 import { PlayerCallAlerts } from './PlayerCallAlerts';
 import { PoolFilter, PoolStationQueue } from './PoolStationQueue';
-import { isUntakenCall, matchPresentation, nextMeaningfulMatch } from '../lib/matchPresentation';
+import { isUntakenCall, matchPresentation } from '../lib/matchPresentation';
 import {
   includesPlayer,
   matchStation,
@@ -22,7 +22,7 @@ import { publicEventProfilePreviews } from '../lib/playerHubView';
 import { matchesPool, scoreApprovalPolicy } from '../lib/poolFlow';
 import { scoreReportPlayers } from '../lib/scoreReportPlayers';
 import { scoreReportDraftKey } from '../lib/useScoreReportDrafts';
-import { canReport, latestFirst } from '../lib/ladderAttendeeMatches';
+import { canReport, ladderAttendeeCaption, latestFirst } from '../lib/ladderAttendeeMatches';
 import type { PublicPlayer } from '../lib/playerSelection';
 import type { PlayerEventHub, PublicEventSnapshot } from '../lib/usePlayerEventHub';
 
@@ -132,7 +132,7 @@ function PreviousMatches({ hub, matches }: { hub: PlayerEventHub; matches: Match
                     {opponent(match, hub.player) ??
                       (match.outcome === 'bye' ? 'Bye' : 'No opponent')}
                   </strong>
-                  <small>{match.label}</small>
+                  <small>{ladderAttendeeCaption(match)}</small>
                   {pending && match.status === 'complete' && (
                     <small>Official result · review pending</small>
                   )}
@@ -171,6 +171,8 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
   const pending = current && matchNeedsReview(hub, current);
   const eligible = current && canReport(hub, data, current);
   const instruction = current && nextAction(hub, data, current, Boolean(eligible));
+  const ladderMatches = hub.playerMatches.filter(({ stage }) => stage === 'group');
+  const completedLadderMatches = ladderMatches.filter(({ status }) => status === 'complete').length;
   const past = hub.playerMatches.filter(
     (match) =>
       match.id !== current?.id &&
@@ -210,9 +212,6 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
           hub.setSelectedPlayer(id);
         }}
       />
-      <p className="muted">
-        Your selected name is saved on this device. It does not verify your reporting identity.
-      </p>
       {hub.selectedPlayer && !hub.player && (
         <Notice>
           That player is not in the current draw. Choose Everyone to clear the selection.
@@ -225,19 +224,24 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
           <>
             <div className="ladder-personal-progress">
               <strong>{hub.playerName}</strong>
-              <span className="mono">
-                {hub.completed}/{hub.playerMatches.length} matches complete
-              </span>
-              <Progress
-                label="Your matches completed"
-                value={hub.completed}
-                max={Math.max(1, hub.playerMatches.length)}
-              />
+              {ladderMatches.length > 0 && (
+                <>
+                  <span className="mono">
+                    Stage 1 · {completedLadderMatches}/{ladderMatches.length} published matches
+                    complete
+                  </span>
+                  <Progress
+                    label="Your Stage 1 matches completed"
+                    value={completedLadderMatches}
+                    max={ladderMatches.length}
+                  />
+                </>
+              )}
             </div>
             {current ? (
               <div className="ladder-personal-current">
                 <div className="ladder-personal-match-meta">
-                  <small>{current.label}</small>
+                  <small>{ladderAttendeeCaption(current)}</small>
                   <span className="chip">
                     {pending ? 'Awaiting organiser review' : matchStatus(data, current)}
                   </span>
@@ -247,7 +251,7 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
                     ? `vs ${opponent(current, hub.player)}`
                     : 'Awaiting opponent'}
                 </h3>
-                {location && <strong>Station · {location}</strong>}
+                {location && <strong>At {location}</strong>}
                 {instruction && <p>{instruction}</p>}
                 {eligible && (
                   <>
@@ -301,16 +305,6 @@ export function LadderPersonalMatch({ hub, data, onReport }: AttendeeProps) {
                 playOpen={hub.playOpen}
               />
             )}
-            {hub.journey?.consequences.length ? (
-              <dl className="player-event-next-rounds" aria-label="Possible next rounds">
-                {hub.journey.consequences.map(({ outcome, label }) => (
-                  <div key={`${outcome}:${label}`}>
-                    <dt>{outcome}</dt>
-                    <dd>{label}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : null}
             {confirmedMatch && (
               <Notice tone="success">
                 Result confirmed: {confirmedMatch.player1Name} {confirmedMatch.score1}–
@@ -411,7 +405,7 @@ export function LadderScoreCard({
           />
         )
       }
-      nextMatch={hub.closed ? undefined : nextMeaningfulMatch(data.matches, match)}
+      caption={ladderAttendeeCaption(match)}
       report={hub.ownReports?.find((report) => report.matchId === match.id)}
       recordedOnly={hub.closed}
       status={

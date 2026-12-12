@@ -52,7 +52,8 @@ export function liveBracketStatus(match: LiveMatch, recordedOnly = false) {
   )
     return 'Waiting for qualifiers';
   if (match.bracketLane === 'reset' && match.status === 'blocked') return 'If needed';
-  return match.status === 'blocked' ? 'Waiting for feeders' : 'Upcoming';
+  if (match.status !== 'blocked') return 'Upcoming';
+  return match.placement ? 'Waiting for earlier matches' : 'Waiting for feeders';
 }
 export function liveBracketWinner(match: LiveMatch, id: string | null) {
   return Boolean(id && match.status === 'complete' && match.winnerId === id);

@@ -904,10 +904,6 @@
   text-align: center;
   margin: 0;
 }
-.broadcast-guest-pass p > span {
-  font-size: 0.85em;
-  color: #615a50;
-}
 /* Match information follows the same print-like grid on phones and the event screen. */
 .event-stations,
 .event-pool-progress,
@@ -1130,6 +1126,21 @@
 }
 .event-bracket-match .is-winner {
   color: var(--event-orange);
+}
+.event-placement-matches {
+  margin-block: var(--s5);
+}
+.event-placement-matches > h4 {
+  margin: 0 0 var(--s3);
+}
+.event-placement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--s3);
+}
+.event-placement-grid .event-bracket-match {
+  position: static;
+  min-width: 0;
 }
 .event-bracket-links {
   display: flex;

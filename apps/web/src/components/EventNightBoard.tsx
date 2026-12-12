@@ -1,5 +1,5 @@
 import '../pages/EventLive.css';
-import { EventBracketLane } from './EventBracketLane';
+import { EventBracketLane, EventPlacementMatches } from './EventBracketLane';
 import { Progress } from './ui/Progress';
 import { Button } from './ui/Button';
 import { liveBracketLanes } from '../lib/eventBracket';
@@ -249,6 +249,10 @@ export function EventBrackets({
       {title && <h2>{title}</h2>}
       {brackets.map((bracket) => {
         const games = matches.filter((match) => match.nativeBracketId === bracket.id);
+        const progression = games.filter((match) => !match.placement);
+        const seeds = showSeeds
+          ? new Map(bracket.entrantIds.map((id, index) => [id, index + 1]))
+          : undefined;
         const open =
           usesOpenPools(graphicContext?.structure) || isKnockout(graphicContext?.structure);
         const division = open ? 'Open' : bracket.division;
@@ -298,7 +302,7 @@ export function EventBrackets({
             {new Set(games.map((match) => match.nativeRound)).size > 1 && (
               <p className="event-live-note">Scroll sideways to follow later rounds.</p>
             )}
-            {liveBracketLanes(games).map((lane) => (
+            {liveBracketLanes(progression).map((lane) => (
               <EventBracketLane
                 key={lane.key}
                 matches={lane.matches}
@@ -309,21 +313,26 @@ export function EventBrackets({
                 recordedOnly={recordedOnly}
                 canPreviewMatchPlayer={canPreviewMatchPlayer}
                 profileMemberNames={profileMemberNames}
-                seedByEntrant={
-                  showSeeds
-                    ? new Map(bracket.entrantIds.map((id, index) => [id, index + 1]))
-                    : undefined
-                }
+                seedByEntrant={seeds}
                 highlightEntrants={highlightEntrants}
                 roundTitles={
                   showSeeds &&
                   !lane.title &&
-                  new Set(games.map((game) => game.nativeRound)).size === 3
+                  new Set(lane.matches.map((game) => game.nativeRound)).size === 3
                     ? ['Quarter-finals', 'Semi-finals', 'Final']
                     : undefined
                 }
               />
             ))}
+            <EventPlacementMatches
+              matches={games.filter((match) => match.placement)}
+              labels={labels}
+              recordedOnly={recordedOnly}
+              canPreviewMatchPlayer={canPreviewMatchPlayer}
+              profileMemberNames={profileMemberNames}
+              seedByEntrant={seeds}
+              highlightEntrants={highlightEntrants}
+            />
             {bracket.complete && bracket.standings.length > 0 && (
               <p className="event-live-note">
                 Final placings:{' '}

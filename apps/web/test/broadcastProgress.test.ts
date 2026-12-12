@@ -266,7 +266,7 @@ describe('OBS intermission source choices and bounded pages', () => {
       ).toBe('bracket');
   });
 
-  it('rotates all forty ladder entrants in the published order, not the match-list order', () => {
+  it('fits all forty ladder entrants in the published order, not the match-list order', () => {
     const data = fixture(8, false);
     const order = Array.from({ length: 40 }, (_, index) => `ladder-${40 - index}`);
     data.entrants = order.toReversed().map((id) => ({ id, name: `Name ${id}` }));
@@ -295,13 +295,12 @@ describe('OBS intermission source choices and bounded pages', () => {
     const pages = broadcastProgressPages(data, false, undefined, 'standings');
     const ladder = pages.filter((page) => page.kind === 'ladder');
     expect(ladder.flatMap((page) => page.rows.map(({ id }) => id))).toEqual(order);
-    expect(
-      ladder.every((page) => page.rows.length <= 6 && page.field.standingsThroughRound === 2),
-    ).toBe(true);
+    expect(ladder).toHaveLength(1);
+    expect(ladder[0]).toMatchObject({ columns: 4, field: { standingsThroughRound: 2 } });
     expect(pages.some((page) => page.kind === 'bracket')).toBe(true);
   });
 
-  it('keeps published ranks including a withdrawn finalist and labels unallocated places truthfully', () => {
+  it('keeps published ranks including a withdrawn finalist in a single list', () => {
     const data = fixture(2, false);
     data.plan.structureOptions = {
       roundRobinMeetings: 1,
@@ -338,16 +337,12 @@ describe('OBS intermission source choices and bounded pages', () => {
     const pages = broadcastProgressPages(data, false, undefined, 'standings').filter(
       (page) => page.kind === 'ladder',
     );
+    expect(pages).toHaveLength(1);
     expect(pages[0]).toMatchObject({
-      group: { title: 'Championship', start: 1, end: 2, published: true },
+      columns: 1,
       rows: [
         { id: 'entrant-0', place: 1, withdrawn: true },
         { id: 'entrant-1', place: 2 },
-      ],
-    });
-    expect(pages[1]).toMatchObject({
-      unallocated: true,
-      rows: [
         { id: 'entrant-2', place: 3 },
         { id: 'entrant-3', place: 4 },
       ],

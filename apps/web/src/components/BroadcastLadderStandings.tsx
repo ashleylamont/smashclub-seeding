@@ -1,5 +1,5 @@
 import { broadcastLadderLabel, type ProgressPage } from '../lib/broadcastProgress';
-import { ladderGroupTitle } from '../lib/ladderProgress';
+import { useId } from 'react';
 
 export function BroadcastLadderStandings({
   page,
@@ -10,7 +10,9 @@ export function BroadcastLadderStandings({
   names: ReadonlyMap<string, string>;
   split: boolean;
 }) {
-  const { field, rows } = page;
+  const { field, rows, columns, scores } = page;
+  const caption = useId();
+  const perColumn = Math.ceil(rows.length / columns);
   const active = field.activeRounds?.map(({ round }) => round).join(' and ') || field.round;
   return (
     <section className="intermission-ladder">
@@ -25,44 +27,35 @@ export function BroadcastLadderStandings({
           </span>
         )}
       </div>
-      {page.group && (
-        <p
-          className="intermission-ladder-group"
-          data-projected={!page.group.published || undefined}
-        >
-          {ladderGroupTitle(page.group)}{' '}
-          <span>{page.group.published ? '· Confirmed bracket' : '· Projected bracket'}</span>
-        </p>
-      )}
-      {page.unallocated && (
-        <p className="intermission-ladder-group">No finals bracket configured for these places</p>
-      )}
-      <table className="intermission-standings intermission-ladder-table">
-        <caption>{broadcastLadderLabel(field)}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Place</th>
-            <th scope="col">Entrant</th>
-            <th scope="col">Wins</th>
-            <th scope="col">Losses</th>
-            <th scope="col">Game differential</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <td>{row.place}</td>
-              <th scope="row">
-                {names.get(row.id) ?? 'Player'}
-                {row.withdrawn && <small className="intermission-withdrawn"> · Withdrawn</small>}
-              </th>
-              <td>{row.wins}</td>
-              <td>{row.losses}</td>
-              <td>{row.gameDifference > 0 ? `+${row.gameDifference}` : row.gameDifference}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <p id={caption} className="intermission-ladder-caption">
+        {broadcastLadderLabel(field)}
+      </p>
+      <div
+        className="intermission-ladder-grid"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
+        {Array.from({ length: columns }, (_, index) => (
+          <ol key={index} aria-labelledby={caption} start={rows[index * perColumn]?.place}>
+            {rows.slice(index * perColumn, (index + 1) * perColumn).map((row) => {
+              const score = scores.get(row.id);
+              return (
+                <li key={row.id}>
+                  <b>{row.place}</b>
+                  <span className="intermission-ladder-name">
+                    {names.get(row.id) ?? 'Player'}
+                    {row.withdrawn && <small> · Withdrawn</small>}
+                  </span>
+                  {score && (
+                    <span className="intermission-ladder-score" data-result={score.state}>
+                      {score.result}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        ))}
+      </div>
     </section>
   );
 }

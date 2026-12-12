@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { eventCanonicalSlug, eventNameOf, inferEventBracketRole } from '../src/events';
+import {
+  displayEventMatchLabel,
+  eventCanonicalSlug,
+  eventNameOf,
+  inferEventBracketRole,
+} from '../src/events';
 
 describe('event names and roles', () => {
   it('combines the four explicit division titles', () => {
@@ -21,5 +26,14 @@ describe('event names and roles', () => {
     ];
     expect(eventCanonicalSlug(rows, 'fallback')).toBe('a');
     expect(eventCanonicalSlug([...rows].reverse(), 'fallback')).toBe('a');
+  });
+});
+
+describe('event match labels', () => {
+  it('drops scheduler seed pairs while retaining actual stage and pool names', () => {
+    expect(displayEventMatchLabel('upper Pool A · 1 v 2')).toBe('upper Pool A');
+    expect(displayEventMatchLabel('1 v 2')).toBe('Pool match');
+    expect(displayEventMatchLabel('Ladder round 3 · Set 2')).toBe('Ladder round 3 · Set 2');
+    expect(displayEventMatchLabel('Quarter-final 1')).toBe('Quarter-final 1');
   });
 });

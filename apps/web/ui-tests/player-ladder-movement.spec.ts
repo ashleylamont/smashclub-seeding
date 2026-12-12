@@ -79,33 +79,59 @@ for (const theme of ['dark', 'light'])
       const ladder = page.getByRole('tabpanel', { name: 'Stage 1 – Ladder' });
       await expect(ladder.getByText('Rounds 11 and 12 of 12', { exact: true })).toBeVisible();
       await expect(ladder.getByText('Standings through round 10.', { exact: true })).toBeVisible();
-      await page.getByRole('button', { name: 'Ladder movement', exact: true }).click();
-      const picker = page.getByRole('combobox', { name: 'Follow an entrant · Live ladder' });
+      await expect(page.getByRole('button', { name: 'Ladder movement', exact: true })).toHaveCount(
+        0,
+      );
+      const picker = page.getByRole('combobox', { name: 'Find your matches' });
       await chooseOption(picker, entrant.id);
-      const places = page.getByRole('list', { name: `${entrant.name} · ladder places` });
-      await expect(places.getByRole('listitem')).toHaveCount(11);
-      await expect(places.getByRole('listitem').first()).toContainText('#48');
-      await expect(page.getByText('Top 8 qualify for Championship')).toBeVisible();
+      const board = ladder.locator('.ladder-round-board');
+      const selectedRows = (id: string) =>
+        board.locator(`[data-ladder-entrant="${id}"][aria-pressed=true]`);
+      const paths = board.locator('.ladder-round-routes > path');
+      if (width === 1440) {
+        await expect(selectedRows(entrant.id)).toHaveCount(11);
+        await expect(paths).toHaveCount(10);
+        const other = order[0]!;
+        const alternate = board.locator(`[data-ladder-entrant="${other}"]`).first();
+        await alternate.focus();
+        await page.keyboard.press('Enter');
+        await expect(selectedRows(other)).toHaveCount(11);
+        await expect(picker).toContainText(entrant.name);
+        await board.getByRole('button', { name: 'Clear selection' }).click();
+        await expect(selectedRows(entrant.id)).toHaveCount(11);
+        await chooseOption(picker, other);
+        await expect(selectedRows(other)).toHaveCount(11);
+        await expect(selectedRows(entrant.id)).toHaveCount(0);
+        await chooseOption(picker, entrant.id);
+      } else {
+        await expect(selectedRows(entrant.id).filter({ visible: true })).toContainText('You');
+      }
 
       field.ladderHistory = history;
       field.complete = true;
-      await expect(places.getByRole('listitem')).toHaveCount(13);
+      field.standings = history[12]!.order.map((id, index) => ({
+        ...field.standings.find((row) => row.id === id)!,
+        place: index + 1,
+      }));
       const lastPlace = history[12]!.order.indexOf(entrant.id) + 1;
-      await expect(places.getByRole('listitem').last()).toContainText(`#${lastPlace}`);
+      const final = board.getByRole('region', { name: 'Final standings' });
+      await expect(
+        final.locator(`[data-ladder-entrant="${entrant.id}"] .ladder-round-place`),
+      ).toHaveText(String(lastPlace));
+      if (width === 1440) await expect(paths).toHaveCount(12);
       await expect(picker).toContainText(entrant.name);
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(width);
       await ready(page);
-      const chart = page.locator('.ladder-movement');
       expect(
         (
           await new AxeBuilder({ page })
-            .include('.ladder-movement')
+            .include('.ladder-round-board')
             .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
             .analyze()
         ).violations,
       ).toEqual([]);
-      await chart.screenshot({ path: info.outputPath(`ladder-movement-${width}-${theme}.png`) });
+      await page.screenshot({ path: info.outputPath(`ladder-movement-${width}-${theme}.png`) });
       expect(fixture.unexpected).toEqual([]);
     });

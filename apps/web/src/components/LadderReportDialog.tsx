@@ -8,7 +8,7 @@ import { playerMatchProgress } from '../lib/playerHubView';
 import { matchPresentation } from '../lib/matchPresentation';
 import type { PublicPlayer } from '../lib/playerSelection';
 import type { PlayerEventHub, PublicEventSnapshot } from '../lib/usePlayerEventHub';
-import { canReport, latestFirst } from '../lib/ladderAttendeeMatches';
+import { canReport, ladderAttendeeCaption, latestFirst } from '../lib/ladderAttendeeMatches';
 import { LadderScoreCard } from './LadderEventAttendee';
 
 export function LadderReportDialog({
@@ -68,7 +68,7 @@ export function LadderReportDialog({
   return (
     <Dialog
       title="Submit match"
-      description="Choose your name to find the pairing. This is a selection, not proof of identity."
+      description="Choose your name to find the pairing."
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -173,7 +173,7 @@ export function LadderReportDialog({
               {recent.map((match) => (
                 <div key={match.id}>
                   <small>
-                    {match.label} · {matchPresentation(match).title} ·{' '}
+                    {ladderAttendeeCaption(match)} · {matchPresentation(match).title} ·{' '}
                     {matchPresentation(match).result ?? `${match.score1}–${match.score2}`}
                   </small>
                   {!matchId && canReport(hub, data, match) && (

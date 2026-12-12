@@ -65,3 +65,8 @@ export function eventCanonicalSlug(
 ): string {
   return [...rows].sort(compareEventBrackets)[0]?.slug ?? fallback;
 }
+
+/** Seed-pair shorthand identifies a scheduler slot and adds no information beside the pairing. */
+export function displayEventMatchLabel(label: string): string {
+  return label.replace(/(?:^|\s*·\s*)\d+\s+v\s+\d+$/i, '').trim() || 'Pool match';
+}

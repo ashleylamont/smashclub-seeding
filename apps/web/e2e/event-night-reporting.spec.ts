@@ -1,4 +1,4 @@
-import { chooseOption, clearInput } from '../test-support/controls';
+import { chooseOption, clearInput, matchCard } from '../test-support/controls';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
 type Match = {
@@ -108,7 +108,7 @@ test('an unlinked signed-in attendee reports different players and loses the for
       snapshot.matches.find((match) => match.division === division)!,
     );
     for (const match of chosen) {
-      const card = reporting.locator('article.ops-match:visible').filter({ hasText: match.label });
+      const card = matchCard(reporting, match.id);
       await card.locator('input[type="number"]').nth(0).fill('2');
       await card.locator('input[type="number"]').nth(1).fill('1');
       await card.getByRole('button', { name: 'Submit score for TO approval' }).click();
@@ -133,11 +133,9 @@ test('an unlinked signed-in attendee reports different players and loses the for
       reportId: reports[0]!.id,
       approve: true,
     });
-    await expect(
-      reporting
-        .locator('article.ops-match:visible')
-        .filter({ hasText: chosen.find((match) => match.id === reports[0]!.matchId)!.label }),
-    ).toContainText('Confirmed result: 2 – 1');
+    await expect(matchCard(reporting, reports[0]!.matchId)).toContainText(
+      'Confirmed result: 2 – 1',
+    );
     await expect(
       reporting.getByRole('button', { name: 'Submit score for TO approval' }).first(),
     ).toBeVisible();
@@ -178,12 +176,8 @@ test('TO live scores stay unfinished while station options and pool holds follow
       .getByRole('combobox', { name: 'View', exact: true }),
     'all',
   );
-  const upperCard = page
-    .locator('article.ops-match:visible')
-    .filter({ has: page.getByText(upper.label, { exact: true }) });
-  const lowerCard = page
-    .locator('article.ops-match:visible')
-    .filter({ has: page.getByText(lower.label, { exact: true }) });
+  const upperCard = matchCard(page, upper.id);
+  const lowerCard = matchCard(page, lower.id);
   await chooseOption(upperCard.getByRole('combobox', { name: `Station for ${upper.label}` }), {
     label: 'Station A',
   });

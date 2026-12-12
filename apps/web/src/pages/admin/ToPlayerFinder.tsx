@@ -206,7 +206,7 @@ export function ToPlayerFinder({
                     : match.availability.reasons.map((reason) => reason.message).join(' ') ||
                       'Players are available; follow the station queue for the next call.';
                   return (
-                    <li key={match.id}>
+                    <li key={match.id} data-finder-match-id={match.id}>
                       <strong>
                         vs {match.player1Id === player.id ? match.player2Name : match.player1Name}
                       </strong>

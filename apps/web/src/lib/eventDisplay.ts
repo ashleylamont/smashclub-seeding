@@ -48,6 +48,7 @@ export interface LiveMatch {
   sourceSetId?: string | null;
   nativeRound?: number | null;
   nativeSlot?: number | null;
+  placement?: true;
   bracketLane?: string;
   bracketRound?: number;
   parent1Outcome?: 'winner' | 'loser';

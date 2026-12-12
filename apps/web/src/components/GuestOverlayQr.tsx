@@ -1,5 +1,5 @@
 import { GuestQr } from './GuestQr';
-import { guestInvitationUrl, guestTimeLeft, useGuestClock } from '../lib/guestReporting';
+import { guestInvitationUrl, useGuestClock } from '../lib/guestReporting';
 
 export function GuestOverlayQr({
   planId,
@@ -17,15 +17,7 @@ export function GuestOverlayQr({
         <strong>SCAN IT IN ↗</strong>
       </div>
       <GuestQr value={guestInvitationUrl(planId, invitation.token)} />
-      <p>
-        No login. TO approval.
-        <br />
-        <span>
-          {invitation.expiresAt
-            ? `Link valid for · ${guestTimeLeft(invitation.expiresAt, now)}`
-            : 'Valid until revoked'}
-        </span>
-      </p>
+      <p>NO LOGIN REQUIRED</p>
     </section>
   );
 }

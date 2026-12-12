@@ -126,7 +126,18 @@ export function bracketGraphicSvg(
 ): BracketGraphicImage | null {
   if (!hasExportableBracket(matches)) return null;
   const labels = new Map(matches.map(({ id, label }) => [id, label]));
-  const lanes = liveBracketLanes(matches);
+  const lanes = liveBracketLanes(matches.filter((match) => !match.placement)).map((lane) => ({
+    ...lane,
+    placement: false,
+  }));
+  const placementMatches = matches.filter((match) => match.placement);
+  if (placementMatches.length)
+    lanes.push({
+      key: 'winners',
+      title: 'Placement matches',
+      matches: placementMatches,
+      placement: true,
+    });
   const laneByMatch = new Map(
     lanes.flatMap((lane) => lane.matches.map(({ id }) => [id, lane.key])),
   );
@@ -153,7 +164,7 @@ export function bracketGraphicSvg(
           const origin =
             feed &&
             (id || match.status === 'complete') &&
-            laneByMatch.get(feed.matchId) !== lane.key
+            (lane.placement || laneByMatch.get(feed.matchId) !== lane.key)
               ? wrap(
                   `${feed.outcome === 'winner' ? 'Winner' : 'Loser'} of ${labels.get(feed.matchId)}`,
                   13,
@@ -181,14 +192,17 @@ export function bracketGraphicSvg(
         card.headerHeight + (side === 0 ? 0 : card.rows[0]!.height) + card.rows[side]!.height / 2
       );
     };
+    const placementPositions = new Map(lane.matches.map(({ id }, index) => [id, index]));
+    const placementPosition = (match: LiveMatch) => placementPositions.get(match.id)!;
     const layout = eliminationLaneLayout(
       lane.matches,
       lane.key,
       {
         id: (match) => match.id,
-        round: liveBracketRound,
+        round: lane.placement ? (match) => (placementPosition(match) % 3) + 1 : liveBracketRound,
         slot: (match) => match.nativeSlot!,
-        feeds: liveBracketFeeds,
+        row: lane.placement ? (match) => Math.floor(placementPosition(match) / 3) : undefined,
+        feeds: lane.placement ? () => [] : liveBracketFeeds,
         targetPort: port,
         sourcePort: (match, outcome) => {
           const side = liveBracketSourceSide(match, outcome);
@@ -229,7 +243,7 @@ export function bracketGraphicSvg(
         lane.key === 'finals' && !lane.matches.some(({ bracketLane }) => bracketLane === 'reset');
       const laneTitle = onlyGrandFinal ? 'Grand final' : lane.title || 'Elimination bracket';
       const heading = text(laneTitle, 12, 20, 22, colors.text, true);
-      const rounds = layout.rounds
+      const rounds = (lane.placement ? [] : layout.rounds)
         .map(({ x, label }, index) => {
           const playedReset =
             lane.key === 'finals' &&
