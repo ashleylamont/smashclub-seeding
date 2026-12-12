@@ -276,7 +276,6 @@ describe('rolling qualifier decisions on isolated PostgreSQL', () => {
   });
 
   it('corrects played pool games without rewriting the automatic order or finals after play', async () => {
-    historicalReports();
     const planId = await seedNativeDraft(cluster.db);
     const live = await runtime();
     const send = (command: TournamentCommand, requestId: string = crypto.randomUUID()) =>
@@ -413,6 +412,9 @@ describe('rolling qualifier decisions on isolated PostgreSQL', () => {
     expect(decision.after).not.toHaveProperty('pools');
     expect(decision.after).not.toHaveProperty('brackets');
     const disputed = correction(source.revision + 2, 3, 1);
+    // Only the old stream could contain a dispute after a correction.
+    // Keep the earlier permission checks on the current score path.
+    historicalReports();
     const report = await live.command(
       { ...nativeAdmin, id: 'non-operator', role: 'user' },
       planId,

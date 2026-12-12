@@ -195,3 +195,9 @@ With Smashmas off, the live Bowser ticket retained its round navigation, score a
 Checked the home board, live Bowser ticket and signed-in account on port 5173 in Chromium at 390 and 1440 pixels in both themes. The menu retains its links, with text beside the exit icon where space allows. On the smallest screens the icon keeps the accessible name “Sign out”. The mobile report action uses the secondary disclosure on the panel. The desktop action sits inside the gold ticket.
 
 The navigation fixture covers 320, 390, 861 and 1440 pixels with an admin account, a long name, keyboard theme changes and reduced motion. The gallery checks include Axe, disclosure and tab navigation. In a separate motion check the hat tipped, the lights brightened in sequence and the theme icon turned. Chromium reported none of these animations with reduced motion enabled.
+
+### Rankings, profiles and release checks
+
+Checked the live home page and public profile in both themes on desktop and phone. The recent singles strip follows match log order. Keyboard activation of the log link brought the heading below the sticky menu in all four views. The fixture run covered 95 cases including long aliases, multiple live tournaments, loading, refresh errors and empty events.
+
+Compared expected, actual and difference images for all 38 changed captures from the macOS visual job in [CI run 48962474181](https://github.com/ashleylamont/smashclub-seeding/actions/runs/48962474181). Changes covered the control gallery, organiser desk, history, team planning, bracket connectors and text, pool schedules, player tickets and navigation, and broadcast sources. Checked the game area, long names, QR placement, phone wrapping and selected tabs. Each previous image matched the checked-in Darwin reference byte for byte. Only the corresponding reviewed macOS captures were used for the update.

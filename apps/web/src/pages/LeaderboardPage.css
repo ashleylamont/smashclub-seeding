@@ -40,11 +40,10 @@
   line-height: 1.45;
 }
 
-/* Stats read as a scoreboard strip, separated by rules rather than gaps. */
+/* Keep the numbers together and let the two player names wrap. */
 .hero-stats {
   display: flex;
   margin: 0;
-  border-left: 1px solid var(--border);
 }
 
 :where(.hero-stats) .stat {
@@ -52,7 +51,6 @@
   flex-direction: column;
   gap: var(--s1);
   padding: 0 var(--s4);
-  border-right: 1px solid var(--border);
 }
 
 :where(.hero-stats) .stat dt {
@@ -86,9 +84,9 @@
 
 .stat-climber-name {
   max-width: 14ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: var(--s1);
   color: var(--text-h);
 }
 
@@ -185,10 +183,6 @@
   }
   :where(.hero-stats) .stat:last-child:nth-child(odd) {
     grid-column: 1 / -1;
-    border-right: none;
-  }
-  :where(.hero-stats) .stat:nth-child(2n) {
-    border-right: none;
   }
   :where(.hero-stats) .stat:nth-child(2n + 1) {
     padding-left: 0;
@@ -271,6 +265,16 @@
   }
   :where(.hero-stats) .stat {
     min-width: 0;
+  }
+  .stat-climber dd,
+  .stat-streak dd {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .stat-climber-name {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
   }
   .hero-summary {
     min-width: 0;

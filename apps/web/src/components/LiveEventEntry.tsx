@@ -22,7 +22,21 @@ export function LiveEventEntry() {
       aria-labelledby="home-live-title"
     >
       <div className="home-live-heading">
-        <h2 id="home-live-title">Currently live</h2>
+        <h2 id="home-live-title" className={active ? undefined : 'visually-hidden'}>
+          {active && (
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="10" cy="10" r="2.5" fill="currentColor" />
+              <path
+                d="M6 6a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M3.5 3.5a9 9 0 0 0 0 13m13-13a9 9 0 0 1 0 13"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          )}
+          Currently live
+        </h2>
         <Link to="/play" className="home-live-browse">
           All events →
         </Link>
@@ -106,6 +120,18 @@ function FindMatch({ planId, name }: { planId: string; name: string }) {
       description={name}
       trigger={
         <Button variant="primary" aria-describedby={`home-live-${planId}`}>
+          <svg
+            aria-hidden="true"
+            width="17"
+            height="17"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <circle cx="8" cy="8" r="6" />
+            <path d="m12.5 12.5 6 6" />
+          </svg>
           Find my match
         </Button>
       }

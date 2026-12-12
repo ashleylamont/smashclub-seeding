@@ -240,7 +240,14 @@ export function LeaderboardPage() {
                 <div className="stat stat-climber">
                   <dt>Biggest climb</dt>
                   <dd>
-                    <span className="stat-climber-name">{summary.climber.name}</span>
+                    <Link
+                      className="stat-climber-name"
+                      to="/players/$playerId"
+                      params={{ playerId: summary.climber.playerId }}
+                      aria-label={`Biggest climb · ${summary.climber.name}`}
+                    >
+                      {summary.climber.name}
+                    </Link>
                     <span className="stat-climber-delta num"> ▲{summary.climber.rankDelta}</span>
                   </dd>
                 </div>
@@ -249,7 +256,14 @@ export function LeaderboardPage() {
                 <div className="stat stat-streak">
                   <dt>Attendance streak</dt>
                   <dd>
-                    <span className="stat-climber-name">{summary.streak.name}</span>
+                    <Link
+                      className="stat-climber-name"
+                      to="/players/$playerId"
+                      params={{ playerId: summary.streak.playerId }}
+                      aria-label={`Attendance streak · ${summary.streak.name}`}
+                    >
+                      {summary.streak.name}
+                    </Link>
                     <span className="stat-streak-count num">
                       {' '}
                       {summary.streak.attendanceStreak} nights

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { PostgresStore } from '@rotorsoft/act-pg';
 import { postgresCluster } from './helpers/postgres';
+import { historicalReports } from './helpers/historicalScore';
 import { nativeAdmin, seedNativeDraft } from './helpers/nativeLiveFixture';
 import { createNativeRuntime, type NativeRuntime } from '../src/tournament/runtime';
 import { nativeEventHistory } from '../src/tournament/history';
@@ -276,6 +277,8 @@ it('removes and redraws only the reviewed unplayed division after the other divi
     (m) => m.division === 'upper' && m.bracketId && m.status === 'ready',
   )!;
   const beforeReport = (await review()).upper;
+  // A pre-cutover report must still block a reset even before the TO rules.
+  historicalReports();
   const submitted = await otherUser.eventOps.reportScore({
     matchId: nextUpper.id,
     expectedRevision: nextUpper.revision,

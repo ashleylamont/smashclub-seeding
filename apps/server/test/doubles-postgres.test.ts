@@ -179,13 +179,19 @@ describe('doubles with durable Act-PG storage', () => {
         score2: 0,
         outcome: 'played',
       };
-      await Promise.all([
+      const teammates = await Promise.allSettled([
         a.command({ ...nativeAdmin, id: 'member-a', role: 'user' }, planId, 'teammate-a', score),
         b.command({ ...nativeAdmin, id: 'member-b', role: 'user' }, planId, 'teammate-b', score),
       ]);
+      expect(teammates.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(teammates.find((result) => result.status === 'rejected')?.reason).toMatchObject({
+        message: expect.stringMatching(/already recorded/),
+      });
       const agreed = await a.state(planId);
       expect(agreed.matches.find((m) => m.id === first.id)!.revision).toBe(first.revision + 1);
-      expect(agreed.reports.filter((r) => r.matchId === first.id)).toHaveLength(2);
+      expect(agreed.reports.filter((r) => r.matchId === first.id)).toMatchObject([
+        { status: 'approved', winnerId: first.player1Id, isDispute: false },
+      ]);
       for (const m of agreed.matches.filter((m) => m.id !== first.id))
         await command(a, {
           kind: 'score',

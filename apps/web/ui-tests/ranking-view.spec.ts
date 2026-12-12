@@ -281,6 +281,14 @@ for (const width of [390, 1440]) {
       await expect(legend).toBeFocused();
       await activeLink.press('Enter');
 
+      const recent = page.getByRole('region', { name: 'Recent play' });
+      await expect(recent.getByRole('listitem')).toHaveCount(2);
+      await expect(recent.getByRole('listitem').first()).toContainText('Player B');
+      await expect(recent.getByRole('listitem').last()).toContainText('Player A');
+      await expect(recent.getByRole('link', { name: 'Match log ↓' })).toHaveAttribute(
+        'href',
+        '#match-log',
+      );
       const headline = page.locator('.profile-headline');
       await expect(page.locator('.profile-identity .eyebrow')).toHaveText('Published rank #2');
       await expect(headline.locator('.headline-value')).toHaveText(String(clubRating));

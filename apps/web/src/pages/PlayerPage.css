@@ -28,13 +28,15 @@
 .profile-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--s5);
-  padding-bottom: var(--s3);
-  border-bottom: 2px solid var(--border-strong);
+  align-items: center;
+  gap: var(--s4);
 }
 
 .profile-identity .eyebrow {
+  color: var(--highlight);
+  font: 700 var(--fs-sm)/var(--line-body) var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
   margin-bottom: var(--s2);
 }
 
@@ -57,15 +59,16 @@
   margin-top: var(--s2);
 }
 
-/* The headline figure: rating and its uncertainty on one baseline. */
+.profile-name .verified-badge {
+  font: 700 0.5em var(--sans);
+  vertical-align: middle;
+  color: var(--accent);
+}
 .profile-headline {
   display: grid;
-  grid-template-columns: auto auto;
-  grid-template-areas:
-    'label label'
-    'value band';
+  grid-template-areas: 'label' 'value' 'band';
   align-items: baseline;
-  gap: 0 var(--s2);
+  gap: var(--s1);
   text-align: right;
 }
 
@@ -82,15 +85,15 @@
 
 .headline-value {
   grid-area: value;
-  font-size: var(--fs-3xl);
+  font-size: var(--fs-2xl);
   font-weight: 700;
   line-height: 1;
-  color: var(--accent);
+  color: var(--text-h);
 }
 
 .headline-band {
   grid-area: band;
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   color: var(--text-soft);
 }
 
@@ -99,12 +102,12 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   margin: 0;
-  border-left: 1px solid var(--border);
+  gap: var(--s4);
 }
 
 .profile-stats .stat {
-  padding: 0 var(--s4);
-  border-right: 1px solid var(--border);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
 }
 
 .profile-stats dt {
@@ -276,7 +279,7 @@
 
 @media (max-width: 860px) {
   .profile-header {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: var(--s4);
   }
@@ -284,8 +287,14 @@
     font-size: var(--fs-2xl);
   }
   .profile-headline {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s2);
     text-align: left;
-    justify-content: start;
+  }
+  .headline-value {
+    font-size: var(--fs-xl);
   }
   .headline-label {
     justify-content: flex-start;
@@ -293,8 +302,7 @@
   /* On phones give the detail the full line below the figure. */
   .profile-stats {
     grid-template-columns: minmax(0, 1fr);
-    border-left: none;
-    border-top: 1px solid var(--border);
+    gap: 0;
   }
   .profile-stats .stat {
     display: grid;
@@ -302,8 +310,6 @@
     align-items: baseline;
     column-gap: var(--s2);
     padding: var(--s3) 0;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
   }
   .profile-stats .stat-detail {
     grid-column: 1 / -1;
@@ -450,4 +456,66 @@
 
 .profile-identity {
   overflow-wrap: anywhere;
+}
+
+.profile-recent {
+  padding: var(--s3) var(--s4);
+  background: var(--surface);
+  border-radius: var(--r3);
+}
+.profile-recent-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.profile-recent-heading h2 {
+  font-size: var(--fs-md);
+  margin: 0;
+}
+.profile-recent-heading a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--highlight);
+  font: 600 var(--fs-sm)/1 var(--sans);
+}
+.profile-recent ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: var(--s2) var(--s5);
+  margin: 0;
+  padding: 0;
+}
+.profile-recent li {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  justify-content: start;
+  gap: var(--s1) var(--s3);
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+.profile-recent-date {
+  grid-column: 1 / -1;
+  color: var(--text-soft);
+  font-size: var(--fs-label);
+}
+.profile-recent li > :last-child {
+  font: 700 var(--fs-sm)/var(--line-body) var(--mono);
+}
+#match-log {
+  scroll-margin-top: calc(var(--nav-h) + var(--s3));
+}
+@media (max-width: 860px) {
+  .profile-recent ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .profile-recent li {
+    grid-template-columns: 11ch minmax(0, 1fr) auto;
+    gap: var(--s2);
+    font-size: var(--fs-sm);
+  }
+  .profile-recent-date {
+    grid-column: auto;
+  }
 }

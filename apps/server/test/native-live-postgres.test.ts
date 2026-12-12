@@ -449,7 +449,7 @@ describe('native Act-PG integration on isolated PostgreSQL', () => {
     );
   });
 
-  it('serializes resource contention while accepting unrelated and agreeing concurrent player reports', async () => {
+  it('serializes resource contention and accepts only the first of two agreeing player reports', async () => {
     const planId = await seedNativeDraft(cluster.db);
     const a = await runtime();
     const b = await runtime();
@@ -486,19 +486,31 @@ describe('native Act-PG integration on isolated PostgreSQL', () => {
     };
     const p1 = { ...nativeAdmin, id: 'player-one', role: 'user' as const };
     const p2 = { ...nativeAdmin, id: 'player-two', role: 'user' as const };
-    await Promise.all([
+    const reports = await Promise.allSettled([
       a.command(p1, planId, 'agree-a', score),
       b.command(p2, planId, 'agree-b', score),
     ]);
-    await b.command({ ...p2, id: 'player-three' }, planId, 'dispute', {
-      ...score,
-      score1: 0,
-      score2: 2,
+    expect(reports.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(reports.find((result) => result.status === 'rejected')?.reason).toMatchObject({
+      message: expect.stringMatching(/already recorded/),
     });
+    await expect(
+      b.command({ ...p2, id: 'player-three' }, planId, 'dispute', {
+        ...score,
+        score1: 0,
+        score2: 2,
+      }),
+    ).rejects.toThrow(/already recorded/);
     const current = await state(a, planId);
-    expect(current.matches.find((m) => m.id === upper.id)!.revision).toBe(1);
-    expect(current.reports.filter((r) => r.status === 'approved')).toHaveLength(2);
-    expect(current.reports.filter((r) => r.isDispute)).toHaveLength(1);
+    expect(current.matches.find((m) => m.id === upper.id)).toMatchObject({
+      revision: upper.revision + 1,
+      winnerId: upper.player1Id,
+      score1: 2,
+      score2: 0,
+    });
+    expect(current.reports).toMatchObject([
+      { matchId: upper.id, status: 'approved', isDispute: false },
+    ]);
     expect(await a.replay(planId)).toEqual(current);
   });
 
