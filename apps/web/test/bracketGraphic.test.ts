@@ -32,6 +32,32 @@ describe('public bracket graphics', () => {
     expect(graphic.svg).not.toMatch(/<image|<script|href=/);
   });
 
+  it('exports placement sets separately with named loser feeders and no crossing paths', () => {
+    const matches = bracketFixture(8, false);
+    const [first, second] = matches.filter(({ nativeRound }) => nativeRound === 1);
+    matches.push({
+      ...first!,
+      id: 'placement-1',
+      label: 'Placement set 1',
+      placement: true,
+      nativeRound: 2,
+      nativeSlot: 2,
+      player1Id: null,
+      player2Id: null,
+      status: 'blocked',
+      parent1MatchId: first!.id,
+      parent2MatchId: second!.id,
+      parent1Outcome: 'loser',
+      parent2Outcome: 'loser',
+    });
+    const graphic = bracketGraphicSvg(context, matches, measure)!;
+    expect(graphic.svg).toContain('Placement matches');
+    expect(graphic.svg).toContain('Placement set 1');
+    expect(graphic.svg).toContain(`Loser of ${first!.label}`);
+    expect(graphic.svg).toContain(`Loser of ${second!.label}`);
+    expect(graphic.svg).not.toContain('stroke-dasharray');
+  });
+
   it('retains recorded zero and hides live, automatic and unplayed score values', () => {
     const matches = bracketFixture(7, false);
     const ready = matches.filter(({ status }) => status === 'ready');

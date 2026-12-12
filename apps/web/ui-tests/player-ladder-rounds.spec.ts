@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import {
@@ -506,6 +507,25 @@ for (const theme of ['light', 'dark'])
       const placementBounds = (await placement.boundingBox())!;
       expect(placementBounds.y).toBeGreaterThanOrEqual(roundsBounds.y + roundsBounds.height);
       await placement.screenshot({ path: info.outputPath(`placements-${width}-${theme}.png`) });
+      if (width === 1440 && theme === 'dark') {
+        await draw.getByRole('button', { name: /Preview bracket graphic/ }).click();
+        const graphic = page.getByRole('dialog', { name: 'Bracket graphic' });
+        const download = page.waitForEvent('download');
+        await graphic.getByRole('button', { name: 'Download bracket SVG' }).click();
+        const svgPath = info.outputPath('placement-bracket.svg');
+        await (await download).saveAs(svgPath);
+        const svgPage = await page.context().newPage();
+        await svgPage.setContent(await readFile(svgPath, 'utf8'));
+        await expect(svgPage.getByText('Placement matches', { exact: true })).toBeVisible();
+        await expect(svgPage.getByText('Loser of Quarter-final 1', { exact: true })).toBeVisible();
+        await expect(svgPage.locator('path[stroke-dasharray]')).toHaveCount(0);
+        await svgPage.screenshot({
+          path: info.outputPath('placement-bracket-export.png'),
+          fullPage: true,
+        });
+        await svgPage.close();
+        await page.keyboard.press('Escape');
+      }
       // A published entrant can withdraw without changing their qualification place or bracket membership.
       field.standings = field.standings.map((row) =>
         row.place === 1 ? { ...row, withdrawn: true } : row,
