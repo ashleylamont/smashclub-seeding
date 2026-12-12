@@ -167,7 +167,8 @@
   align-items: baseline;
   gap: var(--s2);
   padding: clamp(2px, 0.6vh, var(--s2)) var(--s2);
-  font-size: clamp(var(--fs-xs), min(1.4vw, 2.05vh), 24px);
+  font-size: clamp(var(--fs-xs), min(1.55vw, 2.4vh), 28px);
+  line-height: 1.16;
 }
 .intermission-ladder-grid li:nth-child(odd) {
   background: color-mix(in srgb, var(--event-bone) 5%, var(--event-ink));

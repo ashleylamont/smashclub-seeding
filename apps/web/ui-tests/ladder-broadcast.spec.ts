@@ -74,6 +74,13 @@ for (const [width, theme] of [
     await expect(ranking.locator('li > span')).toHaveText(order.map(({ name }) => name));
     await expect(page.getByText('Rounds 3 and 4 / 5')).toBeVisible();
     await ready(page);
+    const row = ranking.getByRole('listitem').first();
+    const minimumFontSize = width === 1280 ? 17 : 25;
+    for (const text of await row.locator('b, span').all()) {
+      expect(
+        await text.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
+      ).toBeGreaterThanOrEqual(minimumFontSize);
+    }
     expect(
       await page
         .locator('.intermission-content')
