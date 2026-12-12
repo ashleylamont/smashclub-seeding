@@ -94,7 +94,7 @@ const crackers = [
     'He’d already broken his Limit.',
   ],
   [
-    'What’s the difference between Little Mac and a dodgy prawn at Smashmas lunch?',
+    'What’s the difference between an off-stage Little Mac and a dodgy prawn at Smashmas lunch?',
     'The prawn’s coming back up.',
   ],
 ];
