@@ -141,7 +141,7 @@ test('rehearsal: two TOs, score approval, station safety, public board and OBS',
     expect(pendingSnapshot.matches.find((match) => match.id === playing.id)!.status).toBe(
       'playing',
     );
-    const report = page.locator(`.ops-report[data-match-id=${JSON.stringify(playing.id)}]`);
+    const report = page.locator(`.ops-report[data-report-match-id=${JSON.stringify(playing.id)}]`);
     await expect(report).toBeVisible();
     await report.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(

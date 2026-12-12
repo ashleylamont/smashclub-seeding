@@ -293,7 +293,7 @@ test('shared queue on a phone: snooze/return, focused scoring, and accessible co
     .getByRole('button', { name: /^Remaining matches and waiting reasons/ })
     .press('Enter');
   const disclosure = finder.locator(
-    `.to-player-matches li[data-match-id=${JSON.stringify(target.id)}]`,
+    `.to-player-matches li[data-finder-match-id=${JSON.stringify(target.id)}]`,
   );
   await expect(disclosure).toContainText('Called · waiting to start');
   await current.getByRole('button', { name: 'Open current match' }).press('Enter');

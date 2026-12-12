@@ -35,6 +35,6 @@ export async function optionValues(control: Locator) {
 export function matchCard(page: Page, matchId: string) {
   const id = JSON.stringify(matchId);
   return page.locator(
-    `article.ops-match:visible:is([data-match-id=${id}], [data-player-match-id=${id}])`,
+    `article.ops-match:visible:is([data-operator-match-id=${id}], [data-player-match-id=${id}])`,
   );
 }
