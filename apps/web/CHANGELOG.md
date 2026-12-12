@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.31.3
+
+### Patch Changes
+
+- 12 December 2026 · **Improvement** · Follow your selected entrant through the ladder and find placement matches below the finals draw. OBS intermission shows more ranks at once in larger text alongside each entrant’s latest played ladder score. Attendee labels, initial OBS scores, and the camera and reporting layout are clearer. [#708](https://github.com/ashleylamont/smashclub-seeding/pull/708) · [build f0ea757](https://github.com/ashleylamont/smashclub-seeding/commit/f0ea757fd1897114cac6084fda38881e75759cd5)
+
 ## 0.31.2
 
 ### Patch Changes
