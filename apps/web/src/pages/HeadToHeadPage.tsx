@@ -1,5 +1,7 @@
+import { SmashmasTerm } from '../components/SmashmasExtras';
 import { Holly } from '../components/Smashmas';
-import { useEffect, useState } from 'react';
+import { Smashmas } from '../lib/smashmas';
+import { useContext, useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Button } from '../components/ui/Button';
@@ -95,6 +97,8 @@ function PlayerPicker({
 export function HeadToHeadPage() {
   const search = useSearch({ from: '/head-to-head' });
   const navigate = useNavigate({ from: '/head-to-head' });
+  const festive = useContext(Smashmas);
+  const [snowballs, setSnowballs] = useState(0);
   const anyPlayer = Boolean(search.first || search.second);
   const query = useQuery({
     queryKey: ['headToHead', search.first, search.second],
@@ -122,6 +126,14 @@ export function HeadToHeadPage() {
         description="Compare recorded singles results and the current WHR estimate for two players."
       />
       <section className="card h2h-pickers" aria-label="Players to compare">
+        {snowballs > 0 && (
+          <span
+            className="swap-snowball"
+            key={snowballs}
+            aria-hidden="true"
+            onAnimationEnd={() => setSnowballs(0)}
+          />
+        )}
         <div className="h2h-picker">
           <span className="muted">
             First player
@@ -148,7 +160,13 @@ export function HeadToHeadPage() {
         </div>
         {first && second && first.id !== second.id && (
           <Button asChild>
-            <Link to="/head-to-head" search={{ first: second.id, second: first.id }}>
+            <Link
+              to="/head-to-head"
+              onClick={() => {
+                if (festive) setSnowballs((n) => n + 1);
+              }}
+              search={{ first: second.id, second: first.id }}
+            >
               Swap players
             </Link>
           </Button>
@@ -339,7 +357,9 @@ function ComparisonResults({ data }: { data: ReadyComparison }) {
       {forecast && <RatingNightComparison players={players} ratingNight={ratingNight} />}
       {history && history.recent.length > 0 && (
         <section className="card h2h-recent" aria-labelledby="h2h-recent">
-          <h2 id="h2h-recent">Recent meetings</h2>
+          <h2 id="h2h-recent">
+            <SmashmasTerm festive="Recent snowdowns">Recent meetings</SmashmasTerm>
+          </h2>
           {history.recent.length < total && (
             <p className="muted">
               Latest {history.recent.length} of {total} played sets.

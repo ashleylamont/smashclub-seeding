@@ -1,3 +1,4 @@
+import { SmashmasTerm } from '../components/SmashmasExtras';
 import { PlayerHubMatches } from '../components/PlayerHubMatches';
 import { EventProgress, PoolSchedule } from '../components/PoolEventStage';
 import { LadderBrowseContext } from '../lib/ladderBrowse';
@@ -561,7 +562,9 @@ function EventPicks({
       )}
       {data.crowdPicksRehearsal && !hub.closed && (
         <section className="card ladder-upcoming-picks">
-          <h2>Coming up</h2>
+          <h2>
+            <SmashmasTerm festive="Next down the chimney">Coming up</SmashmasTerm>
+          </h2>
           {upcoming.length ? (
             <ul>
               {upcoming.map((match) => (

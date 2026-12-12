@@ -1,3 +1,4 @@
+import { SmashmasTerm } from './SmashmasExtras';
 import { PoolMatchSteps } from './PoolEventStage';
 import { ResultArtCredit } from './ResultScoreline';
 import { AttendeeScoreCard } from './AttendeeScoreCard';
@@ -90,9 +91,11 @@ function PreviousMatches({ hub, matches }: { hub: PlayerEventHub; matches: Match
   return (
     <>
       <h3>
-        {previous.length && previous.every((m) => m.stage !== 'group')
-          ? 'Previous finals matches'
-          : 'Previous matches'}
+        {previous.length && previous.every((m) => m.stage !== 'group') ? (
+          'Previous finals matches'
+        ) : (
+          <SmashmasTerm festive="Ghosts of matches past">Previous matches</SmashmasTerm>
+        )}
       </h3>
       {!previous.length ? (
         <p>No previous matches recorded yet.</p>
@@ -166,7 +169,13 @@ export function PersonalMatch({ hub, data, onReport, path, onBrowse }: AttendeeP
       tabIndex={-1}
     >
       <div className="ladder-personal-heading" data-selected={Boolean(hub.player)}>
-        <h2>{hub.player ? 'Your matches' : 'Find your match'}</h2>
+        <h2>
+          {hub.player ? (
+            <SmashmasTerm festive="Sleigh ticket">Your matches</SmashmasTerm>
+          ) : (
+            'Find your match'
+          )}
+        </h2>
         <PlayerPicker
           label="Find your matches"
           placeholder="Search player names"
@@ -359,7 +368,9 @@ export function LadderMatches({ hub, data, onReport }: AttendeeProps) {
   );
   return (
     <section className="ladder-matches" aria-label="Event matches">
-      <h2>Matches</h2>
+      <h2>
+        <SmashmasTerm festive="Season’s beatings">Matches</SmashmasTerm>
+      </h2>
       <div className="ladder-match-filters">
         <PlayerPicker
           label="Match player"
@@ -509,7 +520,9 @@ function PlayerDraw({
     <div className="ladder-personal-history">
       {path && (
         <>
-          <h3>Your rounds</h3>
+          <h3>
+            <SmashmasTerm festive="Your rounds of cheer">Your rounds</SmashmasTerm>
+          </h3>
           {path}
         </>
       )}

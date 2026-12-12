@@ -1,3 +1,4 @@
+import { SmashmasTerm } from './SmashmasExtras';
 import { matchStation } from '../lib/playerMatchView';
 import { StepNavigation } from './ui/StepNavigation';
 import { recordedPerspective } from '../lib/ladderProgress';
@@ -162,7 +163,9 @@ export function PoolMatchSteps({
   }));
   return (
     <div className="ladder-personal-history">
-      <h3>Pool pairings</h3>
+      <h3>
+        <SmashmasTerm festive="Polar pairings">Pool pairings</SmashmasTerm>
+      </h3>
       <StepNavigation
         vertical
         label="Browse pool pairings"

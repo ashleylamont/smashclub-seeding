@@ -1,3 +1,4 @@
+import { PodiumPopper, SmashmasTerm } from '../components/SmashmasExtras';
 import { Smashmas } from '../lib/smashmas';
 import { Holly } from '../components/Smashmas';
 import { Button } from '../components/ui/Button';
@@ -134,7 +135,9 @@ function Recap({
     <div className="recap-page">
       <div className="page-header">
         <div>
-          <p className="eyebrow">The night in review</p>
+          <p className="eyebrow">
+            <SmashmasTerm festive="The night unwrapped">The night in review</SmashmasTerm>
+          </p>
           <h1 ref={headingRef} tabIndex={-1}>
             {headline}
           </h1>
@@ -284,7 +287,7 @@ function Podium({
                   <span className="smashmas-cheer">
                     <strong>1st place</strong>{' '}
                     <span>
-                      <Holly /> Season’s beatings!
+                      <Holly /> Season’s beatings! <PodiumPopper />
                     </span>
                   </span>
                 )}
@@ -408,6 +411,15 @@ function LeadStory({
 }) {
   const { fact, headline, detail } = entry;
   const stat = statOf(fact);
+  const festive = useContext(Smashmas);
+  const caption =
+    fact.kind === 'clean_sweep' || fact.kind === 'pool_sweep'
+      ? 'Sleigh’d it!'
+      : fact.kind === 'rating_upset' && fact.probability <= 0.15
+        ? 'A Smashmas miracle!'
+        : fact.kind === 'losers_run' && fact.wins >= 3
+          ? 'On the nice list!'
+          : null;
   return (
     <article className={`lead-story fact-${fact.kind}`}>
       <div className="lead-story-main">
@@ -418,6 +430,12 @@ function LeadStory({
         <p className="lead-story-headline">{headline}</p>
         {detail && <p className="lead-story-detail">{detail}</p>}
         <FactFaces players={playersOf(fact)} size="lg" />
+        {festive && caption && (
+          <p className="smashmas-cheer">
+            <Holly />
+            {caption}
+          </p>
+        )}
       </div>
       {stat && (
         <div className="lead-story-stat">

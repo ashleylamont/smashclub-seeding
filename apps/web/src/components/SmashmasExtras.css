@@ -1,0 +1,231 @@
+.smashmas-mantel {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+  padding-top: var(--s4);
+}
+.smashmas-mantel p {
+  font: 600 var(--fs-sm)/var(--line-body) var(--sans);
+  text-align: center;
+  min-block-size: 2lh;
+  color: var(--text-soft);
+  text-wrap: balance;
+}
+.mantel-shelf {
+  position: relative;
+  width: min(190px, 100%);
+  aspect-ratio: 190 / 114;
+  display: flex;
+  justify-content: space-evenly;
+  align-items: start;
+}
+.mantel-shelf > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  pointer-events: none;
+}
+.stocking {
+  position: relative;
+  inline-size: var(--touch-target);
+}
+.stocking svg {
+  display: block;
+  width: 100%;
+  transform-origin: top center;
+}
+.stocking[aria-pressed='true'] svg {
+  transform: rotate(-14deg) translateY(5px);
+  filter: drop-shadow(0 2px 4px #ffc13c99);
+}
+.december-sky {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s4);
+  color: #fff8d0;
+  text-shadow: 0 1px 4px #16272f;
+  font: 700 var(--fs-sm)/1 var(--sans);
+  pointer-events: none;
+}
+.december-sky.boxing-day {
+  rotate: -10deg;
+  font: italic 700 var(--fs-xl)/1 var(--display);
+  color: #ffdc58;
+}
+.december-sky.midnight {
+  font-size: var(--fs-xl);
+  color: #ffcd60;
+  letter-spacing: 0.35em;
+}
+.recap-globe.link-button {
+  display: inline-flex;
+  gap: var(--s1);
+  align-items: center;
+  min-height: var(--touch-target);
+  color: var(--highlight);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-underline-offset: 0.2em;
+}
+.recap-globe svg {
+  width: 40px;
+}
+.pole-post {
+  width: 112px;
+  color: var(--accent);
+  transform: rotate(-8deg);
+}
+.podium-popper {
+  display: inline-grid;
+  position: relative;
+  vertical-align: middle;
+  align-items: center;
+  justify-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+}
+.podium-popper svg {
+  width: 30px;
+}
+.popper-trail {
+  pointer-events: none;
+  position: absolute;
+  color: var(--highlight);
+  white-space: nowrap;
+  top: -0.45em;
+}
+.swap-snowball {
+  display: none;
+}
+@media (max-width: 720px) {
+  .rankings-title:has(.december-sky) {
+    position: relative;
+    padding-bottom: var(--s6);
+  }
+  .rankings-title .december-sky {
+    top: auto;
+    bottom: 0;
+    right: 0;
+    text-shadow: none;
+    color: var(--highlight);
+  }
+  .rankings-title .boxing-day {
+    rotate: -6deg;
+  }
+  .pole-post {
+    width: 80px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mantel-flame {
+    transform-origin: bottom;
+    transform-box: fill-box;
+    animation: firelight 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes firelight {
+    0% {
+      transform: scaleY(0.8) skewX(6deg);
+    }
+    60% {
+      transform: scaleY(1.11) skewX(-4deg);
+    }
+  }
+  .stocking svg {
+    transition: transform 0.2s ease-out;
+  }
+  .stocking:is(:hover, :focus-visible):not([aria-pressed='true']) svg {
+    transform: rotate(9deg);
+  }
+  .recap-globe:is(:hover, :focus-visible) svg {
+    animation: globe-shake 0.48s ease-in-out;
+  }
+  @keyframes globe-shake {
+    25% {
+      rotate: -14deg;
+    }
+    55% {
+      rotate: 10deg;
+    }
+    80% {
+      rotate: -5deg;
+    }
+  }
+  .midnight {
+    animation: sky-glitter 2s ease-in-out infinite alternate;
+  }
+  @keyframes sky-glitter {
+    to {
+      transform: translateY(2px) scale(1.06);
+    }
+  }
+  .popper-stars {
+    animation: pop-stars 0.4s ease-out;
+  }
+  @keyframes pop-stars {
+    50% {
+      transform: translate(4px, -5px);
+    }
+  }
+  .popper-trail {
+    animation: podium-cheer 0.85s ease-out both;
+  }
+  @keyframes podium-cheer {
+    from {
+      transform: translateY(1em) scale(0.4);
+      opacity: 0;
+    }
+    40% {
+      opacity: 1;
+    }
+    to {
+      transform: translateY(-1em) scale(1.55);
+      opacity: 0;
+    }
+  }
+  [data-smashmas] .h2h-pickers {
+    position: relative;
+  }
+  [data-smashmas] .swap-snowball {
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    inline-size: 14px;
+    block-size: 14px;
+    background: #fffcf5;
+    border-radius: 50%;
+    box-shadow:
+      inset 1px -4px 0 #a8cce5,
+      0 0 0 1px #7091aa;
+    animation: snow-toss 0.63s ease-in-out both;
+  }
+  @keyframes snow-toss {
+    from {
+      left: 19%;
+      top: 18%;
+      opacity: 0;
+    }
+    20%,
+    75% {
+      opacity: 1;
+    }
+    50% {
+      left: 43%;
+      top: -6%;
+    }
+    to {
+      left: 67%;
+      top: 18%;
+      opacity: 0;
+    }
+  }
+}
+@media print {
+  .smashmas-mantel,
+  .december-sky,
+  .recap-globe.link-button,
+  .pole-post,
+  .swap-snowball,
+  .peak-hat {
+    display: none;
+  }
+}

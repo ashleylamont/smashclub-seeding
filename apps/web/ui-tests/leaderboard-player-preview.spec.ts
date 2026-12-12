@@ -511,6 +511,13 @@ for (const theme of ['dark', 'light'] as const)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       await expect(page.locator('.smashmas-snow')).toBeHidden();
+      await expect(page.locator('.smashmas-gift svg')).toHaveCSS('animation-name', 'none');
+      if (width <= 860) await page.getByRole('button', { name: /^Stats/ }).click();
+      const term = page.getByRole('button', { name: 'Up the chimney' });
+      await term.press('Enter');
+      await expect(page.getByRole('button', { name: 'Biggest climb' })).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(term).toBeFocused();
       await tree.press('Enter');
       await expect(page.getByRole('button', { name: 'Dim the Smashmas tree' })).toHaveAttribute(
         'aria-pressed',
@@ -524,6 +531,12 @@ for (const theme of ['dark', 'light'] as const)
               getComputedStyle(el, '::before').backgroundImage.match(/(?:^|\), )url\("/g)?.length,
           ),
       ).toBe(2);
+      const hearth = page.getByRole('region', { name: 'Smashmas stockings' });
+      await hearth.getByRole('button', { name: 'Look inside the red stocking' }).press('Enter');
+      await expect(hearth).toContainText('A lump of coal. No items.');
+      await hearth.getByRole('button', { name: 'Look inside the green stocking' }).press('Space');
+      await expect(hearth).toContainText('King of friendlies.');
+      await expect(hearth).not.toContainText('coal');
       const snowman = page.locator('.smashmas-snowman');
       for (const state of ['2 stocks', 'Last stock', 'Out in pools', '3 stocks']) {
         await snowman.press('Enter');
@@ -584,6 +597,7 @@ test('Smashmas follows local December boundaries and the logo calls in a sleigh'
     'aria-pressed',
     'true',
   );
+  await expect(page.locator('.smashmas-gift svg')).toHaveCSS('animation-name', 'present-wiggle');
   const brim = logo.locator('.smashmas-hat rect');
   const resting = await brim.boundingBox();
   await logo.hover();
@@ -654,4 +668,24 @@ test.describe('touch cracker', () => {
     await pull.tap();
     await expect(dialog).toContainText('snow drift');
   });
+});
+
+test('special dates in the Smashmas skyline respect local time and Off', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openRankings(page);
+  for (const [day, caption] of [
+    [24, 'Merry Smashmas!'],
+    [25, 'Merry Smashmas!'],
+    [26, 'POW!'],
+    [31, '✷ ✴ ✷'],
+  ] as const) {
+    await page.clock.setFixedTime(new Date(`2026-12-${day}T00:01:00+11:00`));
+    await page.reload();
+    await expect(page.locator('.december-sky')).toHaveText(caption);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  }
+  await page.evaluate(() => localStorage.setItem('nemesis.smashmas', 'off'));
+  await page.reload();
+  await expect(page.locator('.rankings-title')).toBeVisible();
+  await expect(page.locator('.december-sky,.smashmas-mantel')).toHaveCount(0);
 });

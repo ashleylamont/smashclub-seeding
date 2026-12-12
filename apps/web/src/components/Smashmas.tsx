@@ -1,3 +1,4 @@
+import { DecemberSky } from './SmashmasExtras';
 import { useContext, useRef, useState } from 'react';
 import { seasonalMode, Smashmas, type SeasonalMode } from '../lib/smashmas';
 import { Button } from './ui/Button';
@@ -251,6 +252,7 @@ export function SmashmasTree() {
         </svg>
       </Button>
       <SmashmasGift />
+      <DecemberSky />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Mantel, SmashmasTerm } from '../components/SmashmasExtras';
 import { SmashmasTree } from '../components/Smashmas';
 import { Button } from '../components/ui/Button';
 import { Disclosure } from '../components/ui/Disclosure';
@@ -233,7 +234,9 @@ export function LeaderboardPage() {
               </div>
               {summary.climber && (
                 <div className="stat stat-climber">
-                  <dt>Biggest climb</dt>
+                  <dt>
+                    <SmashmasTerm festive="Up the chimney">Biggest climb</SmashmasTerm>
+                  </dt>
                   <dd>
                     <Link
                       className="stat-climber-name"
@@ -325,6 +328,7 @@ export function LeaderboardPage() {
       {ratingHistory.data && ratingHistory.data.players.length > 0 && (
         <RatingsOverTime players={ratingHistory.data.players} />
       )}
+      <Mantel />
     </div>
   );
 }

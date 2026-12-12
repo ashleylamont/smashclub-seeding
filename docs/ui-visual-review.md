@@ -225,3 +225,11 @@ After the copy review, replayed the final six jokes and checked wraparound on th
 ### Cabin and snowman
 
 After adding the club’s jokes, played through all 19 crackers on port 5173 at 320 dark, 390 light and 1440 in both themes. All 76 reveals fit the dialog. Checked the longest lines, the reset from 19 to 1, the cabin lights and all four states of the footer snowman. The tree switches a second illustration layer on and off. The snowman has keyboard controls and can be rebuilt after losing all three stocks.
+
+### Smashmas surprises and reversible labels
+
+Reviewed the live preview on port 5173 at 390 and 1440 pixels in both themes. Opened stockings, followed the snow globe to an actual recap, tried the podium popper and swapped the head-to-head players. Inspected the profile chart hat, changelog postmark and expanded Rankings stats. Used Enter and Space to switch each dotted label on these pages both ways and checked focus. The motion tests check the idle parcel wobble and its absence under reduced motion.
+
+Checked the local calendar artwork for 25, 26 and 31 December. The Boxing Day punch initially overlapped the parcel on small screens. Rechecked the separate caption line at 320 dark and 390 light. The browser test covers 24 December and turning decorations off as well.
+
+On the same preview, checked the 36-player shared ladder and the pool ticket in both themes on phone and desktop. Inspected the ladder rounds, projected bracket, Matches, Crowd Picks and Standings. The dotted headings leave the section tabs, call, opponent, score and reporting action intact. A 320-pixel fixture with a long alias switches ticket and ladder terms in place, checks focus and the selected tab and verifies the opponent and page width. The archive fixture covers touch, keyboard and accessibility checks.

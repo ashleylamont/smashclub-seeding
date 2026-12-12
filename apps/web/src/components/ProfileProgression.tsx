@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { Smashmas } from '../lib/smashmas';
+import { useContext, useMemo, useState } from 'react';
 import type { PlayerData, PlayerEventView } from '../lib/apiTypes';
 import { formatDate, formatUtcDayKey } from '../lib/format';
 import { PlayerRatingNight } from './PlayerRatingNight';
@@ -14,6 +15,8 @@ import {
   XAxis,
   YAxis,
   usePlotArea,
+  useXAxisScale,
+  useYAxisScale,
   useXAxisInverseScale,
 } from 'recharts';
 
@@ -25,6 +28,37 @@ function hasRevisedEstimate({
   revised: number | null;
 }) {
   return revised !== null && (rating === null || Math.abs(revised - rating) >= 1);
+}
+
+// Use the actual axis scales so the hat follows chart resizes and leaves the data point visible.
+function PeakHat({ points }: { points: { idx: number; rating: number | null }[] }) {
+  const x = useXAxisScale();
+  const y = useYAxisScale();
+  const active = useContext(Smashmas);
+  if (!active || !x || !y) return null;
+  let peak: { idx: number; rating: number } | undefined;
+  for (const point of points) {
+    if (point.rating !== null && (!peak || point.rating >= peak.rating))
+      peak = { idx: point.idx, rating: point.rating };
+  }
+  if (!peak) return null;
+  const cx = x(peak.idx);
+  const cy = y(peak.rating);
+  if (cx == null || cy == null) return null;
+  return (
+    <g
+      className="peak-hat"
+      aria-hidden="true"
+      pointerEvents="none"
+      transform={`translate(${cx} ${cy - 6}) rotate(12)`}
+    >
+      <path fill="#db3052" stroke="#872543" d="M-7 0Q-10-7-16-4Q-3-20 6 0Z" />
+      <g fill="#fff6dd" stroke="#82545a" strokeWidth=".6">
+        <circle cx="-16" cy="-4" r="2.6" />
+        <rect x="-8" y="-2" width="15" height="4" rx="2" />
+      </g>
+    </g>
+  );
 }
 
 // The tooltip can still refer to the previous night when a touch lands.
@@ -206,6 +240,7 @@ export function ProfileProgression({
                   }}
                 />
               )}
+              <PeakHat points={chartData} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>

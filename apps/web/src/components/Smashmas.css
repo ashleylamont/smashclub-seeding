@@ -326,6 +326,27 @@
   font-weight: 700;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .smashmas-gift:not([aria-expanded='true']) svg {
+    transform-origin: center bottom;
+    animation: present-wiggle 6s 1s ease-in-out infinite;
+  }
+  @keyframes present-wiggle {
+    0%,
+    10%,
+    100% {
+      rotate: 0deg;
+    }
+    2%,
+    6% {
+      rotate: -5deg;
+    }
+    4% {
+      rotate: 5deg;
+    }
+    8% {
+      rotate: 2deg;
+    }
+  }
   .app-nav .logo:is(:hover, :focus-visible) .smashmas-hat-tip,
   .smashmas-gift:is(:hover, :focus-visible) svg {
     transform-box: fill-box;

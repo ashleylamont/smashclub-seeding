@@ -1,3 +1,4 @@
+import { SmashmasTerm } from '../components/SmashmasExtras';
 import { SmashmasGift } from '../components/Smashmas';
 import { Select, SelectItem } from '../components/ui/Select';
 import { Button } from '../components/ui/Button';
@@ -144,7 +145,9 @@ function FrequentOpponents({
   return (
     <section className="profile-opponents">
       <div className="profile-recent-heading">
-        <h2>Most played</h2>
+        <h2>
+          <SmashmasTerm festive="Snowball rivals">Most played</SmashmasTerm>
+        </h2>
         <span className="muted">Singles · W–L</span>
       </div>
       <ol>

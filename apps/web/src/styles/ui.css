@@ -776,6 +776,22 @@
   font: inherit;
 }
 
+.link-button.smashmas-term {
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 0.2em;
+  /* Keep small labels on the same baseline as neighbouring stats. */
+  min-block-size: 24px;
+  margin-block: min(0px, (1lh - 24px) / 2);
+}
+.smashmas-term:is(:hover, :focus-visible) {
+  text-decoration-style: solid;
+  text-decoration-color: var(--highlight);
+}
+
 .link-button-target {
   display: inline-flex;
   align-items: center;
