@@ -265,6 +265,7 @@ test.describe('on a phone', () => {
     await page.goto('/');
     await settle(page);
 
+    await page.getByRole('button', { name: /^Stats ·/ }).click();
     await page.locator('.hero-meta .info-tip-button').click();
     const panel = page.locator('.info-tip-panel');
     // It can open a long way from the mark that opened it, so it names itself.

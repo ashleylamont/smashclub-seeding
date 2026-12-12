@@ -173,7 +173,11 @@ test('anonymous navigation finds only published events and only a TO can change 
     await card.getByRole('link', { name: 'Open event' }).click();
     await expect(guest).toHaveURL(new RegExp(`/play/${planId}`));
     await expect(guest.locator('h1')).toBeVisible();
-    await expect(guest.getByRole('link', { name: 'Pools', exact: true })).toBeVisible();
+    await guest.getByRole('tab', { name: 'Pools', exact: true }).click();
+    await expect(guest.getByRole('tab', { name: 'Pools', selected: true })).toBeVisible();
+    await expect(
+      guest.getByRole('heading', { name: 'Find your station', exact: true }),
+    ).toBeVisible();
     await page.getByRole('tab', { name: 'Settings', exact: true }).click();
     await page.getByLabel('Publish live event page', { exact: true }).click();
     await expect(page.getByLabel('Publish live event page', { exact: true })).not.toBeChecked();

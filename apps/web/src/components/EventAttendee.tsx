@@ -121,8 +121,9 @@ function PreviousMatches({ hub, matches }: { hub: PlayerEventHub; matches: Match
               <li key={match.id}>
                 <div>
                   <strong>
-                    {opponent(match, hub.player) ??
-                      (match.outcome === 'bye' ? 'Bye' : 'No opponent')}
+                    {match.outcome === 'bye'
+                      ? 'Advanced automatically'
+                      : (opponent(match, hub.player) ?? 'No opponent')}
                   </strong>
                   <small>{attendeeCaption(match, hub.data)}</small>
                   {pending && match.status === 'complete' && (
@@ -236,7 +237,8 @@ export function PersonalMatch({ hub, data, onReport, path, onBrowse }: AttendeeP
                     <div className="ticket-stub">
                       {!current && <strong>{hub.playerName}’s progress</strong>}
                       <span>
-                        {hub.completed} of {hub.playerMatches.length} matches complete
+                        {hub.completed} of {hub.playerMatches.length}{' '}
+                        {hub.playerMatches.length === 1 ? 'match' : 'matches'} complete
                       </span>
                       <Progress
                         value={hub.completed}

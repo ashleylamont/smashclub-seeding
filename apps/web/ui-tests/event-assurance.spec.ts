@@ -109,6 +109,8 @@ test(
     await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('tab', { name: 'Players', exact: true })).toBeFocused();
     await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Event setup', exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('tab', { name: 'Standings / draw', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(

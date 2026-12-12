@@ -31,7 +31,7 @@ type Snapshot = {
   }[];
   reports: { id: string; matchId: string; status: string; expectedRevision: number }[];
 };
-test('attention desk directs TOs to exact decisions and stale scores, without classifying later waves as problems', async ({
+test('attention desk directs TOs to blocked matches and excludes recorded scores and later waves', async ({
   page,
   browser,
   baseURL,
@@ -108,7 +108,7 @@ test('attention desk directs TOs to exact decisions and stale scores, without cl
     });
     await page.goto(`/admin/event-operations?plan=${planId}`);
     const attention = page.locator('.ops-attention');
-    await expect(attention.getByRole('heading', { name: 'Needs attention 3' })).toBeVisible();
+    await expect(attention.getByRole('heading', { name: 'Needs attention 2' })).toBeVisible();
     await expect(attention).toContainText('No stations configured');
     await attention.getByText('Match decisions · 1', { exact: true }).click();
     // Pre-existing queue filters must not hide the exact match opened from attention.
@@ -126,52 +126,39 @@ test('attention desk directs TOs to exact decisions and stale scores, without cl
     await expect(page.locator('#match-desk')).toBeFocused();
     await page.getByRole('button', { name: 'Show all matches', exact: true }).click();
     await expect(page.locator('article.ops-match:visible')).toHaveCount(initial.matches.length);
-    await attention.getByText('Score reviews · 1', { exact: true }).click();
-    await attention.getByRole('button', { name: 'Review score', exact: true }).click();
-    await expect(page.locator('.ops-report')).toBeFocused();
-    // Scheduling holds preserve the score revision and the pending submission.
-    await mutate(page.request, 'eventOps.updateMatch', {
-      matchId: reported.id,
-      expectedRevision: reported.revision,
-      status: 'blocked',
-      blockedReason: 'Confirm players before recording result',
+    await expect(attention).not.toContainText('Score reviews');
+    await expect(page.locator('.ops-report')).toHaveCount(0);
+    const recorded = await query<Snapshot>(page.request, 'eventOps.overview', { planId });
+    const completed = recorded.matches.find((match) => match.id === reported.id)!;
+    expect(completed).toMatchObject({
+      status: 'complete',
+      revision: reported.revision + 1,
+      score1: 2,
+      score2: 1,
     });
-    await expect(attention).toContainText('Confirm players before recording result');
-    await expect(attention).not.toContainText('changed since submission');
-    const approve = page
-      .locator('.ops-report')
-      .getByRole('button', { name: 'Approve', exact: true });
-    await expect(approve).toBeEnabled();
-    const held = await query<Snapshot>(page.request, 'eventOps.overview', { planId });
-    expect(held.matches.find((match) => match.id === reported.id)!.revision).toBe(
-      reported.revision,
-    );
-    expect(held.reports.find((item) => item.id === report.id)).toMatchObject({
-      status: 'pending',
+    expect(recorded.reports.find((item) => item.id === report.id)).toMatchObject({
+      status: 'approved',
       expectedRevision: reported.revision,
     });
-    // A concurrent result changes the score revision; the desk must explain the stale report.
-    await mutate(page.request, 'eventOps.updateMatch', {
+    // The player cannot change the result, even with the latest revision.
+    const correction = {
       matchId: reported.id,
-      expectedRevision: reported.revision,
-      status: 'ready',
-    });
-    await mutate(page.request, 'eventOps.reportScore', {
-      matchId: reported.id,
-      expectedRevision: reported.revision,
+      expectedRevision: completed.revision,
       requestId: crypto.randomUUID(),
       score1: 1,
       score2: 2,
       outcome: 'played',
+    };
+    const rejected = await guestContext.request.post('/api/trpc/eventOps.reportScore', {
+      data: correction,
     });
-    await expect(attention).toContainText('1 changed since submission');
-    await expect(attention).toContainText('Match changed — check the current result');
-    await expect(approve).toBeDisabled();
-    const staleApproval = await page.request.post('/api/trpc/eventOps.reviewReport', {
-      data: { reportId: report.id, approve: true },
+    expect(rejected.status()).toBe(409);
+    expect(await rejected.text()).toContain('already recorded');
+    const stale = await page.request.post('/api/trpc/eventOps.reportScore', {
+      data: { ...correction, expectedRevision: reported.revision, requestId: crypto.randomUUID() },
     });
-    expect(staleApproval.status()).toBe(409);
-    await page.locator('.ops-report').getByRole('button', { name: 'Reject', exact: true }).click();
+    expect(stale.status()).toBe(409);
+    await mutate(page.request, 'eventOps.reportScore', correction);
     await expect(attention).not.toContainText('Score reviews');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -183,11 +170,11 @@ test('attention desk directs TOs to exact decisions and stale scores, without cl
     const final = await query<Snapshot>(page.request, 'eventOps.overview', { planId });
     expect(final.matches.find((match) => match.id === reported.id)).toMatchObject({
       status: 'complete',
-      revision: reported.revision + 1,
+      revision: completed.revision + 1,
       score1: 1,
       score2: 2,
     });
-    expect(final.reports.find((item) => item.id === report.id)!.status).toBe('rejected');
+    expect(final.reports.find((item) => item.id === report.id)!.status).toBe('approved');
     expect(final.reports.filter((report) => report.status === 'pending')).toHaveLength(0);
   } finally {
     await guestContext.close();

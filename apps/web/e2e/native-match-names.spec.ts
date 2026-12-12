@@ -102,8 +102,10 @@ test('an uneven native draw keeps meaningful names across player, TO, feeders, p
   expect(first).toBeTruthy();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/play/${planId}?player=${first.player1Id}`);
-  await expect(page.getByRole('complementary', { name: 'Your progress' })).toContainText(
-    first.label,
+  const ticket = page.getByRole('region', { name: 'Your progress' });
+  await expect(ticket).toContainText(first.label);
+  await expect(ticket.getByRole('heading')).toHaveText(
+    `${first.player1Name} vs ${first.player2Name}`,
   );
   await expect(page.locator('.event-brackets')).toContainText('Winner of Quarter-final');
   expect(
