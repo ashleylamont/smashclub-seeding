@@ -13,10 +13,12 @@ export function NemesisMark({ festive = false }: { festive?: boolean }) {
           stroke="#772036"
           strokeWidth="2.5"
         >
-          <path fill="#e72d49" d="M-2 10Q7-42 49-38Q70-36 82-9L56-18L66 12Z" />
-          <path fill="#a51d3d" stroke="none" d="M45-30L56-18L66 9H38Z" />
-          <circle fill="#fff7e7" cx="81" cy="-8" r="12" />
-          <rect fill="#fff7e7" x="-8" y="1" width="80" height="21" rx="10" />
+          <g className="smashmas-hat-tip">
+            <path fill="#e72d49" d="M-2 10Q7-42 49-38Q70-36 82-9L56-18L66 12Z" />
+            <path fill="#a51d3d" stroke="none" d="M45-30L56-18L66 9H38Z" />
+            <circle fill="#fff7e7" cx="81" cy="-8" r="12" />
+            <rect fill="#fff7e7" x="-8" y="1" width="80" height="21" rx="10" />
+          </g>
         </g>
       )}
     </svg>

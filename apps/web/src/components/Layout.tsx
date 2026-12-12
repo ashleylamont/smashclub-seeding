@@ -234,7 +234,9 @@ export function Layout() {
           )}
         </div>
       </nav>
-      {festive && <span className="smashmas-lights" aria-hidden="true" />}
+      {festive && (
+        <span className="smashmas-lights" data-twinkle={motion || undefined} aria-hidden="true" />
+      )}
 
       <main className="app-main" id="main" tabIndex={-1}>
         <Smashmas.Provider value={festive}>

@@ -315,7 +315,13 @@ test('a signed-in score retry recovers its private receipt when the server respo
   await expect(submit).toBeEnabled();
   expect((await overview(request, night)).reports).toHaveLength(0);
 
+  // The previous alert has identical text. Wait for the retry's own
+  // lost response before reading the score committed by route.fetch().
+  const retryLost = page.waitForEvent('requestfailed', (request) =>
+    hasProcedure(request.url(), procedure),
+  );
   await submit.click();
+  await retryLost;
   await expect(card.getByRole('alert')).toContainText(/fetch|network|connection/i);
   const committed = (await overview(request, night)).reports;
   expect(committed).toHaveLength(1);

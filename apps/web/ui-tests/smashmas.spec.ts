@@ -45,6 +45,11 @@ test('Smashmas stays still during score entry and switching it off preserves the
   await score.fill('2');
   await expect(page.locator('.smashmas-hat')).toBeVisible();
   await expect(page.locator('.smashmas-snow')).toHaveCount(0);
+  expect(
+    await page
+      .locator('.smashmas-lights')
+      .evaluate((el) => getComputedStyle(el, '::before').animationName),
+  ).toBe('none');
   await ready(page);
   await page.screenshot({ path: info.outputPath('report.png') });
   await page.getByRole('button', { name: 'Smashmas', exact: true }).click();

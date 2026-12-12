@@ -60,16 +60,21 @@ export function Holly() {
 }
 
 const crackers = [
-  ['Why did Santa lose his last stock?', 'He went offstage for the milk and cookies.'],
-  ['What’s the worst gift for a Smash player?', 'A pair of Joy-Cons with a little snow drift.'],
-  ['Why did the snowman ban Battlefield?', 'Too many platforms. He was already in three pieces.'],
-  ['How does Santa get out of a combo?', 'Sleigh DI.'],
-  ['What did the TO put on top of the tree?', 'The first seed. It grew all the way through pools.'],
+  ['Why does Santa panic on his last stock?', 'He only respawns once a year.'],
+  ['How do you know it’s Christmas on a Joy-Con?', 'The stick gets a little snow drift.'],
+  ['Why did the TO hang mistletoe over the setup?', 'So someone would finally approach.'],
+  ['Why was the snowman scared of pools?', 'That’s where his dad ended up.'],
+  [
+    'What’s the difference between Santa and my doubles partner?',
+    'Santa only carries me once a year.',
+  ],
+  ['What am I getting for Christmas?', 'Grabbed, probably. I keep holding shield.'],
+  ['What’s a TO’s favourite carol?', 'Silent Night. Everyone reported their own scores.'],
   ['Why did the gingerbread man miss his tech?', 'He crumbled under pressure.'],
-  ['What did the reindeer ask for in grand finals?', 'A bracket reset and a stable connection.'],
-  ['Why is Santa so good at doubles?', 'He’s been carrying a whole team in a sack for years.'],
-  ['What’s a snowman’s favourite defensive option?', 'A cold roll.'],
-  ['Why did Santa unplug his controller?', 'He’d already wrapped up the set.'],
+  ['What did Santa say when I asked for a better recovery?', '“Have you tried saving your jump?”'],
+  ['Why did the elf ask for a receipt?', 'He wanted to return to neutral.'],
+  ['Why does Santa check his list twice?', 'Someone always enters under two different tags.'],
+  ['What’s a Smashmas miracle?', 'Eight setups. Eight HDMI cables.'],
 ];
 
 export function SmashmasTree() {
@@ -102,6 +107,13 @@ export function SmashmasTree() {
             strokeWidth="1.6"
             d="M26 36Q34 42 49 40M53 47Q39 58 20 55M17 60Q33 70 56 62"
           />
+          {lit && (
+            <path
+              className="tree-stars"
+              fill="#ffc34c"
+              d="M14 22l2 6 5 2-5 2-2 6-2-6-5-2 5-2ZM61 9l2 7 5 2-5 2-2 7-2-7-5-2 5-2ZM64 37l1 4 4 1-4 2-1 4-2-4-4-2 4-1Z"
+            />
+          )}
           <g className="tree-lights">
             <path fill="#ffce57" d="M36 0l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" />
             <circle fill="#ff4658" cx="30" cy="39" r="4" />
@@ -136,12 +148,12 @@ export function SmashmasTree() {
         }
       >
         <div className="cracker-slip" aria-live="polite">
-          <svg key={index} viewBox="0 0 240 70" aria-hidden="true">
+          <svg key={index} data-wrap={index % 3} viewBox="0 0 240 70" aria-hidden="true">
             <path
-              fill="#b82247"
+              fill="var(--cracker-shadow)"
               d="M14 13l32 14 15-13h118l15 13 32-14-6 22 6 22-32-14-15 13H61L46 43 14 57l6-22Z"
             />
-            <path fill="#ee4453" d="M61 14h118v32H61z" />
+            <path fill="var(--cracker-paper)" d="M61 14h118v32H61z" />
             <path
               fill="#ffcf68"
               d="M43 24h6v22h-6zM191 24h6v22h-6zM66 14h7v42h-7zM167 14h7v42h-7z"
@@ -150,16 +162,18 @@ export function SmashmasTree() {
               fill="#fff6dc"
               d="M120 18l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1zM88 26l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM152 26l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"
             />
-            <path
-              stroke="var(--highlight)"
-              strokeWidth="3"
-              d="M47 14l-4-9m10 9 5-8M6 29l-4-6m4 17-4 7m191 9 4 9m-10-9-5 8m52-35 4-6m-4 17 4 7"
-            />
-            <path
-              stroke="var(--action)"
-              strokeWidth="4"
-              d="M78 5l7 2m-48 51-6 5m167-49 5-7m-48 55 6 3"
-            />
+            <g className="cracker-sparks">
+              <path
+                stroke="var(--highlight)"
+                strokeWidth="3"
+                d="M47 14l-4-9m10 9 5-8M6 29l-4-6m4 17-4 7m191 9 4 9m-10-9-5 8m52-35 4-6m-4 17 4 7"
+              />
+              <path
+                stroke="var(--action)"
+                strokeWidth="4"
+                d="M78 5l7 2m-48 51-6 5m167-49 5-7m-48 55 6 3"
+              />
+            </g>
           </svg>
           <strong>{question}</strong>
           <p>{answer}</p>
@@ -199,12 +213,12 @@ export function Snow({ burst = false }: { burst?: boolean }) {
           <path fill="#ffebbc" d="M34 22l2 5h6l-5 3 2 5-5-3-5 3 2-5-5-3h6z" />
         </svg>
       )}
-      {Array.from({ length: burst ? 72 : 18 }, (_, i) => (
+      {Array.from({ length: burst ? 84 : 40 }, (_, i) => (
         <i
           key={i}
           style={{
-            left: `${(i * 37) % 100}%`,
-            animationDelay: `${-((i * 0.73) % (burst ? 2 : 11))}s`,
+            left: `${burst ? (i * 37) % 100 : (i % 2 ? 80 : 0) + ((i * 7.31) % 20)}%`,
+            animationDelay: `${-((i * 1.43) % (burst ? 2 : 11))}s`,
           }}
         />
       ))}

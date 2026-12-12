@@ -209,3 +209,9 @@ The next macOS run matched all updated images. Its keyboard check exposed the ad
 Reviewed the seeded rankings and the Ice C and Daisy profiles at 390 and 1440 pixels in both themes on port 5173. Checked the live event strip, first-place star, league text, confidence percentages, mains, chart key, selected date and keyboard jump to the match log. Missing emoji glyphs on Linux prompted a text treatment for the default league names. The chart uses the night estimate. The published club rating stays separate in the header.
 
 The focused browser run passed 116 cases and the browsing and administration flow passed 19. Added checks for direct comparisons with known opponents and for selecting a chart date after a keyboard selection. The latter exposed stale tooltip data. The chart now resolves a tap against its horizontal scale. Verified the change from November to January in all four Daisy views and checked the stored calendar day independently of month abbreviation.
+
+### Smashmas motion and crackers
+
+Checked the home page on port 5173 at 390 and 1440 pixels in light and dark mode. Compared the hat brim’s bounding box before hover and after the tilt finished. The resting coordinates match. The test repeats the comparison under reduced motion and checks that twinkling stops. The score entry fixture also checks for a static strand.
+
+Opened all twelve crackers at each size in both themes, checked for dialog overflow and reviewed all three paper colours. The mobile screenshot rehearsal now follows the actual top-ranked row instead of a stats link inside a closed disclosure. All four viewport and theme runs passed. The signed-in transport retry rehearsal now waits for the second lost response before checking the committed score. Both repeated runs passed.

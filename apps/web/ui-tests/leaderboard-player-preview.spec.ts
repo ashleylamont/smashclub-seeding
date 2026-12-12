@@ -556,6 +556,26 @@ test('Smashmas follows local December boundaries and the logo calls in a sleigh'
   await page.reload();
   await expect(lights).toBeVisible();
   const logo = page.getByRole('link', { name: 'Smash Club', exact: true });
+  const brim = logo.locator('.smashmas-hat rect');
+  const resting = await brim.boundingBox();
+  await logo.hover();
+  await logo.evaluate(async (el) => {
+    const tilt = el
+      .getAnimations({ subtree: true })
+      .find((a) => a instanceof CSSAnimation && a.animationName === 'smashmas-tip');
+    if (!tilt) throw new Error('Missing hat tilt');
+    await tilt.finished;
+  });
+  expect(await brim.boundingBox()).toEqual(resting);
+  expect(await lights.evaluate((el) => getComputedStyle(el, '::before').animationName)).toBe(
+    'smashmas-twinkle',
+  );
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await brim.boundingBox()).toEqual(resting);
+  expect(await lights.evaluate((el) => getComputedStyle(el, '::before').animationName)).toBe(
+    'none',
+  );
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (let i = 0; i < 5; i++) await logo.press('Enter');
   await expect(page.locator('.smashmas-sleigh')).toBeVisible();
   await expect(page.locator('.smashmas-sleigh')).toHaveCount(0);
