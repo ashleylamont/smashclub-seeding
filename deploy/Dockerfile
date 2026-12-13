@@ -24,7 +24,9 @@ FROM workspace AS build
 # web build; left unset (a plain local `docker build`) the footer reads "dev".
 ARG GIT_SHA=""
 ENV VITE_BUILD_SHA=$GIT_SHA
-RUN pnpm --filter @smashclub/web build && pnpm --filter @smashclub/server build
+# Inject deterministic debug IDs without any Sentry credentials. Keep private
+# maps out of the deploy tree and final image, including the static web root.
+RUN pnpm build:release && find apps/web/dist apps/server/dist -name '*.map' -delete
 # Production node_modules for the server (workspace code is already bundled
 # into dist/index.js; only real npm deps are external).
 RUN pnpm --filter @smashclub/server deploy --prod --legacy /out/server

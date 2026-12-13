@@ -284,3 +284,21 @@ If other PRs advance `main` before the version PR merges, **Publish** verifies t
 
 - If the latest version PR checks fail, inspect the run for its exact head. To retry that candidate, [rerun its CI jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs). If `main` advanced, a new push or **Run workflow** on `main` lets **Version Nemesis** replace a confirmed failed or conflicted candidate. Rerunning an older **Version Nemesis** run uses its original source commit.
 - If the step that enables auto-merge fails, inspect its error and verify the open PR still points to the signed release App commit. To resume, [enable auto-merge](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/automatically-merging-a-pull-request) with the merge commit method. If GitHub already offers a merge after the required checks pass, use **Create a merge commit**. Automatic version runs leave existing PRs with auto-merge disabled alone.
+
+## Diagnostics and private source maps
+
+Set the public project DSNs separately at runtime. `SENTRY_DSN` enables API monitoring and `SENTRY_WEB_DSN` enables browser monitoring. Only the latter is returned by `/monitoring.json`. Never supply an auth token as a DSN. The seeded sandbox ignores both. Removing the variables and restarting disables diagnostics on subsequent loads. The database-backed health probe is `GET /healthz`.
+
+Sentry receives filtered errors, selected operational messages and sampled timing data. Production samples half of traces and about 5% of frequent server-side event polls. There is no Session Replay or click recording. Keep the notice at `/privacy` in sync with the data sent. The browser regression test intercepts synthetic envelopes locally.
+
+For each published version, use an isolated clean checkout of the exact tag on Linux with the pinned package manager, plus an authenticated Sentry CLI. The release build injects matching debug IDs. Never serve the local release build or publish its directories as artifacts. Docker removes maps before assembling the runtime image. From the repository root, with `SENTRY_ORG` set to your organisation, run:
+
+```sh
+pnpm install --frozen-lockfile
+VITE_BUILD_SHA="$(git rev-parse HEAD)" pnpm build:release
+release="nemesis@$(node -p "require('./apps/web/package.json').version")"
+SENTRY_PROJECT=nemesis-web sentry sourcemap upload --release "$release" --wait=120 apps/web/dist/assets
+SENTRY_PROJECT=nemesis-server sentry sourcemap upload --release "$release" --wait=120 apps/server/dist
+```
+
+Check the uploaded debug IDs against the image before promoting it. Uploading source maps is a release operator step and requires no credentials in the runtime image or the public repository.

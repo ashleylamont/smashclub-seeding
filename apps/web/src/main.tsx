@@ -5,13 +5,17 @@ import { RouterProvider } from '@tanstack/react-router';
 import { router } from './router';
 import { ConfirmationProvider } from './components/ui/ConfirmationProvider';
 
+import { onCaughtError, startDiagnostics } from './lib/diagnostics';
+
+void startDiagnostics();
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
   },
 });
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, { onCaughtError }).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ConfirmationProvider>

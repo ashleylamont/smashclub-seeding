@@ -199,7 +199,9 @@
 
 .app-footer-links {
   display: flex;
-  gap: var(--s3);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--s3);
 }
 
 .app-footer-links > :is(a, .link-button) {

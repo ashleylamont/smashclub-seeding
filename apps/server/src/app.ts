@@ -1,6 +1,7 @@
 import path from 'node:path';
 import Fastify, { LogController, type FastifyInstance, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import type { TRPCError } from '@trpc/server';
 import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify';
 import { sql } from 'drizzle-orm';
 import type { Db } from '@smashclub/db';
@@ -49,6 +50,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       },
     }),
   });
+  const reportError =
+    env.SENTRY_DSN && env.NODE_ENV !== 'test'
+      ? (await import('./monitoring')).monitorServer(app, env.SENTRY_DSN, env.NODE_ENV)
+      : undefined;
+  app.get('/monitoring.json', async (_request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return { dsn: env.SENTRY_WEB_DSN, environment: env.NODE_ENV };
+  });
+
   const sse = new SseRegistry({
     maxConnections: env.SSE_MAX_CONNECTIONS,
     maxConnectionsPerIp: env.SSE_MAX_CONNECTIONS_PER_IP,
@@ -96,6 +106,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     prefix: '/api/trpc',
     trpcOptions: {
       router: appRouter,
+      onError({ error, req }: { error: TRPCError; req: FastifyRequest }) {
+        if (error.code === 'INTERNAL_SERVER_ERROR') reportError?.(error.cause ?? error, req);
+      },
       responseMeta({ paths }: { paths?: readonly string[] }) {
         return paths?.some((procedure) => uncachedProcedures.has(procedure))
           ? { headers: new Headers({ 'Cache-Control': 'no-store' }) }

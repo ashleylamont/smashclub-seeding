@@ -99,6 +99,8 @@ export async function startDevHarness(
 
   const env = loadEnv({
     NODE_ENV: 'development',
+    SENTRY_DSN: options.sandbox ? undefined : process.env.SENTRY_DSN,
+    SENTRY_WEB_DSN: options.sandbox ? undefined : process.env.SENTRY_WEB_DSN,
     CROWD_PICKS_PILOT: process.env.CROWD_PICKS_PILOT,
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
     DATABASE_URL: 'pglite://memory',
