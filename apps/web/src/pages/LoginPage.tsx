@@ -1,6 +1,6 @@
 import { Button } from '../components/ui/Button';
 import { useState } from 'react';
-import { Navigate, useSearch } from '@tanstack/react-router';
+import { Link, Navigate, useSearch } from '@tanstack/react-router';
 import { authClient, useSignInOptions } from '../lib/auth';
 import { LocalSignIn } from './LocalSignIn';
 import { profileAccountPath } from '../lib/profileClaim';
@@ -100,6 +100,11 @@ export function LoginPage() {
           </div>
         )}
         {options.data?.credentials && <LocalSignIn callbackURL={callbackURL} />}
+        {Boolean(options.data?.providers.length) && (
+          <p className="muted login-note">
+            We use your email and provider ID to sign you in. <Link to="/privacy">Privacy</Link>
+          </p>
+        )}
         <div className="login-buttons">
           {options.data?.providers.includes('discord') && (
             <Button

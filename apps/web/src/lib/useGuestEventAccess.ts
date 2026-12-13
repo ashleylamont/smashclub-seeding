@@ -1,3 +1,4 @@
+import { logConnection } from './diagnostics';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
@@ -105,6 +106,10 @@ export function useGuestEventAccess(planId: string) {
   const [lastFailure, setLastFailure] = useState<Error | null>(null);
   const passError = matches.isPending && matches.isFetched ? lastFailure : matches.error;
   if (lastFailure !== passError) setLastFailure(passError);
+  const accessDenied = isDenied(passError);
+  useEffect(() => {
+    if (accessDenied) logConnection('Guest pass rejected');
+  }, [accessDenied]);
   // FORBIDDEN also covers temporary event unavailability. Retain the saved pass
   // and let the server revalidate it; only a successful redemption replaces it.
   return {
@@ -120,6 +125,6 @@ export function useGuestEventAccess(planId: string) {
     valid,
     matches,
     passError,
-    accessDenied: isDenied(passError),
+    accessDenied,
   };
 }

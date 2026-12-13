@@ -13,3 +13,4 @@ export * from './feedback';
 
 export * from './pipeline';
 export * from './capture';
+export * from './monitoring';

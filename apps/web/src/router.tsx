@@ -313,6 +313,12 @@ const uiGalleryRoute = createRoute({
   component: lazyRouteComponent(() => import('./pages/UiGalleryPage'), 'UiGalleryPage'),
 });
 
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/privacy',
+  component: lazyRouteComponent(() => import('./pages/PrivacyPage'), 'PrivacyPage'),
+});
+
 const changelogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/changelog',
@@ -320,6 +326,7 @@ const changelogRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
+  privacyRoute,
   changelogRoute,
   uiGalleryRoute,
   eventNightsRoute,

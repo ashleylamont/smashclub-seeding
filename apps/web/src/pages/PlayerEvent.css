@@ -492,7 +492,7 @@
   .ladder-inline-report {
     display: block;
   }
-  .ladder-desktop-report {
+  .ui-button.ladder-desktop-report {
     display: none;
   }
 }

@@ -13,6 +13,15 @@ const origin = 'http://127.0.0.1:3000';
 const health = await fetch(`${origin}/healthz`);
 assert.equal(health.status, 200);
 assert.deepEqual(await health.json(), { ok: true });
+for (const dir of ['web', 'dist']) {
+  assert(
+    !readdirSync(dir, { recursive: true }).some((file) => file.endsWith('.map')),
+    'Private source map in runtime image',
+  );
+}
+const diagnostics = await fetch(`${origin}/monitoring.json`);
+assert.equal(diagnostics.headers.get('cache-control'), 'no-store');
+assert.deepEqual(await diagnostics.json(), { environment: 'production' });
 const authOptions = await fetch(`${origin}/api/auth-options`);
 assert.equal(authOptions.status, 200);
 assert.deepEqual(await authOptions.json(), { credentials: false, providers: [] });

@@ -185,16 +185,21 @@ async function delaySnapshots(page: Page, privateProcedure = 'eventOps.guests.ma
       json: delivery.deliver(route.request().url(), await response.json()),
     });
   };
-  await page.route(
-    (url) => procedures.some((procedure) => hasProcedure(url.href, procedure)),
-    async (route) => fulfill(route, await route.fetch()),
-  );
+  const matchesRead = (url: URL) =>
+    procedures.some((procedure) => hasProcedure(url.href, procedure));
+  await page.route(matchesRead, async (route) => fulfill(route, await route.fetch()));
   return {
     async delay() {
       await expect.poll(() => delivery.size).toBe(2);
       delivery.delay();
     },
-    resume: delivery.resume,
+    async resume() {
+      // Let the browser deliver fresh polls directly. Keeping route.fetch()
+      // active across reloads and teardown can race an already cancelled read.
+      // Leave the separate score interceptor in place to catch extra writes.
+      delivery.resume();
+      await page.unroute(matchesRead);
+    },
     fulfill,
   };
 }
@@ -269,7 +274,7 @@ for (const automatic of [false, true]) {
       after.audit.filter((entry) => entry.kind === 'score' && entry.command.matchId === match.id),
     ).toHaveLength(1);
     expect(await overview(request, night)).toEqual(committed);
-    reads.resume();
+    await reads.resume();
     await expect(card).toContainText('Confirmed result: 2 – 1');
     await page.reload();
     await page.getByRole('tab', { name: 'Matches', exact: true }).click();
@@ -333,7 +338,7 @@ test('a signed-in score retry recovers its private receipt when the server respo
     status: 'approved',
   });
 
-  reads.resume();
+  await reads.resume();
   await expect(card.getByRole('status')).toHaveText('Your report: 2 – 1 · Confirmed result');
   await expect(card.getByRole('alert')).toHaveCount(0);
   await expect(submit).toHaveCount(0);

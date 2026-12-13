@@ -268,6 +268,7 @@ export function Layout() {
         {motion && <Snowman />}
         <span>Smash Club</span>
         <div className="app-footer-links">
+          <Link to="/privacy">Privacy</Link>
           <Link to="/changelog">Changelog</Link>
           {/* Venue CSS hides the footer, but dialog content is portalled outside it. */}
           {!venueDisplay && <FeedbackDialog />}

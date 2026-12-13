@@ -1,0 +1,11 @@
+.privacy-page {
+  max-inline-size: 68ch;
+  margin-inline: auto;
+}
+.privacy-page section {
+  display: grid;
+  gap: var(--s2);
+}
+.privacy-page :is(h2, p) {
+  margin: 0;
+}

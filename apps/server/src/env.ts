@@ -3,6 +3,11 @@ import { z } from 'zod';
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  SENTRY_DSN: z.string().url().optional(),
+  SENTRY_WEB_DSN: z
+    .string()
+    .regex(/^https:\/\/[a-zA-Z0-9]+@[a-zA-Z0-9.-]+\/\d+$/)
+    .optional(),
   PORT: z.coerce.number().default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DATABASE_URL: z.string().min(1),

@@ -1,3 +1,4 @@
+import { logConnection } from './diagnostics';
 import { useEffect, useRef } from 'react';
 
 const EVENT_TYPES = ['set_updated', 'sync_completed', 'recompute_completed'] as const;
@@ -19,6 +20,15 @@ export function useEventSource(
   useEffect(() => {
     if (!url) return;
     const source = new EventSource(url);
+    let interrupted = false;
+    source.addEventListener('error', () => {
+      if (!interrupted) logConnection('Live updates interrupted');
+      interrupted = true;
+    });
+    source.addEventListener('open', () => {
+      if (interrupted) logConnection('Live updates restored');
+      interrupted = false;
+    });
     for (const type of EVENT_TYPES) {
       source.addEventListener(type, (event: MessageEvent) => {
         let data: unknown = null;

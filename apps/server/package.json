@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env --import ../../scripts/dev-logging.mjs src/index.ts",
-    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/index.js --external:pg --external:fastify --external:@fastify/* --external:@trpc/server --external:better-auth --external:croner --external:drizzle-orm --external:zod --external:yaml",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/index.js --external:@sentry/node --external:pg --external:fastify --external:@fastify/* --external:@trpc/server --external:better-auth --external:croner --external:drizzle-orm --external:zod --external:yaml",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "dev:harness": "tsx --import ../../scripts/dev-logging.mjs src/dev/devServer.ts",
@@ -20,6 +20,7 @@
     "@fastify/static": "^10.1.12",
     "@rotorsoft/act": "1.32.3",
     "@rotorsoft/act-pg": "1.20.1",
+    "@sentry/node": "11.27.0",
     "@smashclub/db": "workspace:*",
     "@smashclub/engine": "workspace:*",
     "@smashclub/shared": "workspace:*",
