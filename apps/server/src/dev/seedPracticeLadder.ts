@@ -3,11 +3,15 @@ import {
   eventOperators,
   eventStations,
   players,
+  playerCharacters,
   user,
   type Db,
 } from '@smashclub/db';
-import type { TournamentPipeline } from '@smashclub/shared';
+import { isCharacterSlug, type TournamentPipeline } from '@smashclub/shared';
+import { characterSlug } from './pseudonyms';
 import { createPlan, freezeRoster, generatePools, loadRanking } from '../event-planner/plans';
+import type { SessionUser } from '../auth';
+import { configureGuests } from '../event-operations/guests';
 import type { NativeRuntime } from '../tournament/runtime';
 
 export async function seedPracticeLadders(db: Db, runtime: NativeRuntime, adminEmail: string) {
@@ -50,17 +54,76 @@ export async function seedPracticeLadders(db: Db, runtime: NativeRuntime, adminE
   });
 
   const actor = { id: admin.id, email: admin.email, name: admin.name, role: 'admin' as const };
-  await runtime.lock(actor, underwayPlanId);
+  await playPracticeRounds(runtime, actor, underwayPlanId, 4);
+
+  const planId = await createPracticeLadder(db, accountsForPlans, {
+    name: 'Broadcast rehearsal · 36 entrants',
+    roster: [...ratedRoster, ...newPlayers.slice(0, 6)],
+    stationCount: 1,
+    mainStage: true,
+    finals: [
+      { name: 'Championship', kind: 'placement', entrants: 8 },
+      { name: 'Placement', kind: 'placement', entrants: 8 },
+    ],
+    repeatLast: true,
+  });
+  await configureGuests(db, actor, { planId, enabled: true, showOnOverlay: true });
+  await playPracticeRounds(runtime, actor, planId, 6);
+  const state = await runtime.state(planId);
+  const stage = state.stations.find((station) => station.name === 'Main stage');
+  if (!stage) throw new Error('No main stage in the broadcast rehearsal.');
+  const stationId = stage.id;
+  await runtime.command(actor, planId, 'practice-dispatch', {
+    kind: 'configureDispatch',
+    capacity: 7,
+    reservedStationIds: [stationId],
+    expectedResourceRevision: state.settings.resourceRevision,
+  });
+  // Prefer a pairing with art on both sides before the game feed connects.
+  const mains = new Set((await db.select().from(playerCharacters)).map((row) => row.playerId));
+  const ready = state.matches.filter((match) => match.round === 3 && match.status === 'ready');
+  const match = ready.find((m) => mains.has(m.player1Id!) && mains.has(m.player2Id!)) ?? ready[0];
+  if (!match) throw new Error('No available round three set in the broadcast rehearsal.');
+  // Some draws have no remaining pair with two mains. Give the two synthetic
+  // players fallback art so the desk can be rehearsed before connecting video.
+  for (const [playerId, fallback] of [
+    [match.player1Id, 'samus'],
+    [match.player2Id, 'lucina'],
+  ] as const) {
+    if (!playerId || mains.has(playerId)) continue;
+    const slug = characterSlug(regulars.find((p) => p.id === playerId)?.canonicalName ?? '');
+    await db
+      .insert(playerCharacters)
+      .values({ playerId, characterSlug: isCharacterSlug(slug) ? slug : fallback });
+  }
+  await runtime.command(actor, planId, 'practice-main-stage', {
+    kind: 'dispatch',
+    matchId: match.id,
+    stationId,
+    expectedRevision: match.revision,
+    expectedResourceRevision: (await runtime.state(planId)).settings.resourceRevision,
+    callOnly: false,
+  });
+  return { freshPlanId, underwayPlanId, broadcast: { planId, stationId } };
+}
+
+async function playPracticeRounds(
+  runtime: NativeRuntime,
+  actor: SessionUser,
+  planId: string,
+  roundThreeSets: number,
+) {
+  await runtime.lock(actor, planId);
   for (const round of [1, 2, 3]) {
-    const state = await runtime.state(underwayPlanId);
+    const state = await runtime.state(planId);
     const ready = state.matches.filter(
       (match) => match.round === round && match.status === 'ready',
     );
-    const sets = round === 3 ? ready.slice(0, ready.length / 2) : ready;
+    const sets = round === 3 ? ready.slice(0, roundThreeSets) : ready;
     for (const match of sets) {
       const firstWins = (round + match.slot) % 3 !== 0;
       const loserGames = match.slot % 2;
-      await runtime.command(actor, underwayPlanId, `practice-score-${match.id}`, {
+      await runtime.command(actor, planId, `practice-score-${match.id}`, {
         kind: 'score',
         matchId: match.id,
         expectedRevision: match.revision,
@@ -70,7 +133,6 @@ export async function seedPracticeLadders(db: Db, runtime: NativeRuntime, adminE
       });
     }
   }
-  return { freshPlanId, underwayPlanId };
 }
 
 async function createPracticeLadder(
@@ -80,6 +142,7 @@ async function createPracticeLadder(
     name: string;
     roster: Pick<typeof players.$inferSelect, 'id' | 'canonicalName' | 'companyId'>[];
     stationCount: number;
+    mainStage?: boolean;
     finals: TournamentPipeline['finals'];
     repeatLast?: boolean;
   },
@@ -121,7 +184,7 @@ async function createPracticeLadder(
   await db.insert(eventStations).values(
     Array.from({ length: options.stationCount }, (_, index) => ({
       eventPlanId: planId,
-      name: `Station ${index + 1}`,
+      name: options.mainStage && index === 0 ? 'Main stage' : `Station ${index + 1}`,
     })),
   );
   await db

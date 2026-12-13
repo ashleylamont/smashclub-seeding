@@ -236,6 +236,15 @@ const eventLiveRoute = createRoute({
   path: '/live/$planId',
   component: EventLivePage,
 });
+const captureRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/capture/$planId',
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...(typeof search.station === 'string' ? { station: search.station } : {}),
+    ...(search.source === 'obs' ? { source: 'obs' as const } : {}),
+  }),
+  component: lazyRouteComponent(() => import('./pages/CapturePage'), 'CapturePage'),
+});
 const eventOverlayRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/overlay/$planId',
@@ -316,6 +325,7 @@ const routeTree = rootRoute.addChildren([
   eventNightsRoute,
   eventLiveRoute,
   eventOverlayRoute,
+  captureRoute,
   eventPlayRoute,
   eventShortLinkRoute,
   eventOperateRoute,

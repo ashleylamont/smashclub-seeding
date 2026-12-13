@@ -235,3 +235,23 @@ Checked the local calendar artwork for 25, 26 and 31 December. The Boxing Day pu
 On the same preview, checked the 36-player shared ladder and the pool ticket in both themes on phone and desktop. Inspected the ladder rounds, projected bracket, Matches, Crowd Picks and Standings. The dotted headings leave the section tabs, call, opponent, score and reporting action intact. A 320-pixel fixture with a long alias switches ticket and ladder terms in place, checks focus and the selected tab and verifies the opponent and page width. The archive fixture covers touch, keyboard and accessibility checks.
 
 Rechecked the call heading on port 5173 in both themes at 390 and 1440 pixels. Bowser’s active ladder ticket showed “Time to sleigh!” above “Playing now”. The waiting pool ticket kept “Sleigh ticket” and the wait instruction. The 320-pixel long alias fixture wraps the search onto its own line, with both the heading and the call visible.
+
+### December 13 motion rehearsal
+
+Inspected Chromium phone and desktop views in the field and paper themes. Checked sliding navigation, rank to profile and back, ladder paths and the score confirmation mark. Replayed a 36-player rehearsal with rolling ladder rounds. Tested the OBS point change with a long name and static portraits at 1280×720, retaining the camera and game openings. Checked QR decoding and the arrival of a new intermission result. Reduced motion is covered by browser fixtures. Six macOS-only screenshot checks did not run successfully on Linux. No baseline was replaced.
+
+The separate capture viewer was reviewed at 390px and desktop widths, including a side swap in a best of three, score correction, a fictional crowd reveal, keyboard clip notes and reduced motion styling. Browser checks do not verify OBS hardware or live source timing.
+
+### December 13 live capture desk
+
+Reviewed the integrated desk in Chromium at 390px and desktop widths in both themes, including the fighter controls, long names, keyboard navigation and Axe checks. Tested the compact scoreboard with a 16:9 recording. Narrowed the score bars to clear the game clock and checked the camera opening, QR and ladder standings. The signed-out overlay received live stats and cleared them when the source stopped.
+
+On a seeded 36-player ladder, a replayed win advanced the live score to 1–0 exactly once. The TO form opened with that score and the match stayed open. Checked local highlight recording and caption export. A simulated OBS connection received one replay request and a four-second reaction cut after the HUD cleared. Physical OBS, camera and capture-card timing still need an off-air rehearsal.
+
+Verified that Back returns to the same ranking, filter, scroll position and keyboard focus. Warm profile navigation improved in local Chromium runs, with occasional long frames still visible. No visual baselines changed.
+
+### December 13 broadcast rehearsal and attendee feedback
+
+Inspected the empty player finder, selected ticket and score entry at 390px and 1440px in both themes, plus a 320px long alias. Verified the selected player's round history stays available and December uses the same labels. Checked projected and assigned bracket groups on 16-, 36- and 40-player intermissions, including a short final group, a withdrawal, latest scores and the QR.
+
+Tested the seeded 36-player desk with the signed-out overlay on port 3310. Switched intermission, gameplay and automatic presentation, adjusted the score from 0–0 to 1–0 and back, and checked the editor at 390px and 1440px in both themes. The swapped-order fixture verifies an unconfirmed win adds no point, shows the reason and accepts an operator correction against the current side and score revisions. Tested both portraits and the guest QR after a fresh start. Replaying game footage through a simulated OBS connection triggered a single replay and the selected split-screen scene for four seconds. Real OBS composition and device timing remain off-air checks.

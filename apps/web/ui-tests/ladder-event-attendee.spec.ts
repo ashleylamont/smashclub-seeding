@@ -255,7 +255,7 @@ test('ladder reporting QR opens the name-first dialog with guest access and no t
   expect(fixture.unexpected).toEqual([]);
 });
 
-test('calling a match shows Playing now and the assigned station immediately', async ({
+test('calling a match keeps the ticket focused on the opponent and status', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 900 });
@@ -269,7 +269,7 @@ test('calling a match shows Playing now and the assigned station immediately', a
     match.player1Id!,
   );
   await expect(personal.getByText('Playing now', { exact: true })).toBeVisible();
-  await expect(personal.locator('.ticket-destination')).toContainText('Stage');
+  await expect(personal.locator('.ticket-call')).not.toContainText(/Station|Stage|Ladder round/);
   await expect(personal).not.toContainText('Called');
   await ready(page);
   await personal.evaluate((element) => element.scrollIntoView({ block: 'start' }));
@@ -623,11 +623,54 @@ for (const mode of ['to_review', 'approve_unless_disputed'] as const)
       await expect(personal).toContainText('Previous matches');
     } else {
       await expect(personal).toContainText('Score submitted for TO approval');
+      await expect(personal.locator('.confirmed-score')).toHaveCount(0);
       await expect(personal).toContainText('Awaiting organiser review');
     }
     expect(submissions).toHaveLength(1);
     expect(submissions[0]).toMatchObject({ matchId: match.id, score1: 2, score2: 1 });
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(fixture.unexpected).toEqual([]);
+  });
+
+for (const [width, reducedMotion] of [
+  [390, 'reduce'],
+  [1440, 'no-preference'],
+] as const)
+  test(`first report stamps the published result at ${width}px with motion ${reducedMotion}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion });
+    const fixture = await mockEvent(page, { role: 'player' });
+    const { match } = ladderEvent(fixture);
+    Object.assign(fixture.snapshot.settings, { scoreReportingMode: 'first_report' });
+    fixture.mutationResponses.set('eventOps.reportScore', () => {
+      Object.assign(match, {
+        status: 'complete',
+        outcome: 'played',
+        winnerId: match.player1Id,
+        score1: 2,
+        score2: 1,
+        revision: match.revision + 1,
+      });
+      return { id: 'fixture-approved', status: 'approved', isDispute: false };
+    });
+    await page.goto(`/play/${PLAN_ID}?player=${match.player1Id}`);
+    const ticket = page.getByRole('region', { name: 'Your next match' });
+    await ticket.getByRole('button', { name: 'Report score' }).click();
+    const form = width === 390 ? ticket : page.getByRole('dialog', { name: 'Submit match' });
+    await form.getByRole('group', { name: 'Who won?' }).getByRole('button').first().press('Enter');
+    await form.getByRole('button', { name: '2–1', exact: true }).click();
+    const receipt = form.locator('.confirmed-score');
+    await expect(receipt).toHaveCount(0);
+    await form.getByRole('button', { name: 'Submit result' }).click();
+    await expect(receipt).toContainText(/Confirmed result|Result confirmed/);
+    await expect(receipt.locator('svg')).toHaveCSS(
+      'animation-name',
+      reducedMotion === 'reduce' ? 'none' : 'receipt-stamp',
+    );
+    await ready(page);
+    await page.screenshot({ path: info.outputPath('first-result.png') });
     expect(fixture.unexpected).toEqual([]);
   });
 
@@ -735,7 +778,7 @@ for (const theme of ['dark', 'light'])
       Object.assign(ownPrevious, { nativeRound: 1, stage: 'group' });
       await page.goto(`/play/${PLAN_ID}?player=${match.player1Id}`);
       const ticket = page.getByRole('region', { name: 'Your next match' });
-      await expect(ticket).toContainText('Back table');
+      await expect(ticket.locator('.ticket-call')).not.toContainText(/Back table|Ladder round/);
       const rounds = ticket.getByRole('navigation', { name: 'Browse tournament rounds' });
       await expect(rounds.getByRole('button', { name: /R1.*W 2–1/ })).toBeEnabled();
       await expect(rounds.getByRole('button', { name: /R3/ })).toBeDisabled();
@@ -857,7 +900,7 @@ for (const [width, theme] of [
     expect(fixture.unexpected).toEqual([]);
   });
 
-test('Smashmas labels switch in place without changing a player’s call or the active tab', async ({
+test('decorations keep literal labels and the round summary belongs to the selected player', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 320, height: 760 });
@@ -866,6 +909,8 @@ test('Smashmas labels switch in place without changing a player’s call or the 
   await page.addInitScript(() => localStorage.setItem('nemesis.smashmas', 'on'));
   await page.goto(`/play/${PLAN_ID}`);
   const personal = page.getByRole('region', { name: 'Your next match' });
+  await expect(personal.getByRole('heading', { name: 'Find your match' })).toBeVisible();
+  await expect(personal.getByRole('navigation')).toHaveCount(0);
   await chooseOption(
     personal.getByRole('combobox', { name: 'Find your matches' }),
     match.player1Id!,
@@ -875,10 +920,13 @@ test('Smashmas labels switch in place without changing a player’s call or the 
   await ready(page);
   await page.screenshot({ path: info.outputPath('smashmas-ticket.png'), fullPage: true });
   await expect(call).toContainText('Playing now');
-  await personal.getByRole('button', { name: 'Time to sleigh!' }).press('Enter');
-  await expect(personal.getByRole('button', { name: 'Your matches', exact: true })).toBeFocused();
+  await expect(personal.getByRole('heading', { name: 'Your matches', exact: true })).toBeVisible();
+  await expect(personal.getByRole('heading', { name: 'Your rounds' })).toBeVisible();
+  await expect(
+    personal.getByRole('navigation', { name: 'Browse tournament rounds' }),
+  ).toBeVisible();
   await expect(personal.getByRole('button', { name: 'Report score' })).toBeVisible();
-  await page.getByRole('button', { name: 'Climb the tree' }).click();
+  await expect(page.locator('.smashmas-term')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Ladder rounds' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Stage 1 – Ladder', selected: true })).toBeVisible();
   await expect(call).toContainText(match.player2Name!);

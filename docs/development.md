@@ -26,6 +26,8 @@ WEB_DIST_DIR="$PWD/apps/web/dist" pnpm dev:harness
 
 ### Laptop practice sandbox
 
+For capture-card testing, see the [broadcast rehearsal checklist](broadcast-rehearsal.md). The sandbox also starts a 36-player ladder with Main stage in play. In a development checkout, `BROADCAST_REHEARSAL=1 pnpm dev` enables the same synthetic fixtures and `/api/rehearsal/` shortcuts on the development web port.
+
 With Docker running, start the seeded practice app in one container:
 
 ```bash

@@ -66,6 +66,7 @@
 }
 
 .app-nav .nav-links {
+  position: relative;
   display: flex;
   flex: 1;
 }
@@ -98,10 +99,12 @@
 .app-nav .nav-link.active::after {
   transform: skewX(-24deg);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .app-nav .nav-link::after {
-    transition: transform var(--duration-panel) var(--ease-out);
-  }
+.app-nav .nav-links[data-selection-line] {
+  --line-colour: var(--highlight);
+  --line-height: var(--s1);
+}
+.app-nav .nav-links[data-selection-line] .nav-link::after {
+  content: none;
 }
 
 .app-nav .nav-right {

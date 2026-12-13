@@ -117,7 +117,7 @@ for (const theme of ['dark', 'light'] as const) {
 
 test.describe('Smashmas archive', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 800 } });
-  test('labels switch in place and the snow globe picks a real recap', async ({ page }, info) => {
+  test('labels stay plain and the snow globe picks a real recap', async ({ page }, info) => {
     await page.addInitScript(() => localStorage.setItem('nemesis.smashmas', 'on'));
     const fixture = await mockEvent(page);
     fixture.responses['public.tournaments'] = [
@@ -134,13 +134,9 @@ test.describe('Smashmas archive', () => {
     ];
     fixture.responses['public.recap'] = null;
     await page.goto('/tournaments');
-    const term = page.getByRole('button', { name: 'All wrapped up' });
-    await expect(term).toHaveCSS('text-decoration-style', 'dotted');
+    await expect(page.getByRole('heading', { name: /^Completed/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'All wrapped up' })).toHaveCount(0);
     await reviewRoute(page, info, 'festive-archive');
-    await term.tap();
-    const original = page.getByRole('button', { name: 'Completed' });
-    await original.press('Space');
-    await expect(term).toBeFocused();
     const recaps = await page
       .locator('.tournament-recap-link')
       .evaluateAll((items) => items.map((item) => item.getAttribute('href')));

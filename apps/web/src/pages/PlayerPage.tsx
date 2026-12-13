@@ -1,4 +1,3 @@
-import { SmashmasTerm } from '../components/SmashmasExtras';
 import { SmashmasGift } from '../components/Smashmas';
 import { Select, SelectItem } from '../components/ui/Select';
 import { Button } from '../components/ui/Button';
@@ -6,7 +5,7 @@ import { Disclosure } from '../components/ui/Disclosure';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { trpc } from '../lib/trpc';
+import { RankingDetail, playerQuery, useProfileName, useRankingsReturn } from '../lib/rankedPlayer';
 import { authClient, useMyClaims } from '../lib/auth';
 import { mainCharactersAnchor } from '../lib/profileClaim';
 import type { PlayerData, PlayerEventView, PlayerMatchLogEntry } from '../lib/apiTypes';
@@ -19,13 +18,23 @@ import { InfoTip } from '../components/InfoTip';
 import { formatDate, leagueLabel, tierClass } from '../lib/format';
 import './PlayerPage.css';
 
+function RankingsLink() {
+  const back = useRankingsReturn();
+  return (
+    <Button asChild variant="plain">
+      <Link to="/" className="link-button-target" onClick={back}>
+        <span aria-hidden="true">←&nbsp;</span> Back to rankings
+      </Link>
+    </Button>
+  );
+}
+
 export function PlayerPage() {
   const { playerId } = useParams({ from: '/players/$playerId' });
   const navigate = useNavigate();
 
   const query = useQuery({
-    queryKey: ['player', playerId],
-    queryFn: () => trpc.public.player.query({ playerId, verifiedFits: true }),
+    ...playerQuery(playerId),
     refetchInterval: ({ state: { data } }) =>
       data && 'crowdPicks' in data && data.crowdPicks ? 30_000 : false,
     refetchOnWindowFocus: ({ state: { data } }) =>
@@ -36,15 +45,29 @@ export function PlayerPage() {
   const redirectTo = query.data && 'redirectTo' in query.data ? query.data.redirectTo : null;
   useEffect(() => {
     if (redirectTo) {
-      void navigate({ to: '/players/$playerId', params: { playerId: redirectTo }, replace: true });
+      void navigate({
+        to: '/players/$playerId',
+        params: { playerId: redirectTo },
+        state: true,
+        replace: true,
+      });
     }
   }, [redirectTo, navigate]);
 
-  if (query.isPending) return <p className="loading-text">Loading player…</p>;
-  if (query.isError)
-    return <p className="error-text">Failed to load player: {query.error.message}</p>;
-  if (query.data === null) return <p className="error-text">Player not found.</p>;
-  if (redirectTo) return <p className="loading-text">Redirecting…</p>;
+  if (query.isPending || query.isError || query.data === null || redirectTo) {
+    return (
+      <>
+        <RankingsLink />
+        {query.isError ? (
+          <p className="error-text">Failed to load player: {query.error.message}</p>
+        ) : query.data === null ? (
+          <p className="error-text">Player not found.</p>
+        ) : (
+          <p className="loading-text">{redirectTo ? 'Redirecting…' : 'Loading player…'}</p>
+        )}
+      </>
+    );
+  }
 
   return <PlayerProfile data={query.data as PlayerData} />;
 }
@@ -54,12 +77,16 @@ function PlayerHeader({
   rating,
   linkToLog,
 }: Pick<PlayerData, 'player' | 'rating'> & { linkToLog: boolean }) {
+  const name = useProfileName(player.id);
   return (
     <header className="profile-header">
       <div className="profile-identity">
-        <p className="eyebrow">{rating ? `Published rank #${rating.rank}` : 'Unrated'}</p>
+        <div className="profile-location">
+          <RankingsLink />
+          <p className="eyebrow">{rating ? `Published rank #${rating.rank}` : 'Unrated'}</p>
+        </div>
         <div className="profile-byline">
-          <h1 className="profile-name">
+          <h1 ref={name} className="profile-name">
             {player.name}
             {player.verified && (
               <span className="verified-badge" title="Verified — claimed by their owner">
@@ -145,9 +172,7 @@ function FrequentOpponents({
   return (
     <section className="profile-opponents">
       <div className="profile-recent-heading">
-        <h2>
-          <SmashmasTerm festive="Snowball rivals">Most played</SmashmasTerm>
-        </h2>
+        <h2>Most played</h2>
         <span className="muted">Singles · W–L</span>
       </div>
       <ol>
@@ -475,13 +500,15 @@ function PlayerProfile({ data }: { data: PlayerData }) {
         {logEvents.length === 0 ? (
           <p className="muted">No match history available for this player.</p>
         ) : (
-          <PlayerMatchLog
-            key={player.id}
-            playerId={player.id}
-            recomputeId={recomputeId}
-            events={tableEvents}
-            characterSets={data.characterSets}
-          />
+          <RankingDetail>
+            <PlayerMatchLog
+              key={player.id}
+              playerId={player.id}
+              recomputeId={recomputeId}
+              events={tableEvents}
+              characterSets={data.characterSets}
+            />
+          </RankingDetail>
         )}
       </section>
     </div>

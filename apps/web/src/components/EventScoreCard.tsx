@@ -267,6 +267,7 @@ function ScoreCard({
           match={match}
           enabled={enabled}
           showScoreline={showScoreline}
+          stampResult={inline}
           allowReports={approvalPolicy === 'event' || approvalPolicy === 'pool'}
           showUnavailableHint={unavailableMessage !== null}
           onSubmit={onSubmit}
@@ -356,6 +357,7 @@ function ScoreCard({
               match={match}
               controls={scoreControls}
               score={score}
+              pending={pending}
             />
           </Button>
           {!sharedScoreHint && (
@@ -461,14 +463,16 @@ function SubmitLabel({
   match,
   controls,
   score,
+  pending,
 }: {
   id: string;
   policy: ScoreApprovalPolicy;
   match: EventScoreCardProps['match'];
   controls: EventScoreCardProps['scoreControls'];
   score: ReturnType<typeof decisiveDraft>;
+  pending: boolean;
 }) {
-  const label = scoreSubmitLabel(policy, controls);
+  const label = pending ? 'Sending…' : scoreSubmitLabel(policy, controls);
   if (policy !== 'first' || !score)
     return (
       <>
@@ -478,7 +482,7 @@ function SubmitLabel({
     );
   const winner = score.score1 > score.score2 ? match.player1Name : match.player2Name;
   return (
-    <span className="ui-result-summary">
+    <span className="ui-result-summary" key={`${score.score1}-${score.score2}`}>
       {label} ·{' '}
       <span id={id}>
         {winner} wins {Math.max(score.score1, score.score2)}–{Math.min(score.score1, score.score2)}

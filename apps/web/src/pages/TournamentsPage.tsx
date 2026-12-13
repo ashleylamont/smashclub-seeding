@@ -1,5 +1,5 @@
-import { RecapGlobe, SmashmasTerm } from '../components/SmashmasExtras';
-import { useMemo, type ReactNode } from 'react';
+import { RecapGlobe } from '../components/SmashmasExtras';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { publicTournamentsQuery } from '../lib/publicArchive';
@@ -67,16 +67,13 @@ function Tournaments({
       {groups.live.length > 0 && <TournamentGroup title="Live" items={groups.live} />}
       {groups.upcoming.length > 0 && <TournamentGroup title="Upcoming" items={groups.upcoming} />}
       {groups.completed.length > 0 && (
-        <TournamentGroup
-          title={<SmashmasTerm festive="All wrapped up">Completed</SmashmasTerm>}
-          items={groups.completed}
-        />
+        <TournamentGroup title="Completed" items={groups.completed} />
       )}
     </div>
   );
 }
 
-function TournamentGroup({ title, items }: { title: ReactNode; items: TournamentEventGroup[] }) {
+function TournamentGroup({ title, items }: { title: string; items: TournamentEventGroup[] }) {
   return (
     <div className="section">
       {/* The count belongs on the heading: three groups of unknown size, one of

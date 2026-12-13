@@ -6,14 +6,15 @@ import { EventEmitter } from 'node:events';
  */
 
 export interface LiveEvent {
-  type: 'set_updated' | 'sync_completed' | 'recompute_completed' | 'tournament_state';
+  type: 'set_updated' | 'sync_completed' | 'recompute_completed' | 'tournament_state' | 'capture';
   tournamentId?: string;
   payload?: unknown;
 }
 
 class LiveBus extends EventEmitter {
   publish(event: LiveEvent): void {
-    this.emit('event', event);
+    // High-frequency observations belong only to this station, never the club feed.
+    if (event.type !== 'capture') this.emit('event', event);
     if (event.tournamentId) {
       this.emit(`tournament:${event.tournamentId}`, event);
     }

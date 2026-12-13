@@ -41,11 +41,13 @@ export function OpsBroadcastSettings({
   );
 }
 
-function OpsBroadcastPresentation({
+export function OpsBroadcastPresentation({
+  desk = false,
   data,
   disabled,
   refresh,
 }: {
+  desk?: boolean;
   data: Overview;
   disabled: boolean;
   refresh: () => Promise<unknown>;
@@ -85,6 +87,48 @@ function OpsBroadcastPresentation({
   if (!current) return null;
 
   const { mode, revision } = current;
+  if (desk) {
+    const choices = [
+      ['auto', 'Auto'],
+      ['gameplay', 'Gameplay'],
+      ['progress', 'Intermission'],
+    ] as const;
+    return (
+      <section className="capture-switcher" aria-label="Event overlay">
+        <div className="ui-actions">
+          <h2>Event overlay</h2>
+          <div className="ui-actions" role="group" aria-label="Switch presentation">
+            {choices.map(([value, name]) => (
+              <Button
+                key={value}
+                aria-pressed={mode === value}
+                variant={mode === value ? 'primary' : 'default'}
+                aria-disabled={!canSave || mode === value}
+                disabled={!open || !published || disabled}
+                onClick={() => {
+                  if (!canSave || inFlight.current || value === mode) return;
+                  inFlight.current = true;
+                  save.mutate({ planId: data.plan.id, expectedRevision: revision, mode: value });
+                }}
+              >
+                {name}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <p role="status" className="muted">
+          {!open || !published
+            ? 'Start and publish the event to switch views.'
+            : save.isPending
+              ? 'Switching event overlays…'
+              : mode === 'auto'
+                ? 'All linked overlays follow their station. Intermission runs between sets.'
+                : `All linked overlays show ${mode === 'progress' ? 'intermission' : 'gameplay'} until you switch back.`}
+        </p>
+        {save.error && <Notice tone="danger">{save.error.message}</Notice>}
+      </section>
+    );
+  }
   const selection = draft?.revision === revision ? draft.mode : mode;
   const saved = save.data?.revision === revision;
   const feedback = saved

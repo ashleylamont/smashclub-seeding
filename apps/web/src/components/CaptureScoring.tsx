@@ -1,0 +1,245 @@
+import { gamePoint } from '../lib/capture/gamePoint';
+import { useEffectEvent, useEffect, useRef, useState } from 'react';
+import type { broadcastPlayers } from '../lib/broadcastPlayers';
+import type { useAnalysis, Observation } from '../lib/capture/analysis';
+import { trpc } from '../lib/trpc';
+import type { Command, Overview } from '../pages/admin/dispatchTypes';
+import { MatchScoring } from '../pages/admin/OpsMatchScoring';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Feedback';
+import { Switch } from './ui/Switch';
+
+type Display = NonNullable<ReturnType<typeof broadcastPlayers>>;
+type Match = Overview['matches'][number];
+
+export function CaptureScoring({
+  match,
+  display,
+  analysis,
+  live,
+  disabled,
+  refresh,
+}: {
+  match: Match;
+  display: Display;
+  analysis: ReturnType<typeof useAnalysis>;
+  live: boolean;
+  disabled: boolean;
+  refresh: () => Promise<unknown>;
+}) {
+  const [message, setMessage] = useState('');
+  const [skipped, setSkipped] = useState('');
+  const [failure, setFailure] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [automatic, setAutomatic] = useState(false);
+  const [baseline, setBaseline] = useState<boolean>();
+  const [confirmed, setConfirmed] = useState<{ round: number; side: number }>();
+  const attempted = useRef<number>(undefined);
+  const basis = useRef<{ round: number; revision: number; source?: string }>(undefined);
+  const handled = useRef<string>(undefined);
+  const retry = useRef<{ command: Command; requestId: string }>(undefined);
+  const { frame, observers, calibrated, ready, roundId } = analysis;
+  if (!frame && (automatic || confirmed || baseline != null)) {
+    setAutomatic(false);
+    setBaseline(undefined);
+    setConfirmed(undefined);
+  }
+  const blocked = busy || disabled;
+  const checked = confirmed?.round === roundId && confirmed?.side === display.revision;
+  async function act(work: () => Promise<unknown>, message?: string) {
+    setBusy(true);
+    setFailure('');
+    setMessage('');
+    try {
+      await work();
+      if (editing) setSkipped('');
+      setMessage(message ?? '');
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : 'Check the score before trying again.');
+    } finally {
+      await refresh();
+      setBusy(false);
+    }
+  }
+  function send(command: Command, success: string) {
+    if (JSON.stringify(command) !== JSON.stringify(retry.current?.command))
+      retry.current = { command, requestId: crypto.randomUUID() };
+    const request = retry.current!;
+    void act(async () => {
+      await trpc.eventOps.live.command.mutate({ ...request, planId: match.eventPlanId });
+      retry.current = undefined;
+    }, success);
+  }
+  function swap() {
+    if (!match.player1Id || !match.player2Id || !match.stationId) return;
+    if (frame) attempted.current = roundId;
+    setConfirmed(undefined);
+    send(
+      {
+        kind: 'broadcastSides',
+        stationId: match.stationId,
+        matchId: match.id,
+        player1Id: match.player1Id,
+        player2Id: match.player2Id,
+        expectedMatchRevision: match.revision,
+        expectedRevision: display.revision,
+        swapped: !display.swapped,
+      },
+      'Sides swapped. Check left and right.',
+    );
+  }
+  function confirm() {
+    if (!frame || roundId == null) return;
+    attempted.current = roundId;
+    setConfirmed({ round: roundId, side: display.revision });
+    if (ready && analysis.calibrate()) setBaseline(display.swapped);
+    setMessage(`Player order confirmed for game ${frame.game}.`);
+  }
+  // Lock one decision per game. Never reverse an operator correction on a later sample.
+  const onReading = useEffectEvent(
+    ({ frame, winId, tagOrder, calibrated, roundId }: Observation) => {
+      if (!frame || roundId == null) {
+        basis.current = undefined;
+        attempted.current = undefined;
+        return;
+      }
+      if (!live) setAutomatic(false);
+      if (
+        frame.phase === 'playing' &&
+        (basis.current?.round !== roundId || basis.current?.source !== analysis.sourceId)
+      ) {
+        basis.current = {
+          round: roundId,
+          revision: match.progressRevision,
+          source: analysis.sourceId,
+        };
+        attempted.current = undefined;
+        setMessage('');
+      }
+      if (
+        frame.phase === 'playing' &&
+        live &&
+        !blocked &&
+        !editing &&
+        baseline != null &&
+        calibrated &&
+        tagOrder &&
+        attempted.current !== roundId
+      ) {
+        attempted.current = roundId;
+        const swapped = baseline !== (tagOrder === 'swapped');
+        if (swapped !== display.swapped) swap();
+        setConfirmed({
+          round: roundId,
+          side: display.revision + Number(swapped !== display.swapped),
+        });
+      }
+      if (frame.phase !== 'finished' || frame.winner == null || !winId || handled.current === winId)
+        return;
+      handled.current = winId;
+      if (!automatic || !live) return;
+      const command = gamePoint(match, display, frame.winner);
+      const reason = editing
+        ? 'The score editor was open.'
+        : blocked
+          ? 'A desk update was in progress.'
+          : !checked
+            ? confirmed?.round === roundId
+              ? 'The player order changed.'
+              : calibrated
+                ? 'Both player tags could not be verified.'
+                : 'Player sides were not confirmed.'
+            : basis.current?.round !== roundId
+              ? 'The game start was missed.'
+              : basis.current.revision !== match.progressRevision
+                ? 'The live score changed during play.'
+                : undefined;
+      if (!command || reason) {
+        const side = frame.winner === 0 ? 'Left' : 'Right';
+        setAutomatic(false);
+        setSkipped(
+          `Game ${frame.game} · ${side} side won. ${reason ?? 'The score limit was reached.'} No point added. Counting paused.`,
+        );
+        return;
+      }
+      send(command, 'Live score updated. Finish the match when the set is over.');
+    },
+  );
+  useEffect(() => {
+    const read = (reading: Observation) => onReading(reading);
+    observers.add(read);
+    return () => {
+      observers.delete(read);
+    };
+  }, [observers]);
+  const playing = frame?.phase === 'playing';
+  return (
+    <>
+      {skipped && (
+        <Notice tone="warning">
+          {skipped}
+          {!editing && (
+            <Button size="small" onClick={() => setSkipped('')}>
+              Score is correct
+            </Button>
+          )}
+        </Notice>
+      )}
+      {failure ? (
+        <Notice tone="danger">{failure}</Notice>
+      ) : (
+        message && !skipped && !editing && <Notice tone="success">{message}</Notice>
+      )}
+      <MatchScoring
+        match={match}
+        capture={display}
+        disabled={blocked}
+        act={act}
+        onEditingChange={setEditing}
+      >
+        {null}
+      </MatchScoring>
+      <div className="ui-actions">
+        <Button disabled={blocked || editing} onClick={swap}>
+          Swap sides
+        </Button>
+        {playing && live && (
+          <Button
+            variant={checked ? 'default' : 'primary'}
+            disabled={blocked || editing || (checked && (!ready || calibrated))}
+            onClick={confirm}
+          >
+            {checked
+              ? ready && !calibrated
+                ? 'Remember tags'
+                : 'Sides confirmed'
+              : ready
+                ? 'Confirm sides & remember tags'
+                : 'Confirm sides'}
+          </Button>
+        )}
+      </div>
+      {live && (
+        <>
+          <label className="capture-check">
+            <Switch
+              checked={automatic}
+              disabled={blocked || editing || (Boolean(skipped) && !automatic)}
+              onCheckedChange={setAutomatic}
+            />
+            Count game wins
+          </label>
+          <p className="muted">
+            {playing && !checked
+              ? 'Check both names against the feed. Points pause until sides are confirmed.'
+              : calibrated
+                ? 'Matching both tags can switch sides next game.'
+                : 'Confirm sides each game, or remember two distinct player tags.'}{' '}
+            A TO finishes the set.
+          </p>
+        </>
+      )}
+    </>
+  );
+}

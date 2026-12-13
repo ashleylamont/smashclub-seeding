@@ -1,7 +1,7 @@
-import { SmashmasTerm } from './SmashmasExtras';
 import { PoolMatchSteps } from './PoolEventStage';
 import { ResultArtCredit } from './ResultScoreline';
 import { AttendeeScoreCard } from './AttendeeScoreCard';
+import { ConfirmedScore } from './ConfirmedScore';
 import { MatchTicket } from './MatchTicket';
 import { ladderFinalGroups } from '../lib/ladderProgress';
 import { SearchSelect } from './ui/SearchSelect';
@@ -91,11 +91,9 @@ function PreviousMatches({ hub, matches }: { hub: PlayerEventHub; matches: Match
   return (
     <>
       <h3>
-        {previous.length && previous.every((m) => m.stage !== 'group') ? (
-          'Previous finals matches'
-        ) : (
-          <SmashmasTerm festive="Ghosts of matches past">Previous matches</SmashmasTerm>
-        )}
+        {previous.length && previous.every((m) => m.stage !== 'group')
+          ? 'Previous finals matches'
+          : 'Previous matches'}
       </h3>
       {!previous.length ? (
         <p>No previous matches recorded yet.</p>
@@ -157,7 +155,7 @@ export function PersonalMatch({ hub, data, onReport, path, onBrowse }: AttendeeP
     useTicketHistory(hub);
   const ladder = data.plan.structureOptions?.pipeline?.qualification.kind === 'ladder';
 
-  const { live, eligible, location, festiveHeading } = ticketCall(hub, data, current);
+  const { live, eligible } = ticketCall(hub, data, current);
   const instruction = current && nextAction(hub, data, current);
   const ladderMatches = hub.playerMatches.filter(({ stage }) => stage === 'group');
   const completedLadderMatches = ladderMatches.filter(({ status }) => status === 'complete').length;
@@ -169,13 +167,7 @@ export function PersonalMatch({ hub, data, onReport, path, onBrowse }: AttendeeP
       tabIndex={-1}
     >
       <div className="ladder-personal-heading" data-selected={Boolean(hub.player)}>
-        <h2>
-          {hub.player ? (
-            <SmashmasTerm festive={festiveHeading}>Your matches</SmashmasTerm>
-          ) : (
-            'Find your match'
-          )}
-        </h2>
+        <h2>{hub.player ? 'Your matches' : 'Find your match'}</h2>
         <PlayerPicker
           label="Find your matches"
           placeholder="Search player names"
@@ -201,11 +193,9 @@ export function PersonalMatch({ hub, data, onReport, path, onBrowse }: AttendeeP
       )}
       <div className="ladder-personal-body" id={ladder ? 'what-next' : undefined}>
         {!hub.player ? (
-          <>
-            <p>
-              Choose a player to see their next match and results. For all pairings, open Matches.
-            </p>
-          </>
+          <p>
+            Choose a player to see their next match and results. For all pairings, open Matches.
+          </p>
         ) : (
           <>
             <div
@@ -221,12 +211,15 @@ export function PersonalMatch({ hub, data, onReport, path, onBrowse }: AttendeeP
                     ? (instruction ?? matchStatus(data, current))
                     : (hub.journey?.summary ?? 'Waiting for your next published match.')
                 }
-                caption={current && attendeeCaption(current, data)}
+                caption={
+                  current && !(ladder && current.stage === 'group')
+                    ? attendeeCaption(current, data)
+                    : undefined
+                }
                 player={current && hub.playerName}
                 opponent={
                   current?.player1Id && current.player2Id ? opponent(current, hub.player) : null
                 }
-                location={location && (data.sharedDispatch ? location : `Station · ${location}`)}
                 action={
                   current &&
                   eligible && (
@@ -321,8 +314,10 @@ export function PersonalMatch({ hub, data, onReport, path, onBrowse }: AttendeeP
             )}
             {confirmedMatch && (
               <Notice tone="success">
-                Result confirmed: {confirmedMatch.player1Name} {confirmedMatch.score1}–
-                {confirmedMatch.score2} {confirmedMatch.player2Name}.
+                <ConfirmedScore key={confirmedMatch.id}>
+                  Result confirmed: {confirmedMatch.player1Name} {confirmedMatch.score1}–
+                  {confirmedMatch.score2} {confirmedMatch.player2Name}.
+                </ConfirmedScore>
               </Notice>
             )}
             {onBrowse ? (
@@ -335,7 +330,6 @@ export function PersonalMatch({ hub, data, onReport, path, onBrowse }: AttendeeP
           </>
         )}
       </div>
-      {!hub.player && path && <div className="ladder-path">{path}</div>}
     </section>
   );
 }
@@ -368,9 +362,7 @@ export function LadderMatches({ hub, data, onReport }: AttendeeProps) {
   );
   return (
     <section className="ladder-matches" aria-label="Event matches">
-      <h2>
-        <SmashmasTerm festive="Season’s beatings">Matches</SmashmasTerm>
-      </h2>
+      <h2>Matches</h2>
       <div className="ladder-match-filters">
         <PlayerPicker
           label="Match player"
@@ -520,9 +512,7 @@ function PlayerDraw({
     <div className="ladder-personal-history">
       {path && (
         <>
-          <h3>
-            <SmashmasTerm festive="Your rounds of cheer">Your rounds</SmashmasTerm>
-          </h3>
+          <h3>Your rounds</h3>
           {path}
         </>
       )}
@@ -587,16 +577,11 @@ function useTicketHistory(hub: PlayerEventHub) {
 
 function ticketCall(hub: PlayerEventHub, data: PublicEventSnapshot, current?: Match) {
   const live = current?.status === 'playing' && hub.playOpen && !matchNeedsReview(hub, current);
-  const location = current && matchStation(data, current).name;
 
   const eligible =
     current &&
     canReport(hub, data, current) &&
     (!data.sharedDispatch || current.status === 'playing');
 
-  const festiveHeading =
-    live && hub.online && hub.publicEvent.isSuccess && current?.player1Id && current.player2Id
-      ? 'Time to sleigh!'
-      : 'Sleigh ticket';
-  return { live, eligible, location, festiveHeading };
+  return { live, eligible };
 }

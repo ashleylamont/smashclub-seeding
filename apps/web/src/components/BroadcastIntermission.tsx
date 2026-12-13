@@ -133,6 +133,7 @@ export function BroadcastIntermission({
       className="broadcast-intermission"
       aria-label="Tournament progress"
       data-smashmas={festive || undefined}
+      data-paused={paused || undefined}
     >
       {festive && <span className="smashmas-lights" aria-hidden="true" />}
       <header className="intermission-heading">
@@ -181,7 +182,11 @@ export function BroadcastIntermission({
         ) : page.kind === 'linked' ? (
           <LinkedBracketPage page={page} closed={closed} />
         ) : page.kind === 'recent-results' ? (
-          <IntermissionRecentResults matches={page.matches} labelledBy={headingId} />
+          <IntermissionRecentResults
+            matches={page.matches}
+            labelledBy={headingId}
+            reduced={reduced}
+          />
         ) : page.kind === 'placement' ? (
           <>
             <div className="intermission-section-heading">
@@ -256,6 +261,7 @@ export function BroadcastIntermission({
           </div>
         )}
       </div>
+      <div className="intermission-wipe" aria-hidden key={`wipe:${page.key}`} />
       {(showPagination || twitchChannel) && (
         <footer className="intermission-footer">
           <div className="intermission-navigation">

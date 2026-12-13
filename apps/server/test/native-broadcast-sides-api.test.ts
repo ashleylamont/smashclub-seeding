@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { liveBus } from '../src/live/bus';
+import { captureChannel } from '@smashclub/shared';
+import { vi, afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import { eq } from 'drizzle-orm';
 import { eventPlans, nativeLiveHandoffs, type Db } from '@smashclub/db';
@@ -128,6 +130,81 @@ describe('native broadcast presentation API', () => {
       }),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
     expect((await runtime.state(planId)).broadcastSides?.[command.stationId]?.revision).toBe(1);
+  });
+  it('relays telemetry only for the current published station and guards game counts independently of final scores', async () => {
+    const { planId, api, command } = await night();
+    const { stationId, matchId, expectedMatchRevision: revision } = command;
+    const packet = {
+      planId,
+      stationId,
+      matchId,
+      revision,
+      sideRevision: 0,
+      frame: {
+        phase: 'finished' as const,
+        game: 1,
+        winner: 0 as const,
+        stocks: [1, 0] as [number, number],
+      },
+    };
+    const snapshot = () => caller(null).eventOps.snapshot({ planId });
+    const before = await snapshot();
+    await expect(caller(null).eventOps.capture(packet)).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    await expect(
+      caller({ ...nativeAdmin, id: 'unassigned', role: 'user' }).eventOps.capture(packet),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const invalid = { ...packet, frame: { ...packet.frame, pixels: [1] } };
+    await expect(api.eventOps.capture(invalid)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      api.eventOps.capture({ ...packet, stationId: crypto.randomUUID() }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    const station = vi.fn(),
+      global = vi.fn();
+    const off = [
+      liveBus.subscribe(station, captureChannel(planId, stationId)),
+      liveBus.subscribe(global),
+    ];
+    try {
+      await api.eventOps.capture(packet);
+      expect(station).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ type: 'capture', payload: packet }),
+      );
+      expect(global).not.toHaveBeenCalled();
+      expect((await snapshot()).matches).toEqual(before.matches);
+    } finally {
+      off.forEach((stop) => stop());
+    }
+    await api.eventOps.live.command({ planId, requestId: crypto.randomUUID(), command });
+    await expect(api.eventOps.capture(packet)).rejects.toMatchObject({ code: 'CONFLICT' });
+    const progress = (sideRevision: number) => ({
+      planId,
+      requestId: crypto.randomUUID(),
+      command: {
+        kind: 'progress' as const,
+        matchId,
+        expectedRevision: revision,
+        expectedProgressRevision: 0,
+        score1: 0,
+        score2: 1,
+        capture: { sideRevision, stationId },
+      },
+    });
+    await expect(api.eventOps.live.command(progress(0))).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+    const request = progress(1);
+    const result = await api.eventOps.live.command(request);
+    expect((await api.eventOps.live.command(request)).receipt).toEqual(result.receipt);
+    await expect(api.eventOps.live.command(progress(1))).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+    expect((await snapshot()).matches.find((m) => m.id === matchId)).toMatchObject({
+      status: 'playing',
+      score1: 0,
+      score2: 1,
+    });
   });
   it('does not silently create a native journal for a legacy event', async () => {
     const { command } = await night();

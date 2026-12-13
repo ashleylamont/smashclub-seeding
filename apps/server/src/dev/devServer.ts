@@ -76,7 +76,8 @@ export async function startDevHarness(
   } = {},
 ): Promise<DevHarness> {
   const port = options.port ?? Number(process.env.PORT ?? 3000);
-  const cacheDir = options.sandbox ? undefined : (options.cacheDir ?? process.env.DEV_CACHE_DIR);
+  const practiceMode = options.sandbox || process.env.BROADCAST_REHEARSAL === '1';
+  const cacheDir = practiceMode ? undefined : (options.cacheDir ?? process.env.DEV_CACHE_DIR);
   const webDistDir = options.webDistDir ?? process.env.WEB_DIST_DIR;
   const publicOrigin = options.sandbox
     ? sandboxPublicOrigin(process.env.SANDBOX_PUBLIC_URL)
@@ -179,7 +180,26 @@ export async function startDevHarness(
     );
   const rehearsalPlanId = await seedOperations(db);
   const historicalPlanId = await seedHistoricalEvent(db);
-  const practice = options.sandbox && (await seedPracticeLadders(db, nativeRuntime, adminEmail));
+  const practice = practiceMode && (await seedPracticeLadders(db, nativeRuntime, adminEmail));
+  const shortcuts: string[] = [];
+  if (practice) {
+    // Stable links survive resets of the temporary database, including through Vite's /api proxy.
+    const { planId, stationId } = practice.broadcast;
+    const desk = `/capture/${planId}?station=${stationId}`;
+    const links = {
+      desk,
+      obs: `${desk}&source=obs`,
+      event: `/play/${planId}`,
+      overlay: `/overlay/${planId}?station=${stationId}&capture=1&controls=0&gameAspect=16%3A9&camera=1&compact=1&ladderStandings=1&recentResults=ticker&presentation=event`,
+    };
+    for (const [key, target] of Object.entries(links)) {
+      const path = `/api/rehearsal/${key}`;
+      shortcuts.push(path);
+      app.get(path, (_request, reply) =>
+        reply.header('Cache-Control', 'no-store').redirect(target),
+      );
+    }
+  }
 
   await nativeRuntime.recover();
   const crowdPicks =
@@ -203,6 +223,8 @@ export async function startDevHarness(
   log(`  control: ${linkOrigin}/admin/event-operations?plan=${rehearsalPlanId}`);
   log(`  historical repair: ${linkOrigin}/admin/event-planner?plan=${historicalPlanId}`);
   if (practice) {
+    const browserOrigin = publicOrigin ?? (webDistDir ? url : `http://127.0.0.1:${webPort}`);
+    for (const path of shortcuts) log(`  broadcast rehearsal: ${browserOrigin}${path}`);
     log(`  practice ladder desk: ${linkOrigin}/operate/${practice.freshPlanId}`);
     log(
       `  practice ladder planner: ${linkOrigin}/admin/event-planner?plan=${practice.freshPlanId}`,

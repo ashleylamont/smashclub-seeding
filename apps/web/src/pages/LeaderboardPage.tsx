@@ -1,4 +1,4 @@
-import { Mantel, SmashmasTerm } from '../components/SmashmasExtras';
+import { Mantel } from '../components/SmashmasExtras';
 import { SmashmasTree } from '../components/Smashmas';
 import { Button } from '../components/ui/Button';
 import { Disclosure } from '../components/ui/Disclosure';
@@ -234,9 +234,7 @@ export function LeaderboardPage() {
               </div>
               {summary.climber && (
                 <div className="stat stat-climber">
-                  <dt>
-                    <SmashmasTerm festive="Up the chimney">Biggest climb</SmashmasTerm>
-                  </dt>
+                  <dt>Biggest climb</dt>
                   <dd>
                     <Link
                       className="stat-climber-name"

@@ -1,0 +1,640 @@
+/* Gameplay reactions share the scoreboard's existing height. Every effect is
+   clipped by its lane, including at non-standard capture aspect ratios. */
+.event-overlay .broadcast-matchup:has(.capture-call) {
+  grid-template-columns: minmax(0, 1fr) 16% minmax(0, 1fr);
+}
+.event-overlay .broadcast-fighter:has(.capture-meter) {
+  container-type: inline-size;
+  position: relative;
+  gap: min(1.8cqw, 0.7vw);
+}
+.event-overlay .broadcast-fighter:has(.capture-meter) > strong {
+  font-size: min(5.2cqw, calc(var(--fighter-content-height) / 2.35), 40px);
+  line-height: 1.1;
+}
+.event-overlay .broadcast-fighter:has(.capture-meter):has(.broadcast-portrait) > .character-icons {
+  display: none;
+}
+.capture-meter {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 1.6cqw;
+  pointer-events: none;
+}
+.broadcast-fighter-two .capture-meter,
+.broadcast-fighter-two .capture-stocks {
+  flex-direction: row-reverse;
+}
+.capture-stocks {
+  display: flex;
+  gap: 0.95cqw;
+  padding-inline: 0.85cqw;
+  transform: skewX(-12deg);
+}
+.capture-stocks i {
+  display: block;
+  width: 2cqw;
+  height: min(5.6cqw, calc(var(--fighter-content-height) * 0.47));
+  background: var(--side-color);
+  box-shadow: inset 0 0.7cqw #fff5;
+}
+.capture-stocks i[data-gone] {
+  background: #504c61;
+  box-shadow: none;
+}
+.capture-meter[data-count='1'] .capture-stocks i:first-child {
+  background: var(--event-orange);
+  box-shadow: 0 0 2cqw #ffc03680;
+}
+.capture-damage {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 19.5cqw;
+  isolation: isolate;
+  color: var(--event-bone);
+  font: 700 min(7.6cqw, calc(var(--fighter-content-height) * 0.57))/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0.35cqw 0.4cqw #100912;
+  transform: skewX(-6deg);
+}
+.capture-damage i {
+  position: absolute;
+  inset: -38% -12%;
+  background: var(--side-color);
+  clip-path: polygon(
+    0 66%,
+    21% 49%,
+    1% 20%,
+    30% 31%,
+    20% 0,
+    50% 23%,
+    62% 0,
+    68% 26%,
+    100% 4%,
+    83% 47%,
+    99% 68%,
+    77% 68%,
+    85% 98%,
+    54% 77%,
+    22% 100%,
+    32% 68%
+  );
+  z-index: -1;
+  opacity: 0;
+}
+.capture-damage [data-heat='warm'] {
+  color: #ffe290;
+}
+.capture-damage [data-heat='hot'] {
+  color: #ffad5d;
+}
+.capture-damage [data-heat='critical'] {
+  color: #ff8274;
+  text-shadow:
+    0.35cqw 0.4cqw #570519,
+    0 0 3cqw #f62d22;
+}
+.capture-damage [data-heat='tape'] {
+  padding: 0 0.4cqw 0.25cqw;
+  position: relative;
+  background: var(--event-orange);
+  color: var(--event-ink);
+  text-shadow: none;
+  rotate: -5deg;
+}
+.capture-damage [data-heat='tape']::after {
+  content: '';
+  inset: 29% -10%;
+  position: absolute;
+  background: repeating-linear-gradient(90deg, #fee7ae 0 2px, #fff3d5 2px 4px);
+  rotate: 29deg;
+  z-index: -1;
+}
+.event-overlay .broadcast-fighter:has(.capture-meter[data-victory]) {
+  background:
+    repeating-linear-gradient(103deg, #ffe2ac14 0 4px, transparent 4px 12px),
+    linear-gradient(103deg, #713f00, #32192c 70%);
+  --side-color: var(--event-orange);
+  color: var(--event-orange);
+}
+.capture-call {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  container-type: size;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  color: var(--event-orange);
+  background: linear-gradient(105deg, #ff8270 7%, transparent 7% 93%, #82d7ff 93%);
+  font-family: var(--display);
+  text-transform: uppercase;
+}
+.capture-call::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--plate, #28223d);
+  clip-path: polygon(9% 0, 100% 0, 91% 100%, 0 100%);
+}
+.capture-call > span {
+  display: grid;
+  gap: 4cqh;
+  font-size: min(15cqw, 47cqh);
+  font-weight: 700;
+  line-height: 1.1;
+  transform: skewX(-7deg);
+  white-space: nowrap;
+}
+.capture-call small {
+  font: 700 min(7.6cqw, 22cqh)/1 var(--font-number);
+  letter-spacing: 0.06em;
+}
+.capture-call:is([data-kind='last'], [data-kind='rally'], [data-kind='win'], [data-kind='held']) {
+  --plate: var(--event-orange);
+  color: var(--event-ink);
+}
+.capture-call:is(
+  [data-kind='impact'],
+  [data-kind='danger'],
+  [data-kind='burst'],
+  [data-kind='loss']
+) {
+  --plate: linear-gradient(105deg, #8a174d, #b81834);
+  color: var(--event-bone);
+}
+.capture-call[data-kind='trade'] {
+  --plate: linear-gradient(105deg, #a82443 48%, #151227 48% 52%, #18548b 52%);
+  color: var(--event-bone);
+  text-shadow: 1px 2px 2px #180f24;
+}
+.capture-call[data-kind='live'] > span {
+  font-size: min(18cqw, 54cqh);
+  color: var(--event-bone);
+}
+.capture-call[data-kind='win'] > span {
+  font-size: min(13cqw, 43cqh);
+}
+@media (orientation: portrait) {
+  .event-overlay .broadcast-matchup:has(.capture-call) {
+    grid-template-columns: minmax(0, 1fr) 19% minmax(0, 1fr);
+  }
+  .event-overlay .broadcast-fighter:has(.capture-meter) > strong {
+    font-size: min(8cqw, calc(var(--fighter-content-height) / 3.5));
+  }
+  .capture-meter,
+  .broadcast-fighter-two .capture-meter {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4cqw;
+  }
+  .capture-stocks i {
+    width: 5cqw;
+    height: 2.1cqw;
+  }
+  .capture-damage {
+    font-size: 9cqw;
+    width: 22cqw;
+  }
+}
+
+/* The main-stage card must always follow the same slot as the game.
+   In intermission the reserved header holds the guest invitation. */
+.capture-scene {
+  position: absolute;
+  left: var(--game-left, 20vw);
+  top: var(--game-top, 13vh);
+  width: var(--game-width, var(--capture-width));
+  height: var(--game-height, var(--capture-height));
+  overflow: hidden;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 2;
+  isolation: isolate;
+  font-family: var(--display);
+  text-transform: uppercase;
+  color: var(--event-bone);
+  --capture-ease: cubic-bezier(0.16, 0.84, 0.28, 1);
+  --capture-exit: cubic-bezier(0.72, 0.02, 0.58, 0.84);
+}
+.is-intermission > .capture-scene {
+  inset: calc(var(--intermission-qr-size) + 5vh) 6vw 3vh;
+  width: auto;
+  height: auto;
+}
+.is-intermission:has(> .capture-scene) :is(.intermission-content, .intermission-wipe) {
+  opacity: 0.23;
+}
+.capture-intro {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.capture-lane {
+  --direction: -1;
+  --colour: #ff816d;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 56%;
+  padding-right: 11%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(115deg, #bd1f41, #4d133d);
+  clip-path: polygon(0 0, 100% 0, 79% 100%, 0 100%);
+}
+.capture-lane:nth-child(2) {
+  --direction: 1;
+  --colour: #7bdfff;
+  inset: 0 0 0 auto;
+  padding: 0 0 0 11%;
+  background: linear-gradient(115deg, #251347, #1b64ad);
+  clip-path: polygon(21% 0, 100% 0, 100% 100%, 0 100%);
+}
+.capture-lane::before,
+.capture-lane::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.capture-lane::before {
+  background:
+    linear-gradient(
+      102deg,
+      transparent 78%,
+      var(--colour) 78% 80%,
+      transparent 80% 81%,
+      var(--colour) 81% 82%,
+      transparent 82%
+    ),
+    repeating-linear-gradient(-18deg, #ffffff20 0 1px, transparent 1px 4px);
+  mask-image: linear-gradient(165deg, #000, transparent 51%, #000);
+}
+.capture-lane:nth-child(2)::before {
+  rotate: 180deg;
+}
+.capture-lane::after {
+  background: linear-gradient(
+    102deg,
+    transparent 12%,
+    #fff4 12% 16%,
+    transparent 16% 21%,
+    #fffb 21% 51%,
+    transparent 51%
+  );
+  transform: translateX(140%);
+}
+.capture-lane > span {
+  font: 700 min(43cqw, 78cqh)/1 var(--display);
+  color: transparent;
+  -webkit-text-stroke: 0.23cqw var(--colour);
+  opacity: 0.52;
+  position: absolute;
+  transform: skewX(-12deg) rotate(-8deg);
+}
+.capture-lane strong {
+  display: block;
+  position: relative;
+  max-width: 39cqw;
+  color: var(--event-bone);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-shadow:
+    0.4cqw 0.5cqw #150e2a,
+    0 0.4cqw 2.6cqw #090317;
+  transform: skewX(-8deg);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.capture-mark,
+.capture-vs,
+.capture-billing {
+  position: absolute;
+  z-index: 1;
+}
+.capture-vs {
+  display: grid;
+  place-items: center;
+  width: 13cqw;
+  height: 12cqw;
+  font: 700 7.6cqw/1 var(--display);
+  color: var(--event-orange);
+  background: var(--event-ink);
+  clip-path: polygon(9% 16%, 98% 0, 91% 82%, 0 100%);
+  transform: skewX(-9deg) rotate(-5deg);
+}
+.capture-billing,
+.capture-mark {
+  display: flex;
+  place-items: center;
+  max-width: 86%;
+  white-space: nowrap;
+  font: 700 2.25cqmin/1.3 var(--font-body);
+  letter-spacing: 0.12em;
+}
+.capture-mark {
+  top: 9%;
+  gap: 0.7cqw;
+}
+.capture-mark .nemesis-mark {
+  height: 3.5cqmin;
+  width: 3.5cqmin;
+  color: var(--event-orange);
+}
+.capture-billing {
+  bottom: 10%;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0.7cqw 1.7cqw;
+  background: var(--event-ink);
+}
+.capture-scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.capture-win,
+.capture-verdict {
+  position: absolute;
+  bottom: 9%;
+  width: 86%;
+  display: grid;
+  place-items: center;
+  gap: 1.5cqmin;
+  background: linear-gradient(108deg, #221838 12%, #151126 12% 88%, #221838 88%);
+  border-block: 0.65cqw solid var(--event-orange);
+  clip-path: polygon(0 0, 100% 0, 96% 100%, 4% 100%);
+  transform: rotate(-2deg);
+  text-align: center;
+  padding: 3cqmin 7cqw;
+  overflow: hidden;
+}
+.capture-win::before,
+.capture-verdict::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.45;
+  background: repeating-linear-gradient(110deg, transparent 0 1cqw, #ffb751 0.98cqw 1.8cqw);
+  mask-image: linear-gradient(90deg, #000, transparent 14%, transparent 86%, #000);
+}
+.capture-win::after,
+.capture-verdict::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(135%);
+  background: linear-gradient(
+    105deg,
+    transparent 23%,
+    #fff 23% 25%,
+    transparent 25% 27%,
+    var(--event-orange) 27% 63%,
+    transparent 63%
+  );
+}
+.capture-win small,
+.capture-verdict > div:first-child {
+  font: 700 min(2.3cqw, 4.4cqh)/1.25 var(--font-body);
+  letter-spacing: 0.1em;
+}
+.capture-win strong,
+.capture-verdict > div:nth-child(2) {
+  color: var(--event-orange);
+  font: 700 min(7cqw, 13cqh)/1.15 var(--display);
+  transform: skewX(-7deg);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.capture-verdict {
+  bottom: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.capture-verdict > div:first-child,
+.capture-voters {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 1.4cqw;
+  width: 100%;
+}
+.capture-voters span {
+  max-width: 25%;
+}
+.capture-verdict > div:first-child {
+  padding-bottom: 1.3cqmin;
+  border-bottom: 1px solid #fff5;
+}
+.capture-verdict > div:first-child span {
+  flex-shrink: 0;
+}
+.capture-verdict > div:first-child strong,
+.capture-voters span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.capture-voters {
+  font-size: min(2.6cqw, 5.2cqh);
+  font-weight: 600;
+}
+.capture-voters strong {
+  font: 700 0.82em var(--font-body);
+  color: var(--event-orange);
+  flex-shrink: 0;
+}
+.capture-voters:last-child strong {
+  color: #ff9c91;
+}
+.capture-voters small {
+  color: var(--event-muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-intermission .intermission-content {
+    transition: opacity 280ms ease;
+  }
+  .capture-meter[data-count='1'] .capture-stocks i:first-child {
+    animation: capture-pulse 0.95s ease-in-out 3;
+  }
+  .capture-damage:has([data-heat='tape']) {
+    animation:
+      capture-punch 0.36s both,
+      capture-wobble 1.6s 0.38s ease-in-out 3;
+  }
+  .capture-call:not([data-kind='live']) > span {
+    animation: capture-punch 0.47s both;
+  }
+  .capture-call:not([data-kind='live'])::before {
+    animation: capture-hit 0.41s cubic-bezier(0.22, 0.82, 0.28, 1) both;
+  }
+  .broadcast-matchup:has(.capture-call[data-kind='trade']) .broadcast-fighter > strong {
+    animation: capture-wobble 1s ease-out;
+  }
+  .capture-lane {
+    animation:
+      capture-faceoff 0.73s var(--capture-ease) both,
+      capture-split 0.56s 3.9s var(--capture-exit) forwards;
+  }
+  .capture-lane::after {
+    animation: capture-shine 0.72s 0.32s var(--capture-ease) both;
+  }
+  .capture-lane > span {
+    animation: capture-drift 4.3s linear both;
+  }
+  .capture-lane strong {
+    animation: capture-faceoff 0.78s 0.16s var(--capture-ease) backwards;
+  }
+  .capture-mark,
+  .capture-vs,
+  .capture-billing {
+    animation:
+      capture-punch 0.81s 0.63s backwards,
+      capture-out 0.34s 3.62s var(--capture-exit) forwards;
+  }
+  .capture-mark {
+    animation-delay: 0.48s, 3.6s;
+  }
+  .capture-billing {
+    animation-delay: 0.85s, 3.56s;
+  }
+  .capture-win,
+  .capture-verdict {
+    animation:
+      capture-arrival 0.64s var(--capture-ease) backwards,
+      capture-departure 0.52s 3.75s var(--capture-exit) forwards;
+  }
+  .capture-verdict {
+    animation-delay: 0s, 6.65s;
+  }
+  .capture-win::after,
+  .capture-verdict::after {
+    animation: capture-shine 0.96s 0.1s var(--capture-ease) backwards;
+  }
+  .capture-win strong,
+  .capture-verdict > div:nth-child(2) {
+    animation: capture-punch 0.65s 0.45s backwards;
+  }
+  .capture-voters {
+    animation: capture-readout 0.51s 0.89s var(--capture-ease) backwards;
+  }
+  .capture-voters:last-child {
+    animation-delay: 1.14s;
+  }
+}
+@keyframes capture-punch {
+  0% {
+    opacity: 0;
+    scale: 1.9;
+    rotate: -11deg;
+  }
+  30% {
+    opacity: 1;
+    scale: 0.87 1.05;
+    rotate: 3deg;
+  }
+  60% {
+    scale: 1.08 0.98;
+    rotate: -2deg;
+  }
+}
+@keyframes capture-hit {
+  0% {
+    scale: 0.15 1;
+  }
+  40% {
+    scale: 1.3 1;
+  }
+  70% {
+    scale: 0.92 1;
+  }
+}
+@keyframes capture-pulse {
+  26% {
+    scale: 1.32;
+    box-shadow: 0 0 3cqw var(--event-orange);
+  }
+}
+@keyframes capture-wobble {
+  9%,
+  21% {
+    rotate: -4deg;
+  }
+  15%,
+  27% {
+    rotate: 4deg;
+  }
+  35% {
+    rotate: 0deg;
+  }
+}
+@keyframes capture-faceoff {
+  0% {
+    translate: calc(110% * var(--direction)) 0;
+  }
+  55% {
+    translate: calc(-1.8% * var(--direction)) 0;
+  }
+}
+@keyframes capture-drift {
+  from {
+    scale: 1.18;
+  }
+  to {
+    scale: 0.92;
+  }
+}
+@keyframes capture-split {
+  20% {
+    translate: calc(-2% * var(--direction)) 0;
+  }
+  100% {
+    translate: calc(105% * var(--direction)) 0;
+  }
+}
+@keyframes capture-out {
+  25% {
+    scale: 1.13;
+  }
+  100% {
+    scale: 0;
+  }
+}
+@keyframes capture-shine {
+  from {
+    transform: translateX(-135%);
+  }
+}
+@keyframes capture-arrival {
+  0% {
+    translate: 0 80cqh;
+    rotate: 10deg;
+  }
+  63% {
+    translate: 0 -4cqh;
+    rotate: -2deg;
+  }
+}
+@keyframes capture-departure {
+  20% {
+    translate: 0 -3cqh;
+  }
+  100% {
+    translate: 0 115cqh;
+  }
+}
+@keyframes capture-readout {
+  from {
+    opacity: 0;
+    translate: -7cqw 0;
+  }
+}

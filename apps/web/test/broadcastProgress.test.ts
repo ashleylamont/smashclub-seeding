@@ -302,7 +302,7 @@ describe('OBS intermission source choices and bounded pages', () => {
     expect(pages.some((page) => page.kind === 'bracket')).toBe(true);
   });
 
-  it('keeps published ranks including a withdrawn finalist in a single list', () => {
+  it('keeps published ranks including a withdrawn finalist and labels the uncovered field', () => {
     const data = fixture(2, false);
     data.plan.structureOptions = {
       roundRobinMeetings: 1,
@@ -341,7 +341,9 @@ describe('OBS intermission source choices and bounded pages', () => {
     );
     expect(pages).toHaveLength(1);
     expect(pages[0]).toMatchObject({
-      columns: 1,
+      columns: 2,
+      assigned: true,
+      bands: [{ title: 'Championship' }, { title: 'Outside finals' }],
       rows: [
         { id: 'entrant-0', place: 1, withdrawn: true },
         { id: 'entrant-1', place: 2 },

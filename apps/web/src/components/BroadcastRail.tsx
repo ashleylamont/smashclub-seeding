@@ -10,6 +10,7 @@ export function BroadcastRail({
   eventName,
   sidebar,
   matches,
+  qualification,
   recentCount,
   progress,
   reportingQr,
@@ -20,6 +21,7 @@ export function BroadcastRail({
   eventName: string;
   sidebar: OverlaySidebar;
   matches: readonly ResultMatch[];
+  qualification?: readonly BroadcastLadderField[];
   recentCount: number;
   progress: { label: string; complete: number; total: number };
   reportingQr: ReactNode;
@@ -101,7 +103,11 @@ export function BroadcastRail({
         />
       ) : (
         sidebar.recentResults === 'sidebar' && (
-          <BroadcastRecentSets matches={matches} count={recentCount} />
+          <BroadcastRecentSets
+            qualification={qualification}
+            matches={matches}
+            count={recentCount}
+          />
         )
       )}
       {sidebar.eventProgress && (

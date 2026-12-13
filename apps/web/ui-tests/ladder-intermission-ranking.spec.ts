@@ -74,8 +74,18 @@ for (const width of [1280, 1920]) {
       await page.goto(`/overlay/${PLAN_ID}?presentation=progress&progressContent=standings`);
       const columns = page.getByRole('list', { name: 'Standings through round 3' });
       await expect(columns).toHaveCount(2);
-      await expect(columns.first().locator('li > b')).toHaveText(['1', '2', '3', '4', '5', '6']);
-      await expect(columns.last().locator('li > b')).toHaveText(['7', '8', '9', '10', '11', '12']);
+      await expect(page.locator('.intermission-ladder-grid h3 small')).toHaveText(['1–8', '9–12']);
+      await expect(columns.first().locator('li > b')).toHaveText([
+        '1',
+        '2',
+        '3',
+        '4',
+        '5',
+        '6',
+        '7',
+        '8',
+      ]);
+      await expect(columns.last().locator('li > b')).toHaveText(['9', '10', '11', '12']);
       await expect(columns.locator('.intermission-ladder-name')).toHaveText(
         entrants.map(({ name }) => name),
       );

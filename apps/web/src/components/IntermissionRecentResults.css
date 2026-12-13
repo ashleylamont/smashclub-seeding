@@ -310,3 +310,102 @@
     }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .intermission-recent-cards {
+    isolation: isolate;
+    overflow-anchor: none;
+  }
+  .intermission-recent-card[data-arrival] {
+    --spot: translate(var(--arrival-x, 0px), var(--arrival-y, 0px)) scale(var(--arrival-scale, 1));
+    z-index: 1;
+    animation: intermission-arrival 2100ms;
+  }
+  .intermission-recent-card[data-arrival='spotlight'] {
+    position: relative;
+  }
+  .intermission-recent-card[data-arrival='spotlight']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: 0 0 0 0.32em var(--event-ink);
+    background: var(--event-ink);
+    z-index: -1;
+    opacity: 0;
+    animation: intermission-veil 2100ms;
+  }
+  .intermission-recent-card[data-arrival='spotlight'] ~ article {
+    animation: intermission-make-room 2100ms;
+  }
+  .intermission-recent-card[data-arrival] .intermission-recent-players::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: linear-gradient(
+      110deg,
+      transparent 25%,
+      var(--event-orange) 25% 47%,
+      var(--event-bone) 47% 51%,
+      transparent 51% 53%,
+      var(--event-orange) 53% 56%,
+      transparent 56%
+    );
+    transform: translateX(100%);
+    animation: intermission-ribbon 540ms cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  .intermission-recent-card[data-arrival] .intermission-recent-score {
+    animation: intermission-score-land 420ms 210ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+@keyframes intermission-veil {
+  0%,
+  74% {
+    opacity: 1;
+  }
+  94% {
+    opacity: 0;
+  }
+}
+@keyframes intermission-ribbon {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes intermission-score-land {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.92);
+  }
+}
+@keyframes intermission-arrival {
+  0% {
+    opacity: 0;
+    transform: var(--spot) scale(0.84);
+  }
+  14%,
+  64% {
+    opacity: 1;
+    transform: var(--spot);
+    animation-timing-function: cubic-bezier(0.63, 0, 0.19, 1);
+  }
+  95%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes intermission-make-room {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  10%,
+  64% {
+    opacity: 0.28;
+  }
+}

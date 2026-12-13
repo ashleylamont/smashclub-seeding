@@ -17,7 +17,10 @@ import type { NativeBracketView } from './EventNightBoard';
 import './LadderRoundBoard.css';
 
 type Pin = { round: number; id: string };
-type Route = { path: string; opponent: boolean };
+type Route = { path: string; opponent: boolean; from: number };
+
+// Cap the overall stagger for long ladders. Position reads must not wait for the animation.
+const roundDelay = (round: number) => `${Math.min(round - 1, 4) * 80}ms`;
 
 // The path belongs in the gap between two columns. Short and long changes in
 // rank both leave and approach the rows horizontally, with softened corners.
@@ -61,7 +64,6 @@ export function LadderRoundBoard({
   const grid = useRef<HTMLDivElement>(null);
   const groupSizing = useRef<HTMLDivElement>(null);
   const [routes, setRoutes] = useState<Route[]>([]);
-  const arrow = useId();
   const columns = ladderRoundColumns(field, matches).map((column) => {
     const groups = pipeline
       ? ladderFinalGroups(
@@ -128,6 +130,7 @@ export function LadderRoundBoard({
         next.push({
           path: movementPath(x1, y1, x2, y2, opponent),
           opponent,
+          from,
         });
       };
       for (let round = 1; round <= field.rounds; round++) connect(pinId, round, round + 1, false);
@@ -305,32 +308,41 @@ export function LadderRoundBoard({
               </span>
             ))}
           </div>
-          <svg className="ladder-round-routes" aria-hidden="true">
-            <defs>
-              <marker
-                id={arrow}
-                markerWidth="8"
-                markerHeight="8"
-                markerUnits="userSpaceOnUse"
-                refX="7"
-                refY="4"
-                orient="auto"
-              >
-                <path d="M 0 0 L 7 4 L 0 8" fill="var(--tier-1)" />
-              </marker>
-            </defs>
-            {routes.map((route, index) => (
-              <path
-                key={index}
-                d={route.path}
-                data-opponent={route.opponent || undefined}
-                markerEnd={route.opponent ? undefined : `url(#${arrow})`}
-              />
-            ))}
-          </svg>
+          <LadderRoutes key={pinId} routes={routes} />
         </div>
       </div>
     </div>
+  );
+}
+
+function LadderRoutes({ routes }: { routes: Route[] }) {
+  const arrow = useId();
+  return (
+    <svg className="ladder-round-routes" aria-hidden="true">
+      <defs>
+        <marker
+          id={arrow}
+          markerWidth="8"
+          markerHeight="8"
+          markerUnits="userSpaceOnUse"
+          refX="7"
+          refY="4"
+          orient="auto"
+        >
+          <path d="M 0 0 L 7 4 L 0 8" fill="var(--tier-1)" />
+        </marker>
+      </defs>
+      {routes.map((route) => (
+        <path
+          key={`${route.from}-${route.opponent}`}
+          d={route.path}
+          pathLength={route.opponent ? undefined : 1}
+          style={{ animationDelay: roundDelay(route.from) }}
+          data-opponent={route.opponent || undefined}
+          markerEnd={route.opponent ? undefined : `url(#${arrow})`}
+        />
+      ))}
+    </svg>
   );
 }
 
@@ -375,7 +387,12 @@ function LadderRowView({
           aria-pressed={pinned}
           onClick={() => onPin(row.id!)}
         >
-          <span className="ladder-round-place">{row.place}</span>
+          <span
+            className="ladder-round-place"
+            style={pinned ? { animationDelay: roundDelay(round) } : undefined}
+          >
+            {row.place}
+          </span>
           <span className="ladder-round-identity">
             <span className="ladder-round-name">
               <span className="ladder-round-alias" title={name(row.id)}>

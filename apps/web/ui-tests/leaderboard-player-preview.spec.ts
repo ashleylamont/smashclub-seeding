@@ -513,13 +513,10 @@ for (const theme of ['dark', 'light'] as const)
       await expect(page.locator('.smashmas-snow')).toBeHidden();
       await expect(page.locator('.smashmas-gift svg')).toHaveCSS('animation-name', 'none');
       if (width <= 860) await page.getByRole('button', { name: /^Stats/ }).click();
-      const term = page.getByRole('button', { name: 'Up the chimney' });
-      await term.press('Enter');
-      await expect(page.getByRole('button', { name: 'Biggest climb' })).toBeFocused();
-      await page.keyboard.press('Space');
-      await expect(term).toBeFocused();
+      await expect(page.locator('.stat-climber dt')).toHaveText('Biggest climb');
+      await expect(page.locator('.stat-climber dt button')).toHaveCount(0);
       await tree.press('Enter');
-      await expect(page.getByRole('button', { name: 'Dim the Smashmas tree' })).toHaveAttribute(
+      await expect(page.getByRole('button', { name: 'Dim the tree lights' })).toHaveAttribute(
         'aria-pressed',
         'true',
       );
@@ -531,7 +528,7 @@ for (const theme of ['dark', 'light'] as const)
               getComputedStyle(el, '::before').backgroundImage.match(/(?:^|\), )url\("/g)?.length,
           ),
       ).toBe(2);
-      const hearth = page.getByRole('region', { name: 'Smashmas stockings' });
+      const hearth = page.getByRole('region', { name: 'Stockings' });
       await hearth.getByRole('button', { name: 'Look inside the red stocking' }).press('Enter');
       await expect(hearth).toContainText('A lump of coal. No items.');
       await hearth.getByRole('button', { name: 'Look inside the green stocking' }).press('Space');
@@ -542,7 +539,7 @@ for (const theme of ['dark', 'light'] as const)
         await snowman.press('Enter');
         await expect(snowman).toHaveText(state);
       }
-      const present = page.getByRole('button', { name: 'Unwrap a Smashmas present' });
+      const present = page.getByRole('button', { name: 'Unwrap a present' });
       await present.press('Enter');
       const dialog = page.getByRole('dialog');
       await expect(dialog).toContainText('snowman scared of pools');
@@ -562,7 +559,7 @@ for (const theme of ['dark', 'light'] as const)
       await expect(dialog).toContainText('snow drift');
       await page.keyboard.press('Escape');
       await expect(present).toBeFocused();
-      await page.getByRole('button', { name: 'Smashmas', exact: true }).click();
+      await page.getByRole('button', { name: 'Decorations', exact: true }).click();
       await chooseOption(dialog.getByRole('combobox'), 'off');
       await page.reload();
       await expect(page.getByRole('heading', { name: 'Rankings' })).toBeVisible();
@@ -587,7 +584,7 @@ test('Smashmas follows local December boundaries and the logo calls in a sleigh'
     await expect(page.getByRole('heading', { name: 'Rankings' })).toBeVisible();
     await expect(lights).toHaveCount(visible ? 1 : 0);
   }
-  await page.getByRole('button', { name: 'Smashmas', exact: true }).click();
+  await page.getByRole('button', { name: 'Decorations', exact: true }).click();
   await chooseOption(page.getByRole('combobox', { name: 'Seasonal decorations' }), 'on');
   await page.reload();
   await expect(lights).toBeVisible();
@@ -649,7 +646,7 @@ test.describe('touch cracker', () => {
   test('a swipe without a synthetic click reveals just one punchline', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('nemesis.smashmas', 'on'));
     await openRankings(page);
-    await page.getByRole('button', { name: 'Unwrap a Smashmas present' }).tap();
+    await page.getByRole('button', { name: 'Unwrap a present' }).tap();
     const dialog = page.getByRole('dialog');
     const pull = dialog.getByRole('button', { name: 'Pull the cracker' });
     const box = (await pull.boundingBox())!;
@@ -674,8 +671,8 @@ test('special dates in the Smashmas skyline respect local time and Off', async (
   await page.setViewportSize({ width: 320, height: 700 });
   await openRankings(page);
   for (const [day, caption] of [
-    [24, 'Merry Smashmas!'],
-    [25, 'Merry Smashmas!'],
+    [24, 'Merry Christmas!'],
+    [25, 'Merry Christmas!'],
     [26, 'POW!'],
     [31, '✷ ✴ ✷'],
   ] as const) {

@@ -74,7 +74,23 @@ for (const [width, theme] of [
 
     await page.goto(`/overlay/${PLAN_ID}?presentation=progress&progressContent=standings`);
     const ranking = page.locator('.intermission-ladder-grid');
-    await expect(ranking.getByRole('list')).toHaveCount(4);
+    await expect(page.getByText('Projected brackets')).toBeVisible();
+    await expect(ranking.getByRole('list')).toHaveCount(5);
+    await expect(ranking.locator('h3 span')).toHaveText([
+      'Championship',
+      'Placement',
+      'Placement 2',
+      'Placement 3',
+      'Placement 4',
+    ]);
+    await expect(ranking.locator('h3 small')).toHaveText([
+      '1–8',
+      '9–16',
+      '17–24',
+      '25–32',
+      '33–40',
+    ]);
+    await expect(ranking.locator('ol > li:first-child b')).toHaveText(['1', '9', '17', '25', '33']);
     await expect(ranking.getByRole('listitem')).toHaveCount(40);
     await expect(ranking.locator('.intermission-ladder-name')).toHaveText(
       order.map(({ name }) => name),
@@ -120,6 +136,7 @@ for (const [width, theme] of [
     await page.clock.install();
     await page.goto(`/overlay/${PLAN_ID}?presentation=gameplay`);
     await expect(page.locator('.broadcast-topline')).toContainText('LADDER');
+    await expect(page.locator('.broadcast-recent-sets small').first()).toHaveText('Ladder round 2');
     await expect(page.getByRole('region', { name: 'Current ladder standings' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Display setup' }).click();
     const toggle = page.getByRole('switch', { name: 'Show ladder standings during play' });
@@ -272,6 +289,7 @@ for (const [width, theme] of [
     });
     await page.goto(`/overlay/${PLAN_ID}?presentation=progress&progressContent=standings`);
     await expect(page.getByText('Final qualification standings')).toBeVisible();
+    await expect(page.getByText('Assigned brackets')).toBeVisible();
     await expect(ranking.locator('.intermission-ladder-name').first()).toHaveText(
       `${longAlias} · Withdrawn`,
     );

@@ -9,7 +9,12 @@ function eventId(value: unknown) {
     : undefined;
 }
 
-export type OperatorDestination = { operate: string; view?: OpsSection; station?: string };
+export type OperatorDestination = {
+  operate: string;
+  view?: OpsSection;
+  station?: string;
+  capture?: 'browser' | 'obs';
+};
 
 export function operatorDestination(
   search: Record<string, unknown>,
@@ -18,7 +23,11 @@ export function operatorDestination(
   if (!operate) return;
   const view = opsSectionFromSearch(search.view);
   const station = view === 'broadcast' ? eventId(search.station) : undefined;
-  return { operate, view, station };
+  const capture =
+    view === 'broadcast' && (search.capture === 'browser' || search.capture === 'obs')
+      ? search.capture
+      : undefined;
+  return { operate, view, station, capture };
 }
 
 export function loginSearch(search: Record<string, unknown>): Partial<OperatorDestination> & {
@@ -38,12 +47,18 @@ export function loginSearch(search: Record<string, unknown>): Partial<OperatorDe
     operate: operator?.operate,
     view: operator?.view,
     station: operator?.station,
+    capture: operator?.capture,
     crowdPicks: !claim && !operator ? crowdPicks : undefined,
   };
 }
 
-export function operatorPath({ operate, view, station }: OperatorDestination) {
+export function operatorPath({ operate, view, station, capture }: OperatorDestination) {
   const search = new URLSearchParams();
+  if (capture) {
+    if (station) search.set('station', station);
+    if (capture === 'obs') search.set('source', 'obs');
+    return `/capture/${operate}${search.size ? `?${search}` : ''}`;
+  }
   if (view) search.set('view', view);
   if (station) search.set('station', station);
   return `/operate/${operate}${search.size ? `?${search}` : ''}`;

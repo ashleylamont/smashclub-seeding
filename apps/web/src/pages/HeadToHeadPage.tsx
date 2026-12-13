@@ -1,4 +1,3 @@
-import { SmashmasTerm } from '../components/SmashmasExtras';
 import { Holly } from '../components/Smashmas';
 import { Smashmas } from '../lib/smashmas';
 import { useContext, useEffect, useState } from 'react';
@@ -357,9 +356,7 @@ function ComparisonResults({ data }: { data: ReadyComparison }) {
       {forecast && <RatingNightComparison players={players} ratingNight={ratingNight} />}
       {history && history.recent.length > 0 && (
         <section className="card h2h-recent" aria-labelledby="h2h-recent">
-          <h2 id="h2h-recent">
-            <SmashmasTerm festive="Recent snowdowns">Recent meetings</SmashmasTerm>
-          </h2>
+          <h2 id="h2h-recent">Recent meetings</h2>
           {history.recent.length < total && (
             <p className="muted">
               Latest {history.recent.length} of {total} played sets.

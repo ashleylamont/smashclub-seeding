@@ -228,6 +228,16 @@ export function additionalDecision(
         'The playing match changed.',
       );
       basis[m.id] = m.revision;
+      if (command.capture) {
+        const { stationId, sideRevision } = command.capture;
+        requireFact(
+          state.settings.published &&
+            m.stationId === stationId &&
+            (state.broadcastSides?.[stationId]?.revision ?? 0) === sideRevision,
+          'The captured station or player order changed.',
+        );
+        basis[`broadcast:${stationId}`] = sideRevision;
+      }
       basis.progress = m.progressRevision;
       m.started = true;
       m.liveScore1 = command.score1;

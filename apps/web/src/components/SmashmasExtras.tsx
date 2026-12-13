@@ -6,23 +6,6 @@ import { useNow } from '../lib/useNow';
 import { Button } from './ui/Button';
 import './SmashmasExtras.css';
 
-/** Keep the real term available on touchscreens as well as on hover. */
-export function SmashmasTerm({ children, festive }: { children: string; festive: string }) {
-  const [original, setOriginal] = useState(false);
-  if (!useContext(Smashmas)) return children;
-  const alternate = original ? festive : children;
-  return (
-    <Button
-      variant="plain"
-      className="link-button smashmas-term"
-      title={`Show “${alternate}”`}
-      onClick={() => setOriginal(!original)}
-    >
-      {original ? children : festive}
-    </Button>
-  );
-}
-
 const stockings = [
   { colour: '#dc385a', label: 'red', gift: 'A lump of coal. No items.' },
   { colour: '#167e71', label: 'green', gift: 'A paper crown. King of friendlies.' },
@@ -33,7 +16,7 @@ export function Mantel() {
   const [picked, setPicked] = useState<number | null>(null);
   if (!useContext(Smashmas)) return null;
   return (
-    <section className="smashmas-mantel" aria-label="Smashmas stockings">
+    <section className="smashmas-mantel" aria-label="Stockings">
       <div className="mantel-shelf">
         <svg aria-hidden="true" viewBox="0 0 190 114">
           <path fill="#914344" d="M13 12h164v98H13z" />
@@ -102,7 +85,7 @@ export function DecemberSky() {
       <span
         className="december-sky boxing-day"
         role="img"
-        aria-label="POW! The punch from Smashmas Eve finally landed"
+        aria-label="POW! The punch from Christmas Eve finally landed"
       >
         POW!
       </span>
@@ -113,7 +96,7 @@ export function DecemberSky() {
         ✷ ✴ ✷
       </span>
     );
-  if (day === 24 || day === 25) return <span className="december-sky">Merry Smashmas!</span>;
+  if (day === 24 || day === 25) return <span className="december-sky">Merry Christmas!</span>;
   return null;
 }
 

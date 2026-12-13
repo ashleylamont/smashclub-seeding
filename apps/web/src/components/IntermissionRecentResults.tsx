@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isCharacterSlug } from '@smashclub/shared';
 import type { LiveMatch } from '../lib/eventDisplay';
 import { linkedFinalCaption } from '../lib/linkedFinalCaption';
@@ -66,14 +66,71 @@ function useMainPortraits(slugKey: string) {
   return portraits;
 }
 
+/** Polling, portrait decoding and page rotation must not replay a result. */
+function useResultArrival(order: string, reduced: boolean) {
+  const grid = useRef<HTMLDivElement>(null);
+  const previous = useRef<string[]>([]);
+  useLayoutEffect(() => {
+    const host = grid.current;
+    const children = Array.from(host?.querySelectorAll<HTMLElement>('[data-match-id]') ?? []);
+    const before = previous.current;
+    previous.current = children.map((card) => card.dataset.matchId!);
+    const [first] = children;
+    if (!host || reduced || !before.length || !first || before.includes(first.dataset.matchId!))
+      return;
+    if (!first.querySelector('.intermission-recent-score')) return;
+
+    // Measure once at the actual source size. A one-column or very tall card
+    // stays in its slot, and the headline and QR are outside this grid.
+    const { clientWidth: width, clientHeight: height } = host;
+    const scale = Math.min(
+      1.8,
+      (width * 0.92) / first.offsetWidth,
+      (height * 0.88) / first.offsetHeight,
+    );
+    const spotlight = scale > 1.1 && host.hasAttribute('data-grid') && width > 640;
+    // Read every slot before writing transforms. Wrap into the next row locally.
+    const offsets = children.slice(1).map((card) => {
+      const source = children[before.indexOf(card.dataset.matchId!)];
+      return source?.offsetTop === card.offsetTop ? source.offsetLeft - card.offsetLeft : -20;
+    });
+    if (spotlight) {
+      first.style.setProperty('--arrival-x', `${(width - first.offsetWidth) / 2}px`);
+      first.style.setProperty('--arrival-y', `${(height - first.offsetHeight) / 2}px`);
+      first.style.setProperty('--arrival-scale', String(scale));
+    }
+    first.dataset.arrival = spotlight ? 'spotlight' : 'slot';
+    const shifts = offsets.map((dx, index) => {
+      return children[index + 1]!.animate(
+        [{ transform: `translateX(${dx}px)` }, { transform: 'none' }],
+        {
+          duration: 580,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        },
+      );
+    });
+    return () => {
+      shifts.forEach((animation) => animation.cancel());
+      delete first.dataset.arrival;
+      first.style.removeProperty('--arrival-x');
+      first.style.removeProperty('--arrival-y');
+      first.style.removeProperty('--arrival-scale');
+    };
+  }, [order, reduced]);
+  return grid;
+}
+
 export function IntermissionRecentResults({
   matches,
   labelledBy,
+  reduced,
 }: {
   matches: readonly LiveMatch[];
   labelledBy: string;
+  reduced: boolean;
 }) {
   const results = matches.filter(({ status }) => status === 'complete');
+  const grid = useResultArrival(JSON.stringify(results.map(({ id }) => id)), reduced);
   const cards = results.map((match) => {
     const result = matchPresentation(match, true);
     const winnerKnown = Boolean(
@@ -115,6 +172,7 @@ export function IntermissionRecentResults({
     <section className="intermission-recent" aria-labelledby={labelledBy}>
       {cards.length ? (
         <div
+          ref={grid}
           className="intermission-recent-cards"
           data-count={cards.length}
           data-grid={cards.length > 3 || undefined}

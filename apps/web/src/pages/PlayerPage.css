@@ -27,12 +27,22 @@
   gap: var(--s4);
 }
 
+.profile-location {
+  display: flex;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  flex-wrap: wrap;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  margin-bottom: var(--s2);
+}
+
 .profile-identity .eyebrow {
   color: var(--highlight);
   font: 700 var(--fs-sm)/var(--line-body) var(--sans);
   letter-spacing: normal;
   text-transform: none;
-  margin-bottom: var(--s2);
+  margin: 0;
 }
 
 .profile-name {
@@ -124,6 +134,7 @@
 }
 
 .profile-stats dd.num {
+  scroll-margin-block: var(--s3);
   margin: 0;
   font-size: var(--fs-lg);
   font-weight: 700;
@@ -450,6 +461,17 @@
   height: clamp(11rem, 21vw, 15rem);
   margin-block: var(--s3);
 }
+/* Keep the transparent night picker reachable through the overlaid estimates. */
+.profile-plot
+  :is(
+    .recharts-area,
+    .recharts-line,
+    .recharts-line-dots,
+    .recharts-active-dot,
+    .recharts-reference-line
+  ) {
+  pointer-events: none;
+}
 .profile-progression:has(.rating-night) .recharts-wrapper {
   cursor: pointer;
 }
@@ -586,5 +608,68 @@
   }
   .profile-recent li {
     grid-template-columns: 10ch minmax(0, 1fr) auto;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .profile-name.profile-travel {
+    transform-origin: left top;
+    position: relative;
+    z-index: 3;
+    pointer-events: none;
+  }
+  /* Keep the destination measured, including the chart, while the name moves. */
+  .profile-name.profile-pending {
+    visibility: hidden;
+  }
+  .player-page {
+    & > :not(.profile-header),
+    & .profile-header > :not(.profile-identity),
+    & .profile-identity > :not(.profile-byline),
+    & .profile-byline > :not(.profile-name) {
+      visibility: var(--detail-visibility, visible);
+      opacity: var(--detail-opacity, 1);
+      transition: opacity var(--detail-fade, var(--duration-fast)) var(--ease-out);
+    }
+    &:has(.profile-pending, .profile-travel) {
+      --detail-visibility: hidden;
+      --detail-opacity: 0;
+      --detail-fade: 0ms;
+
+      & .profile-plot :is(.recharts-responsive-container, .peak-hat, .recharts-reference-line) {
+        animation-play-state: paused;
+      }
+    }
+  }
+  .profile-plot .recharts-responsive-container {
+    animation: profile-trace 500ms var(--ease-out) 80ms backwards;
+  }
+  .profile-plot :is(.peak-hat, .recharts-reference-line) {
+    animation: profile-pin var(--duration-panel) var(--ease-out) 410ms backwards;
+  }
+  .profile-night-marker {
+    transition: transform var(--duration-glide) var(--ease-glide);
+  }
+  .rating-night-values > div:first-child dd {
+    animation: night-readout var(--duration-panel) var(--ease-out);
+  }
+  @keyframes night-readout {
+    from {
+      opacity: 0.65;
+      transform: translateY(var(--s1));
+    }
+  }
+  @keyframes profile-trace {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes profile-pin {
+    from {
+      opacity: 0;
+    }
   }
 }

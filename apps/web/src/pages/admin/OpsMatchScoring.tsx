@@ -55,6 +55,76 @@ function isPoolGameCorrection(match: Match, score1: ScoreInputValue, score2: Sco
   );
 }
 
+type ScreenOrder = { swapped: boolean; revision: number };
+function staleScore(
+  match: Match,
+  revision: number,
+  progressRevision: number,
+  live: boolean,
+  order?: ScreenOrder,
+  capture?: ScreenOrder,
+) {
+  return (
+    revision !== match.revision ||
+    (order !== undefined && order.revision !== capture?.revision) ||
+    ((live || capture !== undefined) && progressRevision !== match.progressRevision)
+  );
+}
+
+function saveProgress(
+  match: Match,
+  order: ScreenOrder | undefined,
+  requestId: string,
+  input: {
+    expectedRevision: number;
+    expectedProgressRevision: number;
+    score1: number;
+    score2: number;
+  },
+) {
+  const score = { matchId: match.id, ...input };
+  if (!order) return trpc.eventOps.updateLiveScore.mutate(score);
+  if (!match.stationId) throw new Error('This match is no longer on the selected station.');
+  return trpc.eventOps.live.command.mutate({
+    planId: match.eventPlanId,
+    requestId,
+    command: {
+      kind: 'progress',
+      ...score,
+      capture: { stationId: match.stationId, sideRevision: order.revision },
+    },
+  });
+}
+
+type ScoreSide = {
+  name: Match['player1Name'];
+  score: ScoreInputValue;
+  change: (value: ScoreInputValue) => void;
+};
+function orderedFields(order: ScreenOrder | undefined, one: ScoreSide, two: ScoreSide) {
+  const [left, right] = order?.swapped ? [two, one] : [one, two];
+  return {
+    player1Name: left.name,
+    player2Name: right.name,
+    score1: left.score,
+    score2: right.score,
+    onScore1: left.change,
+    onScore2: right.change,
+  };
+}
+
+type MatchScoringProps = {
+  match: Match;
+  disabled: boolean;
+  act: Action;
+  callDesk?: UntakenCallDesk;
+  children: ReactNode;
+  scoreEditorRef?: Ref<ScoreEditor>;
+  queueFeedback?: string;
+  onEditingChange?: (active: boolean) => void;
+  capture?: ScreenOrder;
+};
+
 export function MatchScoring({
   match,
   disabled,
@@ -63,19 +133,15 @@ export function MatchScoring({
   children,
   scoreEditorRef,
   queueFeedback,
-}: {
-  match: Match;
-  disabled: boolean;
-  act: Action;
-  callDesk?: UntakenCallDesk;
-  children: ReactNode;
-  scoreEditorRef?: Ref<ScoreEditor>;
-  queueFeedback?: string;
-}) {
+  onEditingChange,
+  capture,
+}: MatchScoringProps) {
   const confirmAction = useConfirmation();
   const [dialog, setDialog] = useState(false);
   const [editing, setEditing] = useState<'live' | 'final' | null>(null);
+  useLayoutEffect(() => onEditingChange?.(editing !== null), [editing, onEditingChange]);
   const [replaySource, setReplaySource] = useState<string>();
+  const [order, setOrder] = useState(capture);
   const [revision, setRevision] = useState(match.revision);
   const [progressRevision, setProgressRevision] = useState(match.progressRevision);
   const [score1, setScore1] = useState<ScoreInputValue>(match.score1 ?? 0);
@@ -91,8 +157,7 @@ export function MatchScoring({
   const stale =
     !approvedToken &&
     editing !== null &&
-    (revision !== match.revision ||
-      (editing === 'live' && progressRevision !== match.progressRevision));
+    staleScore(match, revision, progressRevision, editing === 'live', order, capture);
   const requireDecisive = editing === 'final' && outcome === 'played';
   const needsScores = editing === 'live' || outcome === 'played';
   const reviewPoolGames = requireDecisive && isPoolGameCorrection(match, score1, score2);
@@ -110,6 +175,7 @@ export function MatchScoring({
     setEditing(mode);
     setReplaySource(canReviewWinner ? (match.winnerId ?? undefined) : undefined);
     setRevision(match.revision);
+    setOrder(capture);
     setProgressRevision(match.progressRevision);
     setScore1(match.score1 ?? 0);
     setScore2(match.score2 ?? 0);
@@ -171,6 +237,11 @@ export function MatchScoring({
       throw cause;
     }
   };
+  const changeScore = (set: typeof setScore1) => (value: ScoreInputValue) => {
+    set(value);
+    setRequestId(crypto.randomUUID());
+    setReviewError('');
+  };
   // Closing the queue dialog leaves the draft in the selected match for the score shortcut.
   const form = editing && (
     <form
@@ -198,12 +269,11 @@ export function MatchScoring({
         void act(
           async () => {
             if (editing === 'live')
-              await trpc.eventOps.updateLiveScore.mutate({
-                matchId: match.id,
+              await saveProgress(match, order, requestId, {
                 expectedRevision: revision,
                 expectedProgressRevision: progressRevision,
-                score1: score1 === '' ? 0 : score1,
-                score2: score2 === '' ? 0 : score2,
+                score1: Number(score1),
+                score2: Number(score2),
               });
             else if (correctionToken && score1 !== '' && score2 !== '')
               await saveReviewedScore(score1, score2, correctionToken);
@@ -250,22 +320,13 @@ export function MatchScoring({
       )}
       {needsScores ? (
         <ScoreFields
-          player1Name={match.player1Name}
-          player2Name={match.player2Name}
-          score1={score1}
-          score2={score2}
-          disabled={reviewing}
+          {...orderedFields(
+            order,
+            { name: match.player1Name, score: score1, change: changeScore(setScore1) },
+            { name: match.player2Name, score: score2, change: changeScore(setScore2) },
+          )}
+          disabled={reviewing || (Boolean(capture) && disabled)}
           requireDecisive={requireDecisive}
-          onScore1={(value) => {
-            setScore1(value);
-            setRequestId(crypto.randomUUID());
-            setReviewError('');
-          }}
-          onScore2={(value) => {
-            setScore2(value);
-            setRequestId(crypto.randomUUID());
-            setReviewError('');
-          }}
         />
       ) : (
         <p>
@@ -335,9 +396,16 @@ export function MatchScoring({
       </div>
     </form>
   );
+  if (capture && form) return form;
   return (
     <>
-      <MatchActions match={match} disabled={disabled} openShortcut={openShortcut} begin={begin}>
+      <MatchActions
+        capture={Boolean(capture)}
+        match={match}
+        disabled={disabled}
+        openShortcut={openShortcut}
+        begin={begin}
+      >
         {children}
       </MatchActions>
       {form && dialog && scoreEditorRef ? (
@@ -363,6 +431,7 @@ function focusQueueScore(event: Event, form: HTMLFormElement | null) {
 }
 
 function MatchActions({
+  capture,
   match,
   disabled,
   openShortcut,
@@ -372,6 +441,7 @@ function MatchActions({
   match: Match;
   disabled: boolean;
   openShortcut?: string;
+  capture: boolean;
   begin: (mode: 'live' | 'final', resultType?: 'forfeit') => void;
   children: ReactNode;
 }) {
@@ -379,8 +449,13 @@ function MatchActions({
     <div className="ops-match-actions">
       {children}
       {match.status === 'playing' && (
-        <Button size="small" disabled={disabled} onClick={() => begin('live')}>
-          Update live score
+        <Button
+          size="small"
+          variant={capture ? 'primary' : 'default'}
+          disabled={disabled}
+          onClick={() => begin('live')}
+        >
+          {capture ? 'Correct live score' : 'Update live score'}
         </Button>
       )}
       <Button

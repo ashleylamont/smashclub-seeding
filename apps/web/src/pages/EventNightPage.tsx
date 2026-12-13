@@ -1,4 +1,3 @@
-import { SmashmasTerm } from '../components/SmashmasExtras';
 import { PlayerHubMatches } from '../components/PlayerHubMatches';
 import { EventProgress, PoolSchedule } from '../components/PoolEventStage';
 import { LadderBrowseContext } from '../lib/ladderBrowse';
@@ -309,9 +308,9 @@ function useRoundNavigation(
   const finalMatch = hub.playerMatches.find(
     (m) => m.stage !== 'group' && m.id === hub.nextMatch?.id,
   );
-  const path = field && (
+  const path = hub.player && field && (
     <StepNavigation
-      vertical={Boolean(hub.player)}
+      vertical
       label="Browse tournament rounds"
       selected={
         activeTab === 'brackets'
@@ -562,9 +561,7 @@ function EventPicks({
       )}
       {data.crowdPicksRehearsal && !hub.closed && (
         <section className="card ladder-upcoming-picks">
-          <h2>
-            <SmashmasTerm festive="Next down the chimney">Coming up</SmashmasTerm>
-          </h2>
+          <h2>Coming up</h2>
           {upcoming.length ? (
             <ul>
               {upcoming.map((match) => (

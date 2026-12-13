@@ -220,6 +220,10 @@
 .ladder-round-row[aria-pressed='true'] {
   background: color-mix(in srgb, var(--tier-1) 14%, var(--surface));
 }
+.ladder-round-row[aria-pressed='true'] .ladder-round-place {
+  color: var(--tier-1);
+  font-weight: 700;
+}
 .ladder-round-row[aria-pressed='false']:hover {
   background: var(--surface-hover);
 }
@@ -248,6 +252,26 @@
 .ladder-round-routes > path[data-opponent] {
   stroke: var(--warn);
   stroke-dasharray: 4 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ladder-round-routes > path:not([data-opponent]) {
+    stroke-dasharray: 1;
+    animation: ladder-draw-route var(--duration-glide) var(--ease-out) backwards;
+  }
+  @keyframes ladder-draw-route {
+    from {
+      stroke-dashoffset: 1;
+      marker-end: none;
+    }
+  }
+  .ladder-round-row[aria-pressed='true'] .ladder-round-place {
+    animation: ladder-rank var(--duration-glide) var(--ease-out);
+  }
+  @keyframes ladder-rank {
+    42% {
+      scale: 1.22;
+    }
+  }
 }
 @media (max-width: 700px) {
   .ladder-round-toolbar {

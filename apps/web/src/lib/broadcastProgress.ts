@@ -8,7 +8,7 @@ import {
 } from './eventBracket';
 import { poolStandings } from './eventQueue';
 import { intermissionRecentResults } from './broadcastResults';
-import { latestLadderScores } from './ladderProgress';
+import { ladderFinalGroups, latestLadderScores } from './ladderProgress';
 import type { LiveMatch, PoolQualifierSlot } from './eventDisplay';
 import type { PublicFinalsField } from './qualification';
 import type { trpc } from './trpc';
@@ -86,6 +86,7 @@ export type PoolPanel = {
 type Bracket = ProgressData['nativeBrackets'][number];
 export type BroadcastLadderField = NonNullable<ProgressData['qualification']>[number];
 type LadderRow = BroadcastLadderField['standings'][number];
+type LadderBand = { title: string; rows: LadderRow[] };
 type LinkedBracket = {
   division: 'upper' | 'lower';
   stage: 'main' | 'consolation';
@@ -99,6 +100,8 @@ export type ProgressPage =
       field: BroadcastLadderField;
       rows: LadderRow[];
       columns: number;
+      bands?: LadderBand[];
+      assigned?: boolean;
       scores: ReturnType<typeof latestLadderScores>;
     }
   | {
@@ -130,6 +133,40 @@ const chunks = <T>(items: T[], count: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / count) }, (_, i) =>
     items.slice(i * count, (i + 1) * count),
   );
+
+// Keep bracket cut lines intact, including a short final group. A large bracket
+// can span columns, each labelled with the range of places visible there.
+function ladderBands(
+  data: ProgressData,
+  field: BroadcastLadderField,
+  standings: LadderRow[],
+  rowLimit: number,
+) {
+  const pipeline = data.plan.structureOptions?.pipeline;
+  if (!pipeline) return;
+  const groups = ladderFinalGroups(
+    pipeline,
+    field.division,
+    standings.length,
+    field.complete ? data.nativeBrackets : [],
+  );
+  if (!groups.length) return;
+  const bands: LadderBand[] = [];
+  for (const row of standings) {
+    const group = groups.find(({ start, end }) => row.place >= start && row.place <= end);
+    const title = group?.title ?? 'Outside finals';
+    const last = bands.at(-1);
+    if (
+      !last ||
+      last.rows.length === rowLimit ||
+      last.title !== title ||
+      group?.start === row.place
+    )
+      bands.push({ title, rows: [row] });
+    else last.rows.push(row);
+  }
+  return { bands, assigned: groups.every((group) => group.published) };
+}
 
 /** The native snapshot owns ranking and its settled-round boundary. Never rank by the sets visible to OBS. */
 export function broadcastLadderFields(data: Pick<ProgressData, 'qualification' | 'poolScope'>) {
@@ -337,6 +374,24 @@ export function broadcastProgressPages(
     for (const field of ladderFields) {
       const standings = field.standings.toSorted((a, b) => a.place - b.place);
       const scores = latestLadderScores(field, data.matches);
+      const grouped = ladderBands(data, field, standings, ladderRows);
+      if (grouped) {
+        // Five eight-player brackets fit a landscape broadcast in one frame.
+        const capacity = ladderColumns === 4 ? 5 : ladderColumns;
+        chunks(grouped.bands, capacity).forEach((bands, index) => {
+          pages.push({
+            kind: 'ladder',
+            key: `ladder:${field.division}:${field.poolIndex}:${index}`,
+            field,
+            rows: bands.flatMap((band) => band.rows),
+            scores,
+            bands,
+            assigned: grouped.assigned,
+            columns: bands.length,
+          });
+        });
+        continue;
+      }
       chunks(standings, ladderColumns * ladderRows).forEach((rows, index) => {
         pages.push({
           kind: 'ladder',

@@ -159,6 +159,7 @@ for (const status of ['unavailable', 'expired'] as const)
     await expect(toggle).not.toBeChecked();
     await toggle.press('Space');
     await expect(toggle).toBeChecked();
+    await expect(page.getByText(/enable guest score reports and overlay sharing/)).toBeVisible();
     await page.keyboard.press('Escape');
     await ready(page);
     await expect(page.locator('.broadcast-guest-pass')).toHaveCount(0);

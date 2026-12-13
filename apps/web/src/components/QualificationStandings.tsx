@@ -1,4 +1,3 @@
-import { SmashmasTerm } from './SmashmasExtras';
 import { HelpPopover } from './ui/HelpPopover';
 import type { TournamentPipeline } from '@smashclub/shared';
 import type { LiveMatch } from '../lib/eventDisplay';
@@ -35,13 +34,9 @@ export function QualificationStandings({
   return (
     <section className="event-pool-progress qualification-progress">
       <h2>
-        {panel === 'rounds' && fields.some(({ kind }) => kind === 'ladder') ? (
-          <SmashmasTerm festive="Climb the tree">Ladder rounds</SmashmasTerm>
-        ) : panel === 'standings' ? (
-          <SmashmasTerm festive="The nice list">Qualification standings</SmashmasTerm>
-        ) : (
-          'Qualification standings'
-        )}
+        {panel === 'rounds' && fields.some(({ kind }) => kind === 'ladder')
+          ? 'Ladder rounds'
+          : 'Qualification standings'}
       </h2>
       <div className={panel === 'all' ? 'event-results-grid' : 'qualification-fields'}>
         {fields
@@ -117,7 +112,7 @@ export function QualificationStandings({
                     recordedOnly={recordedOnly}
                   />
                 )}
-                {panel === 'all' && field.ladderHistory && (
+                {!showRounds && field.ladderHistory && (
                   <LadderMovement
                     history={field.ladderHistory}
                     names={names}

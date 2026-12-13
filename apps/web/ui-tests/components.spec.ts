@@ -233,3 +233,47 @@ test('search supports keyboard selection and score counters respect draft edits 
   await minus.click();
   await expect(score).toHaveValue('4');
 });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`one moving underline follows committed tabs and route links · ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('/ui');
+    const list = page.getByRole('tablist', { name: 'Component examples' });
+    await expect(list).toHaveAttribute('data-selection-line', 'still');
+    await ready(page);
+    const read = () =>
+      list.evaluate((strip) => {
+        const matrix = new DOMMatrixReadOnly(getComputedStyle(strip, '::before').transform);
+        return [matrix.e, matrix.a];
+      });
+    const original = await read();
+    await page.getByRole('tab', { name: 'Controls' }).press('ArrowRight');
+    expect(await read()).toEqual(original);
+    await page.keyboard.press('Enter');
+    await expect(list).toHaveAttribute('data-selection-line', 'move');
+    const selection = page.getByRole('tab', { name: 'Reporting' });
+    const target = await selection.evaluate((el: HTMLElement) => [el.offsetLeft, el.offsetWidth]);
+    expect(target).not.toEqual(original);
+    await expect.poll(read).toEqual(target);
+    const timing = await list.evaluate(
+      (strip) => getComputedStyle(strip, '::before').transitionDuration,
+    );
+    expect(timing).toBe(reducedMotion === 'reduce' ? '0s' : '0.25s');
+    await page.locator('.nav-links a[href="/tournaments"]').click();
+    await page.locator('.nav-links a[href="/play"]').click();
+    const nav = page.locator('.nav-links');
+    await expect(nav).toHaveAttribute('data-selection-line', 'move');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() =>
+        nav.evaluate((strip) => {
+          const target = strip.querySelector<HTMLElement>('[aria-current="page"]')!;
+          const m = new DOMMatrixReadOnly(getComputedStyle(strip, '::before').transform);
+          return Math.abs(m.e - target.offsetLeft) + Math.abs(m.a - target.offsetWidth);
+        }),
+      )
+      .toBeLessThan(1);
+  });
+}

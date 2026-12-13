@@ -51,6 +51,36 @@ async function rpc(name, input, write = false) {
   return JSON.parse(raw).result.data;
 }
 const plans = await rpc('admin.eventPlanner.plans');
+const broadcast = plans.find((plan) => plan.name === 'Broadcast rehearsal · 36 entrants');
+assert.ok(broadcast);
+const broadcastState = await rpc('eventOps.snapshot', { planId: broadcast.id });
+assert.equal(broadcastState.qualification[0].standings.length, 36);
+assert.equal(broadcastState.qualification[0].standingsThroughRound, 2);
+assert.equal(broadcastState.qualification[0].played, 6);
+const stage = broadcastState.stations.find(({ name }) => name === 'Main stage');
+const onAir = broadcastState.matches.find(({ id }) => id === stage.currentMatchId);
+assert.equal(onAir.status, 'playing');
+assert.equal(onAir.stationId, stage.id);
+assert.equal(onAir.score1 ?? 0, 0);
+assert.equal(onAir.score2 ?? 0, 0);
+assert.ok(onAir.player1Characters.length && onAir.player2Characters.length);
+assert.ok((await rpc('eventOps.guests.overlayInvitation', { planId: broadcast.id }))?.token);
+for (const [shortcut, page] of Object.entries({
+  desk: 'capture', obs: 'capture', overlay: 'overlay', event: 'play',
+})) {
+  const response = await fetch(`${origin}/api/rehearsal/${shortcut}`);
+  assert.equal(response.status, 200);
+  const { pathname, searchParams } = new URL(response.url);
+  assert.equal(pathname, `/${page}/${broadcast.id}`);
+  if (page !== 'play') assert.equal(searchParams.get('station'), stage.id);
+  if (page === 'capture') assert.equal(searchParams.get('source'), shortcut === 'obs' ? 'obs' : null);
+  if (page === 'overlay') {
+    assert.equal(searchParams.get('capture'), '1');
+    assert.equal(searchParams.get('controls'), '0');
+    assert.equal(searchParams.get('presentation'), 'event');
+  }
+}
+console.log('Broadcast rehearsal verified with a live set and stable desk and overlay links.');
 const practice = plans.find((plan) => plan.name === 'Practice Ladder · 40 entrants');
 assert.ok(practice);
 const { entries, plan } = await rpc('admin.eventPlanner.plan', { planId: practice.id });

@@ -408,6 +408,7 @@ function PlayerHubBracketSection({
       recordedOnly={board.closed}
       canPreviewMatchPlayer={canPreviewMatchPlayer}
       profileMemberNames={profileMemberNames}
+      highlightEntrants={board.identities}
       graphicContext={{
         eventName: data.plan.name,
         eventDate: formatDate(data.plan.eventDate),

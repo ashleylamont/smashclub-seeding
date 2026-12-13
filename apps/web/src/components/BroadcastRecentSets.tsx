@@ -1,3 +1,4 @@
+import type { BroadcastLadderField } from '../lib/broadcastProgress';
 import { recentResults, resultHeadline, type ResultMatch } from '../lib/broadcastResults';
 import { resultStageLabel } from '../lib/broadcastSidebar';
 import { matchParticipantName, matchPresentation } from '../lib/matchPresentation';
@@ -5,9 +6,11 @@ import { matchParticipantName, matchPresentation } from '../lib/matchPresentatio
 /** Stable match IDs update a corrected result in place; only the footer owns result flashes. */
 export function BroadcastRecentSets({
   matches,
+  qualification,
   count,
 }: {
   matches: readonly ResultMatch[];
+  qualification?: readonly BroadcastLadderField[];
   count: number;
 }) {
   const results = recentResults(matches, count);
@@ -20,7 +23,7 @@ export function BroadcastRecentSets({
       {results.length ? (
         results.map((match) => {
           const presentation = matchPresentation(match);
-          const caption = resultStageLabel(match);
+          const caption = resultStageLabel(match, qualification);
           return (
             <article
               key={match.id}

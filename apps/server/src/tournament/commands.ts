@@ -100,6 +100,7 @@ export const additionalCommands = [
     matchId: id,
     expectedRevision: revision,
     expectedProgressRevision: revision,
+    capture: z.object({ stationId: id, sideRevision: revision }).optional(),
     score1: revision.max(5),
     score2: revision.max(5),
   }),

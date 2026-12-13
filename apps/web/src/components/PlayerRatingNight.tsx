@@ -55,7 +55,7 @@ export function PlayerRatingNight({
       <dl className="rating-night-values" aria-live="polite">
         <div>
           <dt>WHR estimate</dt>
-          <dd className="num">
+          <dd key={night.eventKey} className="num">
             {night.preRating === null && night.postRating === null
               ? 'Unavailable'
               : `${night.preRating?.toFixed(1) ?? 'Unavailable'} → ${night.postRating?.toFixed(1) ?? 'Unavailable'}`}
