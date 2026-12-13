@@ -90,7 +90,7 @@ export function CrowdPicksPage() {
           <section className="crowd-standings-board" aria-labelledby="crowd-standings-heading">
             <h2 id="crowd-standings-heading">Leaderboard</h2>
             <p className="muted">
-              Make {standings.minimum} settled picks to rank. Your latest {standings.window} count.{' '}
+              You rank as soon as your first pick settles. Your latest {standings.window} count.{' '}
               <InfoTip label="How Crowd Picks ranks spectators">
                 The ranking adds two correct and two missed picks to each record before comparing
                 accuracy, so a shorter streak carries less weight. The table shows actual picks.
@@ -98,7 +98,7 @@ export function CrowdPicksPage() {
             </p>
             {standings.entries.length === 0 ? (
               <EmptyState title="No ranked spectators yet">
-                The first rankings will appear after enough picks have settled.
+                Rankings appear when a player with a linked profile gets their first result.
               </EmptyState>
             ) : (
               <table className="crowd-standings-table" aria-label="Crowd Picks standings">

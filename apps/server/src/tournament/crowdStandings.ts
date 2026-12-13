@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { historicalPlayerIds } from '../identity/playerIds';
 import type { NativeRuntime } from './runtime';
 
-export const CROWD_STANDINGS_MINIMUM = 8;
+export const CROWD_STANDINGS_MINIMUM = 1;
 export const CROWD_STANDINGS_WINDOW = 12;
 
 interface PickTotal {

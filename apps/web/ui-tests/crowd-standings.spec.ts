@@ -30,11 +30,11 @@ for (const theme of ['light', 'dark'] as const) {
             playerId: '05de9625-1e4c-4071-9274-789cb5802548',
             name: 'Moss',
             rank: 2,
-            correct: 6,
-            decided: 9,
+            correct: 1,
+            decided: 1,
           },
         ],
-        minimum: 8,
+        minimum: 1,
         window: 12,
       };
       responses['crowdStandings.history'] = {
@@ -84,6 +84,8 @@ for (const theme of ['light', 'dark'] as const) {
       ).toBeVisible();
       const row = page.getByRole('row').filter({ hasText: playerName });
       await expect(row).toContainText('7 of 9');
+      await expect(page.getByRole('row').filter({ hasText: 'Moss' })).toContainText('1 of 1');
+      await expect(page.getByText(/as soon as your first pick settles/)).toBeVisible();
       await ready(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       expect(
@@ -175,7 +177,7 @@ test('hides previously shared stats if a public leaderboard refresh fails', asyn
   const procedure = 'crowdStandings.leaderboard';
   responses[procedure] = {
     enabled: true,
-    minimum: 8,
+    minimum: 1,
     window: 12,
     entries: [{ playerId, name: playerName, ...stats }],
   };
@@ -188,7 +190,7 @@ test('hides previously shared stats if a public leaderboard refresh fails', asyn
   await expect(page.getByRole('link', { name: playerName })).toHaveCount(0);
 
   queryFailures.delete(procedure);
-  responses[procedure] = { enabled: true, minimum: 8, window: 12, entries: [] };
+  responses[procedure] = { enabled: true, minimum: 1, window: 12, entries: [] };
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { name: 'No ranked spectators yet' })).toBeVisible();
   expect(unexpected).toEqual([]);
