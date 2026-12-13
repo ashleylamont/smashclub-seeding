@@ -34,13 +34,22 @@ export function PrivacyPage() {
         </p>
       </section>
       <section>
+        <h2>Profile claims and recaps</h2>
+        <p>
+          If you opt in to automated profile review, we send your account name, email, player tag
+          and company to TypeSafe (Jev). A strong match can link the profile automatically. We keep
+          the assessment with your claim. You can choose manual review instead. We also use TypeSafe
+          to order published highlights in tournament recaps.
+        </p>
+      </section>
+      <section>
         <h2>Diagnostics</h2>
         <p>
           We use technical logs and send filtered errors, connection events and performance timings
           to Sentry to keep Nemesis running. These can include a session ID, page category, app
           version and time. We don’t record session replays. Online services receive your IP address
           when you connect. Sentry processes diagnostics in the US. Other services, including
-          sign-in providers and GitHub, may also process data overseas.
+          TypeSafe, sign-in providers and GitHub, may also process data overseas.
         </p>
       </section>
       <section>

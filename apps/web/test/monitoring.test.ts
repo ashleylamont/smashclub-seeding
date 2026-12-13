@@ -7,6 +7,15 @@ describe('diagnostic privacy', () => {
     const event = options.beforeSend({
       type: undefined,
       message: 'private-error',
+      debug_meta: {
+        images: [
+          {
+            type: 'sourcemap',
+            debug_id: 'abc',
+            code_file: 'https://example.org/assets/app.js?private-query',
+          },
+        ],
+      },
       request: {
         url: '/api/trpc/eventOps.guests.matches?input=private-payload',
         headers: { authorization: 'private-secret' },
@@ -39,6 +48,7 @@ describe('diagnostic privacy', () => {
       lineno: 3,
       colno: 5,
     });
+    expect(event.debug_meta?.images?.[0]?.code_file).toBe('https://example.org/assets/app.js');
     expect(JSON.stringify(event)).not.toContain('private');
     expect(options.beforeSendLog({ message: 'private-console', level: 'warn' })).toBeNull();
     expect(monitoringRoute('/api/trpc/eventOps.guests.matches?input=private')).toBe('/api/trpc');

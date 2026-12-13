@@ -13,6 +13,16 @@ export function monitoringRoute(path: string) {
     : '/other';
 }
 
+// An inline or extension frame may use the current page (including a player
+// or invitation ID) as its filename. Only retain bundle and source paths.
+function scriptPath(value: string) {
+  const path = value.split(/[?#]/, 1)[0]!;
+  if (/^https?:\/\/[^/@]+\/assets\/[\w.-]+\.js$/.test(path)) return path;
+  if (/^(?:file:\/\/)?\/(?:app|repo)\/[\w@./+-]+\.[cm]?[jt]sx?$/.test(path)) return path;
+  if (/^node:[\w/.-]+$/.test(path)) return path;
+  return '<unknown>';
+}
+
 const safeErrorTypes = new Set([
   'Error',
   'TypeError',
@@ -53,7 +63,15 @@ export function monitoringOptions(environment: string, version: string) {
         environment,
         release: event.release,
         sdk: event.sdk,
-        debug_meta: event.debug_meta,
+        debug_meta: event.debug_meta && {
+          images: event.debug_meta.images
+            ?.filter((image) => image.type === 'sourcemap')
+            .map((image) => ({
+              type: image.type,
+              debug_id: image.debug_id,
+              code_file: scriptPath(image.code_file),
+            })),
+        },
         contexts: {
           ...(trace && {
             trace: {
@@ -71,7 +89,7 @@ export function monitoringOptions(environment: string, version: string) {
             mechanism: mechanism && { type: mechanism.type, handled: mechanism.handled },
             stacktrace: stacktrace && {
               frames: stacktrace.frames?.map((frame) => ({
-                filename: frame.filename?.split(/[?#]/)[0],
+                filename: frame.filename && scriptPath(frame.filename),
                 function: frame.function,
                 in_app: frame.in_app,
                 lineno: frame.lineno,
