@@ -148,6 +148,17 @@ test('native drafts explain when recording starts without issuing a history requ
   expect(fixture.unexpected).toEqual([]);
 });
 
+test('the selected History tab stays visible when the desk narrows', async ({ page }, info) => {
+  await mockEvent(page, { role: 'admin' });
+  await page.goto(`/operate/${PLAN_ID}?view=history`);
+  const tab = page.getByRole('tab', { name: 'History', exact: true });
+  await expect(tab).toBeInViewport();
+  await ready(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(tab).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('history-resized.png') });
+});
+
 test('initial history loading and failure stay distinct from a confirmed empty history', async ({
   page,
 }, testInfo) => {

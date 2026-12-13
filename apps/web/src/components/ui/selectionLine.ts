@@ -6,6 +6,7 @@
 export function trackSelection(strip: HTMLElement, selector: string) {
   let selected: HTMLElement | null = null;
   let bottom = 0;
+  let stripWidth = 0;
   const edges = () => {
     strip.toggleAttribute('data-more-start', strip.scrollLeft > 1);
     strip.toggleAttribute(
@@ -25,12 +26,19 @@ export function trackSelection(strip: HTMLElement, selector: string) {
     const y = next.offsetTop + next.offsetHeight;
     const width = next.offsetWidth;
     const line = `translate(${x}px, ${y}px) scaleX(${width})`;
-    if (next === selected && strip.style.getPropertyValue('--selection-line') === line) return;
+    // A narrower strip can hide a tab without moving its underline in content coordinates.
+    if (
+      next === selected &&
+      stripWidth === strip.clientWidth &&
+      strip.style.getPropertyValue('--selection-line') === line
+    )
+      return;
+    stripWidth = strip.clientWidth;
 
     // Snap on first paint, reflow and changes between rows on narrow screens.
     strip.dataset.selectionLine = selected && next !== selected && bottom === y ? 'move' : 'still';
     strip.style.setProperty('--selection-line', line);
-    if (x < strip.scrollLeft || x + width > strip.scrollLeft + strip.clientWidth) {
+    if (x < strip.scrollLeft || x + width > strip.scrollLeft + stripWidth) {
       strip.scrollLeft = Math.max(0, x - 8);
       edges();
     }
