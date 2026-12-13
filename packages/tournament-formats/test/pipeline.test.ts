@@ -1,8 +1,74 @@
 import { describe, expect, it } from 'vitest';
 import { defaultPipeline, pipelineSchema } from '@smashclub/shared';
-import { compileTournament, pairQualificationRound, qualificationStandings } from '../src';
+import {
+  compileTournament,
+  pairQualificationRound,
+  pipelineFinals,
+  qualificationStandings,
+} from '../src';
 
 describe('tournament pipeline', () => {
+  const ladder = {
+    ...defaultPipeline,
+    qualification: { kind: 'ladder' as const, rounds: 4 },
+  };
+  it.each([
+    [3, [3]],
+    [8, [8]],
+    [9, [9]],
+    [17, [8, 9]],
+    [32, [8, 8, 8, 8]],
+    [33, [8, 8, 8, 9]],
+    [34, [8, 8, 8, 10]],
+    [35, [8, 8, 8, 11]],
+    [36, [8, 8, 8, 8, 4]],
+  ] as const)('keeps the ladder order with %i entrants', (count, sizes) => {
+    const field = Array.from({ length: count }, (_, i) => i + 1);
+    const finals = pipelineFinals(ladder, field);
+    expect(finals.map((stage) => stage.entrants.length)).toEqual(sizes);
+    expect(finals.flatMap((stage) => stage.entrants)).toEqual(field);
+  });
+
+  it('folds a small remaining field into the previous ladder bracket only within its division', () => {
+    const graph = compileTournament({
+      structure: 'pipeline',
+      divisions: [11, 12].map((length, i) => ({
+        id: String(i),
+        entrantIds: Array.from({ length }, (_, j) => `${i}-${j}`),
+      })),
+      options: {
+        pipeline: {
+          ...ladder,
+          divisions: 2,
+          repeatLast: false,
+          finals: [ladder.finals[0]!, { ...ladder.finals[1]!, entrants: 'remaining' }],
+        },
+      },
+    });
+    expect(
+      graph.stages.flatMap((stage) =>
+        stage.kind === 'round_robin'
+          ? []
+          : [[stage.divisionId, stage.title, stage.entrants.length]],
+      ),
+    ).toEqual([
+      ['0', 'Championship', 11],
+      ['1', 'Championship', 8],
+      ['1', 'Placement', 4],
+    ]);
+  });
+
+  it('respects a fixed cutoff and leaves pool and Swiss brackets alone', () => {
+    const field = Array.from({ length: 18 }, (_, i) => i);
+    expect(
+      pipelineFinals({ ...ladder, repeatLast: false }, field).flatMap((b) => b.entrants),
+    ).toEqual(field.slice(0, 16));
+    for (const qualification of [{ kind: 'pools' }, { kind: 'swiss', rounds: 3 }] as const)
+      expect(
+        pipelineFinals({ ...ladder, qualification }, field).map((b) => b.entrants.length),
+      ).toEqual([8, 8, 2]);
+  });
+
   it('uses the same places and round barriers when previewing adaptive stages', () => {
     const graph = compileTournament({
       structure: 'pipeline',

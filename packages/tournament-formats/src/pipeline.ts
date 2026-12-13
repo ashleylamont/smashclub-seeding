@@ -133,6 +133,15 @@ export function pipelineFinals<T>(pipeline: TournamentPipeline, ordered: readonl
       cursor += entrants.length;
     }
   }
+  // Allocate the configured places first so an explicit cutoff still holds.
+  // A short ladder tail joins the preceding draw in rank order, retaining
+  // that bracket's name and format. A division with only one draw stands alone.
+  if (pipeline.qualification.kind === 'ladder') {
+    while (stages.length > 1 && stages.at(-1)!.entrants.length < 4) {
+      const tail = stages.pop()!;
+      stages.at(-1)!.entrants.push(...tail.entrants);
+    }
+  }
   return stages;
 }
 
