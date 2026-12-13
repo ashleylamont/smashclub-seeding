@@ -61,6 +61,9 @@ for (const [width, height] of [
       await page.setViewportSize({ width, height });
       const fixture = await recentFixture(page, qr);
       const current = fixture.snapshot.matches.find((match) => match.status === 'playing')!;
+      // Primary mains use the portrait slot. Also exercise the secondary icons
+      // beside a long name, leaving the single-main side intact.
+      current.player1Characters = ['luigi', 'yoshi'];
       await page.goto(`/overlay/${PLAN_ID}?presentation=gameplay&controls=0`);
       const rail = page.getByRole('region', { name: 'Recent resolved sets' });
       await expect(rail.locator('article')).toHaveCount(2);
@@ -79,6 +82,8 @@ for (const [width, height] of [
       await expect(rail).not.toContainText(/COMING UP|PLAY NEXT|provisional/);
       await expect(page.getByLabel('Current match')).toContainText(current.player1Name!);
       await expect(page.getByLabel('Current match')).toContainText(current.player2Name!);
+      await expect(page.getByRole('img', { name: 'Mains Chrom', exact: true })).toBeVisible();
+      await expect(page.getByRole('img', { name: 'Mains Luigi', exact: true })).toBeVisible();
       await expect(page.getByLabel('Current match').locator('.character-icons')).not.toHaveCount(0);
       await expect(page.getByTestId('broadcast-result-notice')).toHaveCount(0);
       await expect(page.locator('.broadcast-footer')).not.toContainText(

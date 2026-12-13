@@ -25,6 +25,18 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (!isPending && session) {
+    if (operator?.capture)
+      return (
+        <Navigate
+          to="/capture/$planId"
+          params={{ planId: operator.operate }}
+          search={{
+            station: operator.station,
+            source: operator.capture === 'obs' ? 'obs' : undefined,
+          }}
+          replace
+        />
+      );
     if (operator)
       return (
         <Navigate

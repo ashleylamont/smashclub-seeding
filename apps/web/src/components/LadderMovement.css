@@ -3,6 +3,7 @@
 }
 
 .ladder-chart {
+  --run-duration: 500ms;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s2);
@@ -46,7 +47,8 @@
 
 .ladder-chart-plot {
   position: relative;
-  height: clamp(10rem, 30vw, 17rem);
+  height: clamp(9rem, 26vw, 14rem);
+  margin-block: var(--s3);
   border-block: 1px solid var(--border);
   background: var(--bg-elev);
 }
@@ -55,6 +57,10 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+.ladder-chart-trace {
+  position: absolute;
+  inset: 0;
 }
 
 .ladder-chart-plot :is(line, path) {
@@ -68,7 +74,7 @@
 
 .ladder-chart-track {
   stroke: var(--text-soft);
-  opacity: 0.34;
+  opacity: 0.21;
 }
 
 .ladder-chart-cut-line {
@@ -77,17 +83,57 @@
 }
 
 .ladder-chart-followed {
-  stroke: var(--accent);
+  stroke: var(--action);
   stroke-width: 3;
 }
 
 .ladder-chart-dot {
   position: absolute;
-  width: 0.45rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
   aspect-ratio: 1;
-  background: var(--accent);
+  font: 700 var(--fs-sm)/1 var(--mono);
+  color: var(--action-ink);
+  background: var(--action-fill);
+  box-shadow: 0 0 0 3px var(--bg-elev);
   border-radius: 50%;
   translate: -50% -50%;
+}
+
+.ladder-chart[data-dense] .ladder-chart-dot {
+  width: 0.5rem;
+  box-shadow: 0 0 0 2px var(--bg-elev);
+}
+.ladder-chart[data-dense] .ladder-chart-dot span {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ladder-chart-trace {
+    animation: ladder-trace var(--run-duration) linear;
+  }
+  .ladder-chart-dot {
+    animation: ladder-checkpoint var(--duration-glide) var(--ease-out) backwards;
+  }
+  @keyframes ladder-trace {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes ladder-checkpoint {
+    from {
+      opacity: 0;
+      scale: 0.65;
+    }
+    55% {
+      opacity: 1;
+      scale: 1.12;
+    }
+  }
 }
 
 .ladder-chart-axis {
@@ -119,8 +165,9 @@
 }
 
 @media (max-width: 600px) {
-  .ladder-chart-track {
-    opacity: 0.24;
+  .ladder-chart:not([data-dense]) .ladder-chart-dot {
+    width: 1.35rem;
+    font-size: var(--fs-label);
   }
 
   .ladder-chart[data-dense] .ladder-chart-axis {

@@ -1,0 +1,19 @@
+.event-bracket-lines .event-bracket-feed[data-selected-feed] {
+  stroke: var(--tier-1);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Keep loser feeds dashed so the route remains readable without colour. */
+  .event-bracket-feed-winner[data-selected-feed] {
+    stroke-dasharray: 1;
+    animation: bracket-feed-trace var(--duration-glide) var(--ease-out) backwards;
+  }
+
+  @keyframes bracket-feed-trace {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+}

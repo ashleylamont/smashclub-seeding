@@ -341,7 +341,6 @@ function PlanSteps({
     <>
       <PlanSummary view={view} />
       <TabNavigation
-        activeKey={current}
         className="planner-steps"
         aria-label={adopted ? 'Original plan steps' : 'Planner steps'}
       >

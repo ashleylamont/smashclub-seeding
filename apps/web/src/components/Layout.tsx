@@ -7,7 +7,7 @@ import {
   useSmashmas,
 } from '../lib/smashmas';
 import { LooseBulb, SmashmasSettings, Snow, Snowman } from './Smashmas';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, Outlet, useMatch, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { authClient, useCurrentUser } from '../lib/auth';
@@ -23,6 +23,9 @@ import {
   clearScoreDrafts,
   useScoreDraftOwner,
 } from '../lib/scoreDraftSession';
+import { trackSelection } from './ui/selectionLine';
+import { publicTournamentsQuery } from '../lib/publicArchive';
+import { publicEventNightsQuery } from '../lib/publicEvents';
 import '../App.css';
 
 function SessionIcon({ exiting = false }: { exiting?: boolean }) {
@@ -80,7 +83,7 @@ export function Layout() {
     useSmashmas(season) &&
     !venueDisplay &&
     !standaloneDisplay &&
-    !/^\/(admin|operate|guest|e)(\/|$)/.test(pathname);
+    !/^\/(admin|operate|capture|guest|e)(\/|$)/.test(pathname);
   const motion =
     festive && /^\/(players|recaps|tournaments|head-to-head|changelog|$)/.test(pathname);
   const taps = useRef(0);
@@ -91,6 +94,12 @@ export function Layout() {
     return () => clearTimeout(timer);
   }, [burst]);
   const nav = useRef<HTMLElement>(null);
+  const links = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (links.current) return trackSelection(links.current, '.nav-link[aria-current="page"]');
+  }, [standaloneDisplay]);
+  const warmArchive = () => void queryClient.prefetchQuery(publicTournamentsQuery);
+  const warmEvents = () => void queryClient.prefetchQuery(publicEventNightsQuery);
 
   /*
    * Publishes the nav's height as `--nav-h`.
@@ -120,7 +129,7 @@ export function Layout() {
   // Event pages poll their own snapshots. An unrelated, long-lived club
   // feed in each of those tabs can exhaust the browser's HTTP/1 connections
   // and block the entire origin, including login and score submissions.
-  const clubFeed = /^\/(play|operate|live|overlay|login|guest|e)(\/|$)/.test(pathname)
+  const clubFeed = /^\/(play|operate|capture|live|overlay|login|guest|e)(\/|$)/.test(pathname)
     ? null
     : '/api/live';
   useEventSource(clubFeed, (type) => {
@@ -174,7 +183,7 @@ export function Layout() {
         >
           <NemesisMark festive={festive} /> Smash Club
         </Link>
-        <div className="nav-links">
+        <div className="nav-links" ref={links}>
           <Link
             to="/"
             className="nav-link"
@@ -185,12 +194,20 @@ export function Layout() {
           </Link>
           <Link
             to="/tournaments"
+            onPointerEnter={warmArchive}
+            onFocus={warmArchive}
             className="nav-link"
             activeProps={{ className: 'nav-link active' }}
           >
             Tournaments
           </Link>
-          <Link to="/play" className="nav-link" activeProps={{ className: 'nav-link active' }}>
+          <Link
+            to="/play"
+            onPointerEnter={warmEvents}
+            onFocus={warmEvents}
+            className="nav-link"
+            activeProps={{ className: 'nav-link active' }}
+          >
             Event night
           </Link>
           {role === 'admin' && (

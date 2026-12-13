@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { trpc } from './trpc';
 
 export type PublicEventNight = Awaited<ReturnType<typeof trpc.eventOps.publicEvents.query>>[number];
@@ -26,13 +26,14 @@ export function liveEventNights(
   });
 }
 
-/** Share discovery and refresh policy between the homepage and event directory. */
+/** Share discovery and refresh policy between the homepage, navigation and event directory. */
+export const publicEventNightsQuery = queryOptions({
+  queryKey: ['publicEventNights'],
+  queryFn: () => trpc.eventOps.publicEvents.query(),
+  refetchInterval: 15_000,
+  retry: false,
+});
+
 export function usePublicEventNights(enabled = true) {
-  return useQuery({
-    queryKey: ['publicEventNights'],
-    enabled,
-    queryFn: () => trpc.eventOps.publicEvents.query(),
-    refetchInterval: 15_000,
-    retry: false,
-  });
+  return useQuery({ ...publicEventNightsQuery, enabled });
 }

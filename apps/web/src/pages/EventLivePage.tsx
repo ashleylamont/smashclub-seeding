@@ -1,3 +1,7 @@
+import { CaptureCall, CaptureGraphics, CaptureMeter } from '../components/CaptureGraphics';
+import { useStationFrame } from '../lib/capture/feed';
+import type { CaptureFrame, CapturePacket } from '../lib/capture/types';
+import { useSettledPicks } from '../lib/capture/picks';
 import { seasonalMode, useSmashmas, type SeasonalMode } from '../lib/smashmas';
 import { SeasonSelect } from '../components/Smashmas';
 import { BroadcastIntermission } from '../components/BroadcastIntermission';
@@ -8,7 +12,7 @@ import {
 import { broadcastPresentation, progressContent, progressInterval } from '../lib/broadcastProgress';
 import { broadcastLadderScene } from '../lib/broadcastLadderScene';
 import { PlayerEventAlias } from './GuestEventPage';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { eventUnavailable } from '../lib/eventErrors';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
@@ -18,7 +22,7 @@ import './EventLive.css';
 import { CharacterIcons } from '../components/CharacterIcons';
 import { OverlaySetup } from '../components/OverlaySetup';
 import { OverlayTwitchLink, OverlayTwitchSetting } from '../components/OverlayTwitch';
-import { twitchChannel } from '@smashclub/shared';
+import { characterName, twitchChannel } from '@smashclub/shared';
 import { matchesPool, usePoolFilter } from '../lib/poolFlow';
 import { GuestOverlayQr } from '../components/GuestOverlayQr';
 import { BroadcastResults } from '../components/BroadcastResults';
@@ -47,16 +51,101 @@ export function EventOverlayPage() {
   const { planId } = useParams({ from: '/overlay/$planId' });
   return <EventDisplay key={planId} planId={planId} overlay />;
 }
+
+// The first value after changing station, pairing or sides is the new baseline.
+function BroadcastScore({ score }: { score: number | null }) {
+  const previous = useRef(score);
+  const tile = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (
+      tile.current &&
+      previous.current != null &&
+      score != null &&
+      score !== previous.current &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      tile.current.dataset.change = score > previous.current ? 'up' : 'down';
+    }
+    previous.current = score;
+  }, [score]);
+  return (
+    <b
+      key={score}
+      ref={tile}
+      onAnimationEnd={(event) => {
+        if (
+          event.animationName === 'broadcast-point-sweep' ||
+          event.animationName === 'broadcast-score-reset'
+        ) {
+          delete event.currentTarget.dataset.change;
+        }
+      }}
+    >
+      <span>{score ?? '—'}</span>
+    </b>
+  );
+}
+
+const closeups = import.meta.glob<string>(
+  '/node_modules/smash-ultimate-assets/portraits/small/*.png',
+  { eager: true, exhaustive: true, import: 'default', query: '?url&no-inline' },
+);
+
+function MainPortrait({ slug, current }: { slug: string; current: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const src =
+    closeups[
+      `/node_modules/smash-ultimate-assets/portraits/small/${slug.replaceAll('-', '_')}.png`
+    ];
+  if (!src || failed) return <CharacterIcons slugs={[slug]} />;
+  return (
+    <img
+      className="broadcast-portrait"
+      src={src}
+      alt={current ? characterName(slug) : `Mains ${characterName(slug)}`}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function BroadcastFighter({
+  frame,
+  side,
+  player,
+}: {
+  frame?: CaptureFrame;
+  side: 'one' | 'two';
+  player: NonNullable<ReturnType<typeof broadcastPlayers>>['left'] | undefined;
+}) {
+  const current = frame?.fighters?.[side === 'one' ? 0 : 1];
+  const mains = current ? [current] : (player?.characters ?? []);
+  const portrait = mains[0] && (
+    <MainPortrait key={mains[0]} slug={mains[0]} current={Boolean(current)} />
+  );
+  const score = <BroadcastScore key={player?.id} score={player ? (player.score ?? 0) : null} />;
+  return (
+    <div className={`broadcast-fighter broadcast-fighter-${side}`}>
+      {side === 'two' ? score : portrait}
+      {frame && side === 'two' && <CaptureMeter frame={frame} side={1} />}
+      <strong>{player ? player.name || 'AWAITING MATCH' : null}</strong>
+      <CharacterIcons slugs={mains.slice(1)} />
+      {frame && side === 'one' && <CaptureMeter frame={frame} side={0} />}
+      {side === 'one' ? score : portrait}
+    </div>
+  );
+}
+
 function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: boolean }) {
   const [season, setSeason] = useState<SeasonalMode>(() =>
     seasonalMode(new URLSearchParams(location.search).get('smashmas')),
   );
   const festive = useSmashmas(season);
   const online = useOnlineStatus();
+  const capture = new URLSearchParams(location.search).get('capture') === '1';
   const query = useQuery({
     queryKey: ['eventOps', 'snapshot', planId],
     queryFn: () => trpc.eventOps.snapshot.query({ planId }),
-    refetchInterval: 5000,
+    refetchInterval: capture ? 2500 : 5000,
     refetchIntervalInBackground: true,
     retry: 1,
   });
@@ -65,7 +154,11 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
   const [focus, setFocus] = useState(
     () => new URLSearchParams(window.location.search).get('station') ?? '',
   );
-  const [presentation, setPresentation] = useState(() => broadcastPresentation(location.search));
+  const [presentation, setPresentation] = useState(() =>
+    capture && !new URLSearchParams(location.search).has('presentation')
+      ? ('event' as const)
+      : broadcastPresentation(location.search),
+  );
   const [intermissionContent, setIntermissionContent] = useState(() =>
     progressContent(location.search),
   );
@@ -152,6 +245,19 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     document.documentElement.classList.add('event-overlay-document');
     return () => document.documentElement.classList.remove('event-overlay-document');
   }, [overlay]);
+  const focusedStation = focus
+    ? query.data?.stations.find(
+        (item) => item.id === focus || item.name.toLowerCase() === focus.toLowerCase(),
+      )
+    : undefined;
+  // Keep the current broadcast tied to its selected station between sets.
+  const broadcastStation = focus
+    ? focusedStation
+    : defaultBroadcastStation(query.data?.stations ?? []);
+
+  const connectedStation = online && !query.isError ? broadcastStation?.id : undefined;
+  const packet = useStationFrame(planId, capture ? connectedStation : undefined);
+  const picks = useSettledPicks(query.data, connectedStation);
   const publicationUnavailable = eventUnavailable(query.error);
   if (!query.data || publicationUnavailable)
     return (
@@ -187,27 +293,6 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     data.sharedDispatch && data.qualification?.some((field) => field.kind === 'ladder'),
   );
   const sections = liveSections(visibleMatches, data.plan.liveOwned, Boolean(data.sharedDispatch));
-  const geometry = overlayGeometry(window.location.search);
-  const search = new URLSearchParams(window.location.search);
-  const customGeometry = search.has('captureWidth') || search.has('captureHeight');
-  const usesCaptureLayout = layout.gameAspect !== null || layout.camera;
-  const variables = (
-    usesCaptureLayout
-      ? {
-          '--game-ratio': gameAspects[layout.gameAspect ?? defaultCaptureAspect],
-          '--camera-ratio': cameraAspects[layout.cameraAspect],
-        }
-      : customGeometry
-        ? { '--capture-width': `${geometry.width}vw`, '--capture-height': `${geometry.height}vh` }
-        : {}
-  ) as CSSProperties;
-  const focusedStation = focus
-    ? data.stations.find(
-        (item) => item.id === focus || item.name.toLowerCase() === focus.toLowerCase(),
-      )
-    : undefined;
-  // Keep the current broadcast tied to its selected station between sets.
-  const broadcastStation = focus ? focusedStation : defaultBroadcastStation(data.stations);
   const playing = closed ? [] : sections.playing;
   const onStream = broadcastStation
     ? playing.find((match) => match.stationId === broadcastStation.id)
@@ -223,6 +308,16 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     presentation === 'event' ? (data.broadcastPresentationMode ?? 'auto') : presentation;
   const intermission =
     effectivePresentation === 'progress' || (effectivePresentation === 'auto' && !onStream);
+  const { customGeometry, variables, search, attributes, usesCaptureLayout } = overlayLayout(
+    layout,
+    intermission,
+  );
+  const { liveFrame, playingFrame, names } = scoreboard(
+    packet,
+    onStream,
+    displayPlayers,
+    intermission,
+  );
   const showCameraOpening = layout.camera && !intermission;
   const { setLabel, ladder, recentResults, hasLadder } = broadcastLadderScene({
     data,
@@ -235,7 +330,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
     return (
       <div
         className={`event-display event-overlay${intermission ? ' is-intermission' : ''}`}
-        data-capture-layout={usesCaptureLayout && !intermission ? '' : undefined}
+        {...attributes}
         data-camera={showCameraOpening ? layout.cameraSize : undefined}
         data-recent-results={recentResults === 'sidebar' ? undefined : recentResults}
         style={variables}
@@ -244,6 +339,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
           eventName={data.plan.name}
           sidebar={sidebar}
           matches={visibleMatches}
+          qualification={data.qualification}
           recentCount={recentCount}
           progress={{
             label: selectedPool ? 'POOL PROGRESS' : 'EVENT PROGRESS',
@@ -275,27 +371,12 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
           </span>
           {twitch ? <OverlayTwitchLink channel={twitch} /> : <span>nemesis.ashl.dev</span>}
         </header>
-        <div className="broadcast-matchup" aria-label={onStream ? 'Current match' : undefined}>
-          {!closed && (
-            <>
-              <div className="broadcast-fighter broadcast-fighter-one">
-                <strong>
-                  {displayPlayers ? displayPlayers.left.name || 'AWAITING MATCH' : null}
-                </strong>
-                <CharacterIcons slugs={displayPlayers?.left.characters ?? []} />
-                <b>{displayPlayers ? (displayPlayers.left.score ?? 0) : '—'}</b>
-              </div>
-              <span className="broadcast-match-versus">VS</span>
-              <div className="broadcast-fighter broadcast-fighter-two">
-                <b>{displayPlayers ? (displayPlayers.right.score ?? 0) : '—'}</b>
-                <strong>
-                  {displayPlayers ? displayPlayers.right.name || 'AWAITING MATCH' : null}
-                </strong>
-                <CharacterIcons slugs={displayPlayers?.right.characters ?? []} />
-              </div>
-            </>
-          )}
-        </div>
+        <Matchup
+          key={`${onStream?.id}:${intermission}`}
+          closed={closed}
+          displayPlayers={displayPlayers}
+          playingFrame={playingFrame}
+        />
         <OverlaySetup
           stations={data.stations}
           focus={focusedStation?.id ?? focus}
@@ -324,7 +405,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
                 onSeconds={(seconds) => changePresentation(presentation, seconds)}
               />
               <SeasonSelect
-                label="Intermission Smashmas"
+                label="Intermission decorations"
                 mode={season}
                 change={(value) => {
                   const url = new URL(location.href);
@@ -372,6 +453,16 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
             reportingQr={reportingQr}
           />
         )}
+        {!interrupted && effectivePresentation !== 'progress' && (
+          <CaptureGraphics
+            key={broadcastStation?.id ?? 'unassigned'}
+            matchId={onStream?.id}
+            frame={liveFrame}
+            names={names}
+            caption={setLabel ?? stationName ?? 'Main stage'}
+            picks={picks}
+          />
+        )}
         {interrupted && (
           <div className="broadcast-offline" role="status">
             Connection interrupted · last received scores
@@ -380,4 +471,85 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
       </div>
     );
   return null;
+}
+
+function overlayLayout(layout: CaptureLayout, intermission: boolean) {
+  const geometry = overlayGeometry(window.location.search);
+  const search = new URLSearchParams(window.location.search);
+  const customGeometry = search.has('captureWidth') || search.has('captureHeight');
+  const usesCaptureLayout = layout.gameAspect !== null || layout.camera;
+  const variables = (
+    usesCaptureLayout
+      ? {
+          '--game-ratio': gameAspects[layout.gameAspect ?? defaultCaptureAspect],
+          '--camera-ratio': cameraAspects[layout.cameraAspect],
+        }
+      : customGeometry
+        ? { '--capture-width': `${geometry.width}vw`, '--capture-height': `${geometry.height}vh` }
+        : {}
+  ) as CSSProperties;
+
+  return {
+    customGeometry,
+    variables,
+    search,
+    attributes: {
+      'data-capture-layout': usesCaptureLayout && !intermission ? '' : undefined,
+      'data-floating-score':
+        search.get('compact') === '1' && usesCaptureLayout && !intermission ? '' : undefined,
+    },
+    usesCaptureLayout,
+  };
+}
+function scoreboard(
+  packet: CapturePacket | undefined,
+  onStream: Parameters<typeof broadcastPlayers>[1],
+  displayPlayers: ReturnType<typeof broadcastPlayers>,
+  intermission: boolean,
+) {
+  const liveFrame =
+    !intermission &&
+    packet &&
+    onStream &&
+    packet.matchId === onStream.id &&
+    packet.revision === (onStream.revision ?? 0) &&
+    packet.sideRevision === displayPlayers?.revision
+      ? packet.frame
+      : undefined;
+  const playingFrame = liveFrame?.stocks ? liveFrame : undefined;
+
+  return {
+    liveFrame,
+    playingFrame,
+    names: [
+      displayPlayers?.left.name || 'Player one',
+      displayPlayers?.right.name || 'Player two',
+    ] as [string, string],
+  };
+}
+
+function Matchup({
+  closed,
+  displayPlayers,
+  playingFrame,
+}: {
+  closed: boolean;
+  displayPlayers: ReturnType<typeof broadcastPlayers>;
+  playingFrame?: CaptureFrame;
+}) {
+  return (
+    <div className="broadcast-matchup" aria-label={displayPlayers ? 'Current match' : undefined}>
+      {!closed && (
+        <>
+          <BroadcastFighter frame={playingFrame} side="one" player={displayPlayers?.left} />
+          {playingFrame ? (
+            <CaptureCall frame={playingFrame} />
+          ) : (
+            <span className="broadcast-match-versus">VS</span>
+          )}
+          <BroadcastFighter frame={playingFrame} side="two" player={displayPlayers?.right} />
+        </>
+      )}
+    </div>
+  );
 }

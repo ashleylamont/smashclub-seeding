@@ -128,7 +128,8 @@ export function BroadcastSidebarControls({
             Show ladder standings during play
           </label>
           <p className="muted">
-            Cycle through the latest settled ladder standings in the landscape sidebar.
+            Standings appear for active ladder matches in landscape. Sidebar results move to the
+            ticker.
           </p>
         </>
       )}
@@ -141,7 +142,8 @@ export function BroadcastSidebarControls({
       </label>
       {(!sidebar.guestQr || qrUnavailable) && (
         <p className="muted">
-          {sidebar.guestQr && 'Guest reporting is unavailable. '}
+          {sidebar.guestQr &&
+            'For a gameplay QR, publish the event and enable guest score reports and overlay sharing in Guest score reporting. '}
           Intermission codes open the public event page.
         </p>
       )}

@@ -29,13 +29,13 @@ export function SmashmasSettings(props: PreferenceProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog
-      title="Smashmas"
+      title="Decorations"
       description="Automatic puts the decorations up every December on this device."
       open={open}
       onOpenChange={setOpen}
       trigger={
         <Button variant="plain" className="link-button">
-          Smashmas
+          Decorations
         </Button>
       }
     >
@@ -216,7 +216,7 @@ export function SmashmasTree() {
       <Button
         variant="plain"
         className="link-button"
-        aria-label={lit ? 'Dim the Smashmas tree' : 'Fix the tree lights'}
+        aria-label={lit ? 'Dim the tree lights' : 'Fix the tree lights'}
         aria-pressed={lit}
         onClick={() => setLit(!lit)}
       >
@@ -266,18 +266,14 @@ export function SmashmasGift({ playerId }: { playerId?: string }) {
   if (!active) return null;
   return (
     <Dialog
-      title="Smashmas cracker"
+      title="Pull a cracker"
       open={open}
       onOpenChange={(value) => {
         setOpen(value);
         if (!value) setIndex((index + 1) % crackers.length);
       }}
       trigger={
-        <Button
-          variant="plain"
-          className="link-button smashmas-gift"
-          aria-label="Unwrap a Smashmas present"
-        >
+        <Button variant="plain" className="link-button smashmas-gift" aria-label="Unwrap a present">
           <Parcel />
         </Button>
       }

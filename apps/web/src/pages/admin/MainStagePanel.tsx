@@ -148,6 +148,17 @@ export function MainStagePanel({
       >
         Open station overlay ↗
       </a>
+      {station && data.plan.bracketMode === 'native' && (
+        <Button asChild>
+          <a
+            href={`/capture/${data.plan.id}?station=${station.id}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open capture desk ↗
+          </a>
+        </Button>
+      )}
       <Disclosure title="Intermission browser sources">
         <p>
           Auto shows tournament progress between sets and returns to gameplay when this station

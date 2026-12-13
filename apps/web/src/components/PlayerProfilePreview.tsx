@@ -1,6 +1,7 @@
 import { useRef, useState, type MouseEventHandler } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { rankedProfileState } from '../lib/rankedPlayer';
 import { trpc } from '../lib/trpc';
 import { isUuidPlayerId } from '../lib/playerSelection';
 import { CharacterIcons } from './CharacterIcons';
@@ -200,6 +201,8 @@ export function PlayerProfilePreview({
           <Link
             to="/players/$playerId"
             params={{ playerId: redirectTo ?? playerId }}
+            state={onViewFullProfile ? rankedProfileState : undefined}
+            data-player={playerId}
             onClick={onViewFullProfile}
           >
             View full profile

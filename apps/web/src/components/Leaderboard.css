@@ -738,3 +738,32 @@
     }
   }
 }
+
+@media screen {
+  .board-link:is(:hover, :focus-visible) .identity-name {
+    color: var(--highlight);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .board-link .identity-name.profile-travel {
+    transform-origin: left top;
+    position: relative;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .board-link .identity-name {
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .board-link:is(:hover, :focus-visible) .spark svg {
+    animation: ranking-trace 350ms var(--ease-out);
+  }
+  @keyframes ranking-trace {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}

@@ -107,9 +107,7 @@ for (const [width, theme] of [
     await page.clock.setFixedTime(new Date('2026-12-12'));
     await page.reload();
     await expect(page.locator('.place-1 .smashmas-cheer')).toBeVisible();
-    await expect(page.locator('.place-1 .smashmas-cheer')).toHaveText(
-      /1st place.*Season’s beatings!/,
-    );
+    await expect(page.locator('.place-1 .smashmas-cheer')).toHaveText('1st place');
     await ready(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: testInfo.outputPath('smashmas-recap.png'), fullPage: true });

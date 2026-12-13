@@ -24,6 +24,25 @@ describe('operator sign-in continuation', () => {
     },
   );
 
+  it('returns only to a validated capture route and never forwards input credentials', () => {
+    const target = (capture: string) =>
+      operatorPath(
+        operatorDestination(
+          loginSearch({
+            operate: plan,
+            view: 'broadcast',
+            station,
+            capture,
+            password: 'secret',
+            source: '//other.test',
+          }),
+        )!,
+      );
+    expect(target('obs')).toBe(`/capture/${plan}?station=${station}&source=obs`);
+    expect(target('browser')).toBe(`/capture/${plan}?station=${station}`);
+    expect(target('//other.test')).toBe(`/operate/${plan}?view=broadcast&station=${station}`);
+  });
+
   it('ignores unsupported station and view combinations', () => {
     expect(operatorPath(operatorDestination({ operate: plan, view: '/play', station })!)).toBe(
       `/operate/${plan}`,

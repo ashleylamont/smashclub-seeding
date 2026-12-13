@@ -45,6 +45,14 @@ apply a reviewed preview token.
 | `eventOps.live.history` | Admin or assigned TO only. Newest-first recorded events, bounded `limit` (default 50, maximum 100), and `nextCursor` for older pages. |
 | `eventOps.live.recover` | Operator retries pending transfer/publication, unblocks this publication subscription and returns status. |
 
+The [capture desk](capture-desk.md) sends transient observations through
+`eventOps.capture`. An operator must supply the published plan, active station,
+match and current match and side revisions. Only validated HUD fields and
+roster slugs reach the station's SSE channel. The global feed and event journal
+do not receive these frames. An optional `capture` guard on `progress` checks
+station and side revision inside the same decision as the score and progress
+revision checks. These game counts leave the final result open.
+
 Commands are discriminated by `kind`; schemas are in
 `apps/server/src/tournament/schemas.ts` and `commands.ts`:
 

@@ -1,14 +1,13 @@
 import type { ReactNode } from 'react';
 import './MatchTicket.css';
 
-/** The match call and its destination stay together as play advances. */
+/** Keep the call and the opponent together as play advances. */
 export function MatchTicket({
   live,
   status,
   caption,
   player,
   opponent,
-  location,
   action,
   stub,
 }: {
@@ -17,7 +16,6 @@ export function MatchTicket({
   caption?: string;
   player?: string | null;
   opponent?: string | null;
-  location?: string | null;
   action?: ReactNode;
   stub?: ReactNode;
 }) {
@@ -40,12 +38,7 @@ export function MatchTicket({
             )}
           </h3>
         )}
-        {(location || action) && (
-          <div className="ticket-destination">
-            {location && <strong>{location}</strong>}
-            {action}
-          </div>
-        )}
+        {action}
       </div>
       {stub}
     </div>

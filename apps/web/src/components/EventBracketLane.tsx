@@ -14,6 +14,7 @@ import {
 import { placementStakes } from '../lib/ladderProgress';
 import { CharacterIcons } from './CharacterIcons';
 import { EventEntrantName } from './PlayerProfilePreview';
+import './EventBracketLane.css';
 
 /** HTML cards stay readable at full text size; only the draw scrolls on narrow screens. */
 export function EventBracketLane({
@@ -140,6 +141,19 @@ export function EventBracketLane({
         ),
       )
     : layout.height;
+  const byId = new Map(layout.nodes.map((node) => [node.match.id, node]));
+  // A potential opponent or unresolved feeder isn't part of anyone's path yet.
+  const selectedFeed = (edge: (typeof layout.edges)[number]) => {
+    if (!highlightEntrants?.size) return;
+    const from = byId.get(edge.from)!;
+    const to = byId.get(edge.to)!.match;
+    const entrant = edge.side === 0 ? to.player1Id : to.player2Id;
+    if (!entrant || !highlightEntrants.has(entrant)) return;
+    const side = liveBracketSourceSide(from.match, edge.outcome);
+    if (side === null || entrant !== (side === 0 ? from.match.player1Id : from.match.player2Id))
+      return;
+    return entrant;
+  };
   return (
     <section className="event-bracket-lane" data-bracket-lane={lane}>
       {title && <h4>{title}</h4>}
@@ -155,17 +169,27 @@ export function EventBracketLane({
             height={canvasHeight}
             aria-hidden="true"
           >
-            {layout.edges.map((edge) => (
-              <path
-                key={`${edge.from}-${edge.to}-${edge.side}`}
-                d={edge.path}
-                data-feed-from={edge.from}
-                data-feed-to={edge.to}
-                data-feed-side={edge.side}
-                data-feed-outcome={edge.outcome}
-                className={`event-bracket-feed event-bracket-feed-${edge.outcome}`}
-              />
-            ))}
+            {layout.edges.map((edge) => {
+              const selected = selectedFeed(edge);
+              return (
+                <path
+                  key={`${edge.from}-${edge.to}-${edge.side}-${selected ?? ''}`}
+                  d={edge.path}
+                  data-selected-feed={selected}
+                  pathLength={selected && edge.outcome === 'winner' ? 1 : undefined}
+                  style={
+                    selected
+                      ? { animationDelay: `${Math.min(byId.get(edge.from)!.column, 4) * 80}ms` }
+                      : undefined
+                  }
+                  data-feed-from={edge.from}
+                  data-feed-to={edge.to}
+                  data-feed-side={edge.side}
+                  data-feed-outcome={edge.outcome}
+                  className={`event-bracket-feed event-bracket-feed-${edge.outcome}`}
+                />
+              );
+            })}
           </svg>
           {layout.rounds.map((round, index) => (
             <section

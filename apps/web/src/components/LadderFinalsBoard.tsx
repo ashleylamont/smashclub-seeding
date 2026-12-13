@@ -1,4 +1,3 @@
-import { SmashmasTerm } from './SmashmasExtras';
 import { useState } from 'react';
 import type { TournamentPipeline } from '@smashclub/shared';
 import type { PublicEventSnapshot } from '../lib/usePlayerEventHub';
@@ -83,11 +82,7 @@ export function LadderFinalsBoard({
   );
   return (
     <div className="ladder-finals-board">
-      {!published && (
-        <h2>
-          <SmashmasTerm festive="The final sleigh ride">Finals brackets</SmashmasTerm>
-        </h2>
-      )}
+      {!published && <h2>Finals brackets</h2>}
       {!published && picker}
       {!selected ? (
         <p>

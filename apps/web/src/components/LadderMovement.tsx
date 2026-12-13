@@ -30,13 +30,14 @@ export function LadderMovement({
   firstFinal?: { name: string; entrants: number | 'remaining' };
   field: string;
 }) {
-  if (!history[0]?.order.length) return null;
+  if (!history[0]?.order.length || !history.at(-1)?.order.length) return null;
   return (
-    <Disclosure title="Ladder movement" className="ladder-movement">
+    <Disclosure title="Follow a run" className="ladder-movement" revealOnOpen>
       {history.length < 2 ? (
         <p>Movement appears after the first round is complete.</p>
       ) : (
         <MovementChart
+          key={player}
           history={history}
           names={names}
           player={player}
@@ -131,14 +132,29 @@ function MovementChart({
               <path className="ladder-chart-track" key={id} d={path(track)} />
             ),
           )}
+        </svg>
+        {/* Reveal in column order. A steep change in rank takes the same time as a flat one. */}
+        <svg
+          key={followed}
+          className="ladder-chart-trace"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          focusable="false"
+        >
           <path className="ladder-chart-followed" d={path(points)} />
         </svg>
         {points.map((point, index) => (
           <span
             className="ladder-chart-dot"
-            key={history[index]!.round}
-            style={{ left: `${point.x}%`, top: `${point.y}%` }}
-          />
+            key={`${followed}-${index}`}
+            style={{
+              left: `${point.x}%`,
+              top: `${point.y}%`,
+              animationDelay: `calc(var(--run-duration) * ${point.x / 100})`,
+            }}
+          >
+            <span>{point.place}</span>
+          </span>
         ))}
       </div>
       <div className="ladder-chart-axis" aria-hidden="true">

@@ -776,22 +776,6 @@
   font: inherit;
 }
 
-.link-button.smashmas-term {
-  color: inherit;
-  text-transform: inherit;
-  letter-spacing: inherit;
-  text-align: inherit;
-  text-decoration: underline dotted 1px;
-  text-underline-offset: 0.2em;
-  /* Keep small labels on the same baseline as neighbouring stats. */
-  min-block-size: 24px;
-  margin-block: min(0px, (1lh - 24px) / 2);
-}
-.smashmas-term:is(:hover, :focus-visible) {
-  text-decoration-style: solid;
-  text-decoration-color: var(--highlight);
-}
-
 .link-button-target {
   display: inline-flex;
   align-items: center;
@@ -910,7 +894,8 @@
         box-shadow var(--duration-fast),
         background-color var(--duration-fast),
         border-color var(--duration-fast),
-        translate var(--duration-fast) var(--ease-out);
+        translate var(--duration-panel) var(--ease-snap),
+        scale var(--duration-panel) var(--ease-snap);
     }
     .btn.btn-small {
       font-size: var(--fs-label);
@@ -1219,11 +1204,56 @@
   }
 }
 
+/* A TO workspace can make this sticky. */
+:where(.ui-tab-list) {
+  position: relative;
+}
+
+/* A single transform carries the underline between committed selections.
+   Position within the scrollable strip, without adding an extra grid item. */
+[data-selection-line]::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: var(--line-height, 2px);
+  transform-origin: 0 0;
+  transform: var(--selection-line) translateY(-100%);
+  background: var(--line-colour, var(--action));
+  @media (forced-colors: active) {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+.ui-tab-list[data-selection-line] > .ui-tab::after {
+  content: none;
+}
+
 /* Give controls feedback without delaying focus, changing layout or animating live data. */
 @media screen and (prefers-reduced-motion: no-preference) {
   :where(:root:has(.app-shell)) {
+    /* Reveal individual landmarks as they mount. Leave sticky tables, focus
+       targets and fixed dialogs in the normal scroll coordinate system. */
+    .app-main :is(.page-header, .ui-page-header) h1 {
+      --entry-offset: var(--s2);
+      animation: ui-enter var(--duration-glide) var(--ease-glide);
+    }
+    .app-main :is(.page-header-note, .ui-page-header p) {
+      --entry-offset: var(--s1);
+      animation: ui-enter var(--duration-glide) var(--ease-glide) 40ms backwards;
+    }
+    .btn[aria-busy='true'] .ui-spinner {
+      animation-duration: 700ms;
+    }
+    [data-selection-line='move']::before {
+      transition: transform var(--duration-glide) var(--ease-glide);
+    }
     .btn:active:not(:disabled, [aria-disabled='true']) {
       translate: 0 2px;
+      scale: 0.98;
       transition-duration: 0s;
     }
     .ui-checkbox,
@@ -1232,27 +1262,45 @@
         background-color var(--duration-fast),
         border-color var(--duration-fast);
     }
-    .ui-switch-thumb,
+    .ui-switch-thumb {
+      transition:
+        transform var(--duration-glide) var(--ease-snap),
+        background-color var(--duration-fast);
+    }
+    .ui-checkbox-mark {
+      animation: ui-check var(--duration-panel) var(--ease-snap);
+    }
     .ui-disclosure-icon,
-    .ui-select-icon,
-    .ui-tab::after {
+    .ui-select-icon {
       transition: transform var(--duration-fast) var(--ease-toggle);
     }
 
     /* Radix positions these relative to the trigger, including when it flips sides. */
+    .ui-search-results,
     :is(.ui-select-content, .info-tip-panel)[data-state='open'] {
+      transform-origin: var(--radix-popper-transform-origin, top center);
+      --entry-scale: 0.97;
       --entry-offset: calc(-1 * var(--s1));
       animation: ui-enter var(--duration-fast) var(--ease-out);
       &[data-side='top'] {
         --entry-offset: var(--s1);
       }
     }
+    .ui-disclosure-content[data-state='open'],
+    .ui-tab-panel[data-state='active'] {
+      --entry-offset: var(--s1);
+      animation: ui-enter var(--duration-panel) var(--ease-glide);
+    }
+    .ui-progress::-webkit-progress-value {
+      transition: width var(--duration-glide) var(--ease-glide);
+    }
     .ui-dialog-overlay[data-state='open'] {
       animation: ui-enter var(--duration-fast) var(--ease-out);
     }
     .ui-dialog:not(.ui-print-dialog)[data-state='open'] {
       --entry-offset: var(--s2);
-      animation: ui-enter var(--duration-panel) var(--ease-out);
+      --entry-scale: 0.97;
+      animation: ui-enter var(--duration-glide) var(--ease-glide);
       @media (max-width: 560px) {
         --entry-offset: var(--s4);
       }
@@ -1260,10 +1308,18 @@
   }
 }
 
+@keyframes ui-check {
+  from {
+    scale: 0.55;
+    rotate: -15deg;
+  }
+}
+
 @keyframes ui-enter {
   from {
     opacity: 0;
     translate: 0 var(--entry-offset, 0px);
+    scale: var(--entry-scale, 1);
   }
 }
 

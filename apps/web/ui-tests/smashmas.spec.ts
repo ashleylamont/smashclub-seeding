@@ -11,7 +11,7 @@ for (const width of [1280, 1920])
       Object.defineProperty(navigator, 'clipboard', { value: undefined }),
     );
     await page.goto(`/overlay/${PLAN_ID}?presentation=progress&setup=1`);
-    await chooseOption(page.getByRole('combobox', { name: 'Intermission Smashmas' }), 'on');
+    await chooseOption(page.getByRole('combobox', { name: 'Intermission decorations' }), 'on');
     await expect(page).toHaveURL(/smashmas=on/);
     await page.getByRole('button', { name: 'Copy OBS source URL' }).click();
     const source = page.getByRole('textbox', { name: 'OBS source URL' });
@@ -52,7 +52,7 @@ test('Smashmas stays still during score entry and switching it off preserves the
   ).toBe('none');
   await ready(page);
   await page.screenshot({ path: info.outputPath('report.png') });
-  await page.getByRole('button', { name: 'Smashmas', exact: true }).click();
+  await page.getByRole('button', { name: 'Decorations', exact: true }).click();
   await chooseOption(page.getByRole('combobox', { name: 'Seasonal decorations' }), 'off');
   await page.keyboard.press('Escape');
   await expect(page.locator('.smashmas-hat')).toHaveCount(0);

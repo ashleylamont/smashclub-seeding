@@ -1,3 +1,4 @@
+import { RankingDetail } from '../lib/rankedPlayer';
 import { Smashmas } from '../lib/smashmas';
 import { useContext, useMemo, useState } from 'react';
 import type { PlayerData, PlayerEventView } from '../lib/apiTypes';
@@ -148,101 +149,116 @@ export function ProfileProgression({
         </h2>
 
         <div className="profile-plot">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
-              <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-              <XAxis
-                dataKey="idx"
-                minTickGap={28}
-                tickFormatter={(idx: number) => chartData[idx - 1]?.date ?? ''}
-                tick={{ fill: 'var(--text-soft)', fontSize: 11 }}
-                stroke="var(--border-strong)"
-                tickLine={false}
-              />
-              <YAxis
-                domain={['auto', 'auto']}
-                tick={{ fill: 'var(--text-soft)', fontSize: 11 }}
-                stroke="var(--border-strong)"
-                tickLine={false}
-                width={38}
-              />
-              {selected >= 0 && (
-                <ReferenceLine x={selected + 1} stroke="var(--text-soft)" strokeDasharray="3 4" />
-              )}
-              <Tooltip
-                filterNull={false}
-                content={({ active, payload }) => {
-                  if (!active || !payload || payload.length === 0) return null;
-                  const d = payload[0]!.payload as (typeof chartData)[number];
-                  return (
-                    <div className="custom-tooltip" role="status">
-                      <p className="tooltip-label">{d.tournament}</p>
-                      <p>
-                        {d.date}
-                        {!d.played && ' · No rated sets'}
-                      </p>
-                      {d.rating === null || d.rd === null ? (
-                        <p>Night estimate unavailable.</p>
-                      ) : (
-                        <p className="num">
-                          {d.rating.toFixed(0)} ± {d.rd.toFixed(0)}
-                        </p>
-                      )}
-                      {showRevised && d.revised !== null && hasRevisedEstimate(d) && (
-                        <p className="num">now revised to {d.revised.toFixed(0)}</p>
-                      )}
-                    </div>
-                  );
-                }}
-              />
-              {/* Band first so the line draws over it. */}
-              <Area
-                dataKey="band"
-                stroke="none"
-                fill="var(--highlight)"
-                fillOpacity={0.16}
-                isAnimationActive={false}
-                name="±2 SD"
-              />
-              <Line
-                type="monotone"
-                dataKey="rating"
-                stroke="var(--highlight)"
-                strokeWidth={2}
-                dot={
-                  hasUnavailableEstimate || chartData.length < 20
-                    ? { r: 3, fill: 'var(--highlight)' }
-                    : false
-                }
-                isAnimationActive={false}
-                name="Night estimate"
-              />
-              {/* Hindsight: what the current fit says this player's skill was
-                  on each night, given everything played since. Dashed and
-                  alongside the prefix estimate. */}
-              {showRevised && (
-                <Line
-                  type="monotone"
-                  dataKey="revised"
-                  stroke="var(--accent)"
-                  strokeWidth={1.5}
-                  strokeDasharray="5 4"
-                  dot={false}
-                  isAnimationActive={false}
-                  name="Hindsight"
+          <RankingDetail>
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={chartData} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                <XAxis
+                  dataKey="idx"
+                  minTickGap={28}
+                  tickFormatter={(idx: number) => chartData[idx - 1]?.date ?? ''}
+                  tick={{ fill: 'var(--text-soft)', fontSize: 11 }}
+                  stroke="var(--border-strong)"
+                  tickLine={false}
                 />
-              )}
-              {selected >= 0 && (
-                <NightSelection
-                  onSelect={(idx) => {
-                    const night = nights[idx];
-                    if (night) setSelectedKey(night.eventKey);
+                <YAxis
+                  domain={['auto', 'auto']}
+                  tick={{ fill: 'var(--text-soft)', fontSize: 11 }}
+                  stroke="var(--border-strong)"
+                  tickLine={false}
+                  width={38}
+                />
+                {selected >= 0 && (
+                  <ReferenceLine
+                    x={selected + 1}
+                    shape={({ x1, y1, y2 }: { x1: number; y1: number; y2: number }) => (
+                      <line
+                        className="profile-night-marker"
+                        style={{ transform: `translateX(${x1}px)` }}
+                        y1={y1}
+                        y2={y2}
+                        stroke="var(--text-soft)"
+                        strokeDasharray="3 4"
+                      />
+                    )}
+                  />
+                )}
+                <Tooltip
+                  isAnimationActive={false}
+                  filterNull={false}
+                  content={({ active, payload }) => {
+                    if (!active || !payload || payload.length === 0) return null;
+                    const d = payload[0]!.payload as (typeof chartData)[number];
+                    return (
+                      <div className="custom-tooltip" role="status">
+                        <p className="tooltip-label">{d.tournament}</p>
+                        <p>
+                          {d.date}
+                          {!d.played && ' · No rated sets'}
+                        </p>
+                        {d.rating === null || d.rd === null ? (
+                          <p>Night estimate unavailable.</p>
+                        ) : (
+                          <p className="num">
+                            {d.rating.toFixed(0)} ± {d.rd.toFixed(0)}
+                          </p>
+                        )}
+                        {showRevised && d.revised !== null && hasRevisedEstimate(d) && (
+                          <p className="num">now revised to {d.revised.toFixed(0)}</p>
+                        )}
+                      </div>
+                    );
                   }}
                 />
-              )}
-              <PeakHat points={chartData} />
-            </ComposedChart>
-          </ResponsiveContainer>
+                {/* Band first so the line draws over it. */}
+                <Area
+                  dataKey="band"
+                  stroke="none"
+                  fill="var(--highlight)"
+                  fillOpacity={0.16}
+                  isAnimationActive={false}
+                  name="±2 SD"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="rating"
+                  stroke="var(--highlight)"
+                  strokeWidth={2}
+                  dot={
+                    hasUnavailableEstimate || chartData.length < 20
+                      ? { r: 3, fill: 'var(--highlight)' }
+                      : false
+                  }
+                  isAnimationActive={false}
+                  name="Night estimate"
+                />
+                {/* Hindsight: what the current fit says this player's skill was
+                  on each night, given everything played since. Dashed and
+                  alongside the prefix estimate. */}
+                {showRevised && (
+                  <Line
+                    type="monotone"
+                    dataKey="revised"
+                    stroke="var(--accent)"
+                    strokeWidth={1.5}
+                    strokeDasharray="5 4"
+                    dot={false}
+                    isAnimationActive={false}
+                    name="Hindsight"
+                  />
+                )}
+                {selected >= 0 && (
+                  <NightSelection
+                    onSelect={(idx) => {
+                      const night = nights[idx];
+                      if (night) setSelectedKey(night.eventKey);
+                    }}
+                  />
+                )}
+                <PeakHat points={chartData} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </RankingDetail>
         </div>
         <div className="profile-plot-key">
           <span>Night estimate</span>

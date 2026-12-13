@@ -529,6 +529,22 @@ for (const theme of ['light', 'dark'])
         await svgPage.close();
         await page.keyboard.press('Escape');
       }
+      await expect(draw.locator('[data-selected-feed]')).toHaveCount(0);
+      const feeder = actual.matches.find((m) => m.player1Id === selected)!;
+      const next = actual.matches.find(
+        (m) => m.parent1MatchId === feeder.id && m.parent1Outcome === 'winner',
+      )!;
+      Object.assign(feeder, {
+        status: 'complete',
+        outcome: 'played',
+        winnerId: selected,
+        score1: 2,
+        score2: 0,
+      });
+      Object.assign(next, { player1Id: selected, player1Name: name(selected) });
+      await expect(draw.locator('[data-selected-feed]')).toHaveAttribute('data-feed-to', next.id);
+      await draw.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.screenshot({ path: info.outputPath('selected-feed.png') });
       // A published entrant can withdraw without changing their qualification place or bracket membership.
       field.standings = field.standings.map((row) =>
         row.place === 1 ? { ...row, withdrawn: true } : row,
@@ -547,6 +563,12 @@ for (const theme of ['light', 'dark'])
       ).toHaveText('9');
       await page.getByRole('tab', { name: 'Standings', exact: true }).click();
       await expect(page.locator('.qualification-group-heading[data-published]')).toHaveCount(5);
+      await page.getByRole('button', { name: 'Follow a run' }).press('Enter');
+      const chart = page.locator('.ladder-chart:visible');
+      await expect(chart.locator('.ladder-chart-dot')).toHaveText(['17', '1', '17']);
+      await chart.screenshot({ path: info.outputPath('selected-run.png') });
+      await chooseOption(chart.getByRole('combobox', { name: /Follow an entrant/ }), order[0]!);
+      await expect(chart.locator('.ladder-chart-dot')).toHaveText(['1', '2', '1']);
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(width);

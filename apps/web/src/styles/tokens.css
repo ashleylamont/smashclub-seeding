@@ -127,6 +127,9 @@
   --line-heading: 1.15;
   --duration-fast: 120ms;
   --duration-panel: 180ms;
+  --duration-glide: 250ms;
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snap: cubic-bezier(0.3, 1.42, 0.55, 1);
   --ease-out: cubic-bezier(0.2, 0.75, 0.25, 1);
   --ease-toggle: cubic-bezier(0.4, 0, 0.2, 1);
   --z-navigation: 50;

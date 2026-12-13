@@ -203,13 +203,48 @@
   display: grid;
   column-gap: clamp(var(--s2), 1.5vw, var(--s5));
 }
-.intermission-ladder-grid ol {
+.intermission-ladder-caption strong {
+  color: var(--event-bone);
+}
+.intermission-ladder-column {
   display: grid;
   grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+}
+.intermission-ladder-grid .intermission-ladder-column h3 {
+  margin: 0 0 0.7vh;
+  padding-bottom: 0.6vh;
+  display: flex;
+  gap: var(--s2);
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 2px solid currentColor;
+  color: var(--event-orange);
+  font: 600 clamp(var(--fs-md), min(1.8vw, 3.2vh), 35px)/1.2 var(--font-heading);
+  text-transform: uppercase;
+}
+.intermission-ladder-column h3 span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.intermission-ladder-column h3 small {
+  font: 600 0.75em var(--font-number);
+  white-space: nowrap;
+}
+.intermission-ladder-grid ol {
+  display: grid;
+  grid-row-end: -1;
   grid-template-rows: subgrid;
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.intermission-ladder-column h3 + ol {
+  grid-row-start: 2;
+}
+.intermission-ladder-column ol:first-child {
+  grid-row-start: 1;
 }
 .intermission-ladder-grid li {
   display: grid;
@@ -228,29 +263,11 @@
   text-align: center;
   color: var(--event-muted);
   font-family: var(--font-number);
-  font-size: 0.94em;
+  font-size: 1em;
 }
-.intermission-ladder-grid [data-rank='1'] {
-  --place-color: #ffcf65;
-}
-.intermission-ladder-grid [data-rank='2'] {
-  --place-color: #d3deed;
-}
-.intermission-ladder-grid [data-rank='3'] {
-  --place-color: #f2ac85;
-}
-.intermission-ladder-grid li:is([data-rank='1'], [data-rank='2'], [data-rank='3']) {
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--place-color) 16%, transparent),
-    transparent
-  );
-  b {
-    background: var(--place-color);
-    color: var(--event-ink);
-    padding-block: 0.09em;
-    clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%);
-  }
+.intermission-ladder-grid[data-columns='5'] li {
+  font-size: clamp(var(--fs-xs), min(1.36vw, 2.5vh), 28px);
+  gap: var(--s1);
 }
 .intermission-ladder-name {
   font-weight: 600;
@@ -487,4 +504,108 @@
 }
 .intermission-content .event-bracket-round h4 {
   font-size: 0.85em;
+}
+
+.intermission-wipe {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .broadcast-intermission {
+    overflow: clip;
+  }
+  .broadcast-intermission::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    background:
+      radial-gradient(ellipse at 25% 20%, #4354af40, transparent 54%),
+      radial-gradient(ellipse at 80% 90%, #b42a5f42, transparent 46%),
+      linear-gradient(
+        120deg,
+        transparent 38%,
+        #ffffff06 38% 43%,
+        transparent 43% 45%,
+        #ffffff04 45% 61%,
+        transparent 61%
+      );
+    animation: intermission-drift 23s ease-in-out infinite alternate;
+  }
+  .broadcast-intermission[data-paused]::before {
+    animation-play-state: paused;
+  }
+
+  /* The two bands occupy precisely the content row, clear of the QR and controls. */
+  .intermission-content,
+  .intermission-wipe {
+    grid-area: 2 / 1;
+  }
+  .intermission-wipe {
+    display: block;
+    z-index: 1;
+    overflow: clip;
+    pointer-events: none;
+    position: relative;
+  }
+  .intermission-wipe::before,
+  .intermission-wipe::after {
+    content: '';
+    position: absolute;
+    --blade: var(--event-orange);
+    inset: 0 -12%;
+    background: linear-gradient(
+      90deg,
+      transparent 28%,
+      color-mix(in srgb, var(--blade) 35%, transparent) 46%,
+      var(--blade) 46% 54%,
+      var(--event-bone) 54% 55%,
+      transparent 55% 56%,
+      var(--blade) 56% 57%,
+      transparent 57%
+    );
+    opacity: 0;
+    animation: intermission-cut 640ms cubic-bezier(0.34, 0.12, 0.26, 1);
+  }
+  .intermission-wipe::after {
+    --blade: var(--event-red);
+    scale: -1 1;
+  }
+  .intermission-content {
+    animation: intermission-settle 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes intermission-drift {
+  from {
+    transform: translate(-9%, -5%) scale(1.2);
+  }
+  to {
+    transform: translate(9%, 5%) scale(1.2);
+  }
+}
+@keyframes intermission-cut {
+  from {
+    transform: translateX(-55%) skewX(-14deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0.92;
+  }
+  to {
+    transform: translateX(75%) skewX(-14deg);
+    opacity: 0;
+  }
+}
+@keyframes intermission-settle {
+  0% {
+    transform: translateY(1.2vh);
+    opacity: 0.38;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
 }

@@ -1,4 +1,5 @@
 import { ResultScoreline } from './ResultScoreline';
+import { ConfirmedScore } from './ConfirmedScore';
 import { matchPresentation } from '../lib/matchPresentation';
 import type { LiveMatch } from '../lib/eventDisplay';
 import { Button } from './ui/Button';
@@ -36,6 +37,7 @@ export function CompletedScoreReport({
   report,
   label = 'Confirmed result',
   showScoreline,
+  stampResult = false,
   recordedOnly = false,
   scoreControls,
 }: {
@@ -53,6 +55,7 @@ export function CompletedScoreReport({
   players: ScoreReportPlayer[];
   label?: string;
   showScoreline?: boolean;
+  stampResult?: boolean;
   recordedOnly?: boolean;
   scoreControls?: 'inputs' | 'buttons';
 }) {
@@ -126,12 +129,18 @@ export function CompletedScoreReport({
       );
     }
   };
+  const stamp = stampResult && !recordedOnly && (!report || report.status === 'approved');
+  const result = presentation.result ?? `${label}: ${match.score1} – ${match.score2}`;
   return (
     <div>
       {showScoreline && presentation.kind === 'played' ? (
         <ResultScoreline match={match} />
+      ) : stamp && presentation.kind === 'played' && !match.pendingDisputeCount ? (
+        <p role={report ? undefined : 'status'}>
+          <ConfirmedScore>{result}</ConfirmedScore>
+        </p>
       ) : (
-        <p>{presentation.result ?? `${label}: ${match.score1} – ${match.score2}`}</p>
+        <p>{result}</p>
       )}
       {Boolean(match.pendingDisputeCount) && (
         <p className="banner banner-warning">

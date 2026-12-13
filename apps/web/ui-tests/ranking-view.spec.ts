@@ -440,3 +440,105 @@ for (const width of [390, 1440]) {
     }
   }
 }
+
+test('only the name travels across the profile before the details appear', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const { board, profile } = await mockRankingsAndProfile(page, false);
+  board.rows[1]!.name = profile.player.name = 'Alex';
+  await page.goto('/');
+  const link = page.locator('.board-link').filter({ hasText: 'Alex' });
+  await link.scrollIntoViewIfNeeded();
+  await ready(page);
+  // Pause at creation so the assertion does not race the compositor on CI.
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const animation = animate.apply(this, args);
+      if (this.matches('.profile-name')) {
+        animation.pause();
+        animation.currentTime = 100;
+      }
+      return animation;
+    };
+  });
+  await link.press('Enter');
+  const name = page.locator('.profile-name.profile-travel');
+  await expect(name).toBeVisible();
+  await expect(name).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(name).toHaveCSS('box-shadow', 'none');
+  const details = page.locator('.profile-stats');
+  await expect(details).toHaveCSS('visibility', 'hidden');
+  await name.evaluate((el) => el.getAnimations().forEach((animation) => animation.finish()));
+  await expect(details).toBeVisible();
+  await expect(details).toHaveCSS('opacity', '1');
+});
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  test(`ranking visit restores the chosen row and respects motion preference (${reducedMotion})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 530 });
+    await page.emulateMedia({ reducedMotion });
+    const { board, profile, unexpected } = await mockRankingsAndProfile(page, false);
+    board.rows[1]!.name = profile.player.name = 'Alex';
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('public.player?')) requests.push(request.url());
+    });
+    await page.goto('/');
+    const link = page.locator('.board-link').filter({ hasText: 'Alex' });
+    await link.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await link.focus();
+    await expect.poll(() => requests.length).toBe(1);
+    const top = await link.evaluate((el) => el.getBoundingClientRect().top);
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await link.press('Enter');
+    const plot = page.locator('.profile-plot .recharts-responsive-container');
+    await expect(plot).toHaveCSS(
+      'animation-name',
+      reducedMotion === 'reduce' ? 'none' : 'profile-trace',
+    );
+    const selected = page.locator('.profile-night-marker');
+    const currentX = (await selected.boundingBox())!.x;
+    await page.locator('.night-selection').click({ position: { x: 5, y: 20 } });
+    await expect(page.locator('.rating-night-values')).toContainText('1627.0 → 1651.0');
+    await expect.poll(async () => (await selected.boundingBox())!.x).toBeLessThan(currentX);
+    await page.goBack();
+    await expect(link).toBeFocused();
+    await expect
+      .poll(() => link.evaluate((el) => el.getBoundingClientRect().top))
+      .toBeCloseTo(top, 0);
+    expect(requests).toHaveLength(1);
+    expect(unexpected).toEqual([]);
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`Back to rankings returns to a filtered board at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 680 });
+    const { unexpected } = await mockRankingsAndProfile(page, false);
+    await page.goto('/');
+    const search = page.locator('.board').getByRole('searchbox', { name: 'Search' });
+    await search.fill('Alex');
+    const link = page.locator('.board-link').filter({ hasText: 'Alex' });
+    await link.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: /Alex/ })).toBeVisible();
+    const back = page.getByRole('link', { name: 'Back to rankings' });
+    await expect(back).toHaveAttribute('href', '/');
+    await back.press('Enter');
+    await expect(link).toBeFocused();
+    await expect(search).toHaveValue('Alex');
+    await expect(page.locator('.board-link')).toHaveCount(1);
+    expect(unexpected).toEqual([]);
+  });
+}
+
+test('direct player links return to rankings without navigating away from the app', async ({
+  page,
+}) => {
+  const { unexpected } = await mockRankingsAndProfile(page, false);
+  await page.goto(`/players/${alex.playerId}`);
+  await page.getByRole('link', { name: 'Back to rankings' }).click();
+  await expect(page.locator('.board')).toBeVisible();
+  expect(unexpected).toEqual([]);
+});

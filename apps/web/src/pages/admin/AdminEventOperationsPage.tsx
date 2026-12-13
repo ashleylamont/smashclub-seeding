@@ -28,13 +28,17 @@ import { LiveStationBoard } from './StationPoolControls';
 import { EventSetup } from './EventSetup';
 import { NativeBracketControls } from './NativeBracketControls';
 import { QueueResetControls } from './QueueResetControls';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQueueScore, closeMatchLabel } from './useQueueScore';
 import { ToPlayerFinder } from './ToPlayerFinder';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearch, useParams } from '@tanstack/react-router';
 import { trpc } from '../../lib/trpc';
-import { TRPCClientError } from '@trpc/client';
+import {
+  useEventOverview,
+  terminalOverviewErrors,
+  overviewErrorCode,
+} from '../../lib/useEventOverview';
 import { useOnlineStatus } from '../../lib/useOnlineStatus';
 import { authClient, useCurrentUser } from '../../lib/auth';
 import './EventOperations.css';
@@ -47,34 +51,7 @@ import { OpsAttentionDesk } from './OpsAttentionDesk';
 import { describeEmptyMatchDesk, describeOpsEventStatus } from './opsEventStatus';
 import { MainStagePanel } from './MainStagePanel';
 
-const terminalOverviewErrors = ['FORBIDDEN', 'UNAUTHORIZED', 'NOT_FOUND', 'BAD_REQUEST'];
-
-function overviewErrorCode(error: unknown) {
-  return error instanceof TRPCClientError ? error.data?.code : undefined;
-}
-
-function useEventOverview(planId: string, userId: string | undefined, recheckAccess: boolean) {
-  const entry = useId();
-  return useQuery({
-    // Each assigned desk entry needs its own first permission decision.
-    queryKey: ['eventOps', planId, 'overview', userId, ...(recheckAccess ? [entry] : [])],
-    queryFn: async () => {
-      try {
-        return { overview: await trpc.eventOps.overview.query({ planId }) };
-      } catch (cause) {
-        const code = overviewErrorCode(cause);
-        // A definitive denial replaces the cached desk. Transport errors keep it for this entry.
-        if (recheckAccess && code && terminalOverviewErrors.includes(code))
-          return { accessError: code };
-        throw cause;
-      }
-    },
-    refetchInterval: 2500,
-    ...(recheckAccess && { gcTime: 0 }),
-  });
-}
-
-function EventOverviewUnavailable({
+export function EventOverviewUnavailable({
   accessError,
   isPending,
   isFetching,

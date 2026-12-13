@@ -1,0 +1,9 @@
+.obs-input {
+  display: grid;
+  gap: var(--s2);
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.obs-input .ui-select {
+  min-width: 0;
+}

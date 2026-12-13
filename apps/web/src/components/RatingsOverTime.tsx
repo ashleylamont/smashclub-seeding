@@ -1,3 +1,4 @@
+import { RankingDetail } from '../lib/rankedPlayer';
 import { Select, SelectItem } from './ui/Select';
 import { Input } from './ui/Input';
 import { Button } from './ui/Button';
@@ -222,88 +223,97 @@ export function RatingsOverTime({ players }: RatingsOverTimeProps) {
       ) : !nightly.data.points.length ? (
         <p className="no-data">No night estimates for these players.</p>
       ) : (
-        <ResponsiveContainer width="100%" height={380}>
-          <LineChart
-            data={chartData}
-            margin={CHART_MARGIN}
-            aria-label="Player estimates by club night"
-          >
-            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-            <XAxis
-              dataKey="label"
-              angle={-30}
-              textAnchor={'end'}
-              height={88}
-              tick={{ fill: 'var(--text-soft)', fontSize: 10 }}
-              stroke="var(--border-strong)"
-              tickLine={false}
-              interval="preserveStartEnd"
-            />
-            <YAxis
-              allowDecimals={false}
-              domain={['auto', 'auto']}
-              tick={{ fill: 'var(--text-soft)', fontSize: 11 }}
-              stroke="var(--border-strong)"
-              tickLine={false}
-              width={Y_AXIS_WIDTH}
-            />
-            <Tooltip
-              cursor={{ stroke: 'var(--border-strong)' }}
-              // Recharts positions the tooltip within the plot, excluding the axes and gutters.
-              wrapperStyle={{ maxWidth: `calc(100% - ${PLOT_GUTTERS}px)` }}
-              // Recharts hides the whole tooltip when its filtered payload is empty.
-              filterNull={false}
-              content={({ active, payload, label }) => {
-                if (!active || typeof label !== 'string') return null;
-                const estimates = payload
-                  .filter(
-                    (entry): entry is typeof entry & { value: number } =>
-                      entry.hide !== true && typeof entry.value === 'number',
-                  )
-                  .sort((a, b) => b.value - a.value);
-                const night = chartData.find((point) => point.label === label);
-                return (
-                  <div className="custom-tooltip ratings-tooltip" role="status">
-                    <p className="tooltip-label">{label}</p>
-                    {estimates.length === 0 && (
-                      <p>
-                        {night?.unavailable
-                          ? 'Night estimate unavailable.'
-                          : 'No recorded estimates for these players.'}
-                      </p>
-                    )}
-                    {estimates.map((entry) => (
-                      <p key={entry.name as string} className="tooltip-row">
-                        <span className="tooltip-swatch" style={{ background: entry.color }} />
-                        <span className="tooltip-name">
-                          {nameById.get(entry.name as string) ?? '?'}
-                          {night?.attendance[entry.name as string] === false && (
-                            <span className="tooltip-attendance">Missed night</span>
-                          )}
-                        </span>
-                        <span className="num">{entry.value.toFixed(0)}</span>
-                      </p>
-                    ))}
-                  </div>
-                );
-              }}
-            />
-            {selected.map(({ playerId, slot }) => (
-              <Line
-                key={playerId}
-                type="linear"
-                dataKey={`values.${playerId}`}
-                stroke={SERIES_SLOTS[slot]}
-                name={playerId}
-                dot={{ r: 2, fill: SERIES_SLOTS[slot], strokeWidth: 0 }}
-                activeDot={{ r: 4, fill: SERIES_SLOTS[slot], stroke: 'var(--bg)', strokeWidth: 2 }}
-                strokeWidth={2}
-                strokeDasharray={SERIES_DASH[slot]}
-                isAnimationActive={false}
-              />
-            ))}
-          </LineChart>
-        </ResponsiveContainer>
+        <div style={{ height: 380 }}>
+          <RankingDetail>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart
+                data={chartData}
+                margin={CHART_MARGIN}
+                aria-label="Player estimates by club night"
+              >
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                <XAxis
+                  dataKey="label"
+                  angle={-30}
+                  textAnchor={'end'}
+                  height={88}
+                  tick={{ fill: 'var(--text-soft)', fontSize: 10 }}
+                  stroke="var(--border-strong)"
+                  tickLine={false}
+                  interval="preserveStartEnd"
+                />
+                <YAxis
+                  allowDecimals={false}
+                  domain={['auto', 'auto']}
+                  tick={{ fill: 'var(--text-soft)', fontSize: 11 }}
+                  stroke="var(--border-strong)"
+                  tickLine={false}
+                  width={Y_AXIS_WIDTH}
+                />
+                <Tooltip
+                  cursor={{ stroke: 'var(--border-strong)' }}
+                  // Recharts positions the tooltip within the plot, excluding the axes and gutters.
+                  wrapperStyle={{ maxWidth: `calc(100% - ${PLOT_GUTTERS}px)` }}
+                  // Recharts hides the whole tooltip when its filtered payload is empty.
+                  filterNull={false}
+                  content={({ active, payload, label }) => {
+                    if (!active || typeof label !== 'string') return null;
+                    const estimates = payload
+                      .filter(
+                        (entry): entry is typeof entry & { value: number } =>
+                          entry.hide !== true && typeof entry.value === 'number',
+                      )
+                      .sort((a, b) => b.value - a.value);
+                    const night = chartData.find((point) => point.label === label);
+                    return (
+                      <div className="custom-tooltip ratings-tooltip" role="status">
+                        <p className="tooltip-label">{label}</p>
+                        {estimates.length === 0 && (
+                          <p>
+                            {night?.unavailable
+                              ? 'Night estimate unavailable.'
+                              : 'No recorded estimates for these players.'}
+                          </p>
+                        )}
+                        {estimates.map((entry) => (
+                          <p key={entry.name as string} className="tooltip-row">
+                            <span className="tooltip-swatch" style={{ background: entry.color }} />
+                            <span className="tooltip-name">
+                              {nameById.get(entry.name as string) ?? '?'}
+                              {night?.attendance[entry.name as string] === false && (
+                                <span className="tooltip-attendance">Missed night</span>
+                              )}
+                            </span>
+                            <span className="num">{entry.value.toFixed(0)}</span>
+                          </p>
+                        ))}
+                      </div>
+                    );
+                  }}
+                />
+                {selected.map(({ playerId, slot }) => (
+                  <Line
+                    key={playerId}
+                    type="linear"
+                    dataKey={`values.${playerId}`}
+                    stroke={SERIES_SLOTS[slot]}
+                    name={playerId}
+                    dot={{ r: 2, fill: SERIES_SLOTS[slot], strokeWidth: 0 }}
+                    activeDot={{
+                      r: 4,
+                      fill: SERIES_SLOTS[slot],
+                      stroke: 'var(--bg)',
+                      strokeWidth: 2,
+                    }}
+                    strokeWidth={2}
+                    strokeDasharray={SERIES_DASH[slot]}
+                    isAnimationActive={false}
+                  />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </RankingDetail>
+        </div>
       )}
 
       {/* The legend is also the selection: click to drop a player. */}

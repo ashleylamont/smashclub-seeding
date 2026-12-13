@@ -68,17 +68,6 @@
 .ticket-stub::after {
   right: -7px;
 }
-.ticket-destination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-.ticket-destination strong {
-  font-size: var(--fs-lg);
-}
-
 .match-ticket .ticket-meta:only-child strong {
   text-transform: none;
   font: 600 var(--fs-md)/1.5 var(--body, sans-serif);
@@ -104,9 +93,6 @@
   background: var(--action-ink);
 }
 
-.ticket-destination > .ui-button:only-child {
-  margin-inline-start: auto;
-}
 @container (max-width:23rem) {
   .ticket-stub > progress {
     flex-basis: 100%;

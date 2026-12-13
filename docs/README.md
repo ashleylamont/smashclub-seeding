@@ -14,6 +14,8 @@ To have an agent run the issue queue or preview what it would pick up, use the [
 - [Tournament structures](tournament-structures.md): pure format compilation, configurable round robins, architecture review, and formats to explore.
 - [Rating and identity notes](rating-and-identity.md): source data, rating models, board versus seeding, names and account access.
 - [Native event desk and displays](event-night-refinements.md): stations, live scores, finals, finalization and overlay.
+- [Broadcast rehearsal checklist](broadcast-rehearsal.md) walks through the seeded sandbox, split-screen setup and off-air checks.
+- [Main stage capture desk](capture-desk.md) covers browser and OBS inputs, overlay setup, game counts and local clips.
 - [Guest event night and reporting scores](guest-event-night.md) covers the public player hub, guest passes and corrections.
 - [Shared match dispatch](shared-match-dispatch.md): ordinary capacity, named Main stage, flexible TO calls and player availability.
 - [Station waves and self-running pools](pool-station-flow.md): legacy/Challonge pool reservations, queue rules and attendee starts.

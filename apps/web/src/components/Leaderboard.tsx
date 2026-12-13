@@ -2,9 +2,10 @@ import { Input } from './ui/Input';
 import { Select, SelectItem } from './ui/Select';
 import { Switch } from './ui/Switch';
 import { Button } from './ui/Button';
-import { useId, useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type MouseEvent } from 'react';
 import { Link, useLocation, type HistoryState } from '@tanstack/react-router';
 import type { LeaderboardRow } from '../lib/apiTypes';
+import { rankedProfileState, useRankedPlayer } from '../lib/rankedPlayer';
 import { Sparkline } from './Sparkline';
 import { CharacterIcons } from './CharacterIcons';
 import { BoardLegend } from './BoardLegend';
@@ -201,6 +202,21 @@ function sortKeyNote(row: LeaderboardRow, field: SortField): string | null {
   }
 }
 
+// The mobile preview owns a dialog and a query per player. Don't mount
+// these on a wide board. Keep open dialogs intact across a rotation.
+function usePhonePreviews() {
+  const [query] = useState(() => matchMedia('(max-width: 720px)'));
+  const [needed, setNeeded] = useState(query.matches);
+  useEffect(() => {
+    if (needed) return;
+    const enable = () => setNeeded(true);
+    if (query.matches) enable();
+    query.addEventListener('change', enable, { once: true });
+    return () => query.removeEventListener('change', enable);
+  }, [needed, query]);
+  return needed;
+}
+
 export function Leaderboard({
   rows,
   trends,
@@ -209,6 +225,8 @@ export function Leaderboard({
   onHideInactiveChange,
   inactiveCount,
 }: Props) {
+  const player = useRankedPlayer();
+  const previews = usePhonePreviews();
   const initialView = useLocation({
     select: ({ state }) => state.rankingsView ?? defaultRankingsView,
   });
@@ -239,6 +257,7 @@ export function Leaderboard({
     )
       return;
 
+    player.depart(event.currentTarget);
     const state = window.history.state as HistoryState | null;
     if ((state?.rankingsView ?? defaultRankingsView) === view) return;
     // Save before the link navigates and keep the router's existing entry keys.
@@ -426,7 +445,15 @@ export function Leaderboard({
               <Link
                 to="/players/$playerId"
                 params={{ playerId: row.playerId }}
+                state={rankedProfileState}
                 className="board-link"
+                data-player={row.playerId}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === 'mouse') player.prepare(row.playerId);
+                }}
+                onPointerLeave={player.cancel}
+                onFocus={() => player.prepare(row.playerId)}
+                onBlur={player.cancel}
                 onClick={rememberView}
                 /*
                  * The link's label replaces everything inside it for a screen
@@ -531,18 +558,20 @@ export function Leaderboard({
                   {seen.text}
                 </span>
               </Link>
-              <div className="board-row-preview">
-                <PlayerProfilePreview
-                  playerId={row.playerId}
-                  name={row.name}
-                  onViewFullProfile={rememberView}
-                  getFallbackFocus={(trigger) =>
-                    trigger
-                      .closest('.board-row')
-                      ?.querySelector<HTMLAnchorElement>('a.board-link') ?? null
-                  }
-                />
-              </div>
+              {previews && (
+                <div className="board-row-preview">
+                  <PlayerProfilePreview
+                    playerId={row.playerId}
+                    name={row.name}
+                    onViewFullProfile={rememberView}
+                    getFallbackFocus={(trigger) =>
+                      trigger
+                        .closest('.board-row')
+                        ?.querySelector<HTMLAnchorElement>('a.board-link') ?? null
+                    }
+                  />
+                </div>
+              )}
             </li>
           );
         })}

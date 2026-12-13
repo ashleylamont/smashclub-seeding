@@ -1,53 +1,27 @@
 import * as Primitive from '@radix-ui/react-tabs';
-import { useEffect, useRef, type ComponentProps } from 'react';
+import { useLayoutEffect, useRef, type ComponentProps } from 'react';
+import { trackSelection } from './selectionLine';
 
-/** Only move the strip, so opening a deep link keeps the page at its own scroll position. */
 function revealSelectedTab(strip?: HTMLElement | null) {
-  if (!strip) return;
-  const showOverflow = () => {
-    strip.toggleAttribute('data-more-start', strip.scrollLeft > 1);
-    strip.toggleAttribute(
-      'data-more-end',
-      strip.scrollWidth - strip.clientWidth - strip.scrollLeft > 1,
-    );
-  };
-  const reveal = () => {
-    showOverflow();
-    const active = strip.querySelector<HTMLElement>(
+  if (strip)
+    return trackSelection(
+      strip,
       '.ui-tab:is([data-state="active"], [aria-current="page"], [aria-current="step"])',
     );
-    if (!active) return;
-    const left = active.getBoundingClientRect().left - strip.getBoundingClientRect().left;
-    if (left < 0 || left + active.offsetWidth > strip.clientWidth) {
-      strip.scrollTo({ left: Math.max(0, strip.scrollLeft + left - 8), behavior: 'auto' });
-    }
-  };
-  reveal();
-  const observer = new ResizeObserver(reveal);
-  observer.observe(strip);
-  strip.addEventListener('scroll', showOverflow, { passive: true });
-  return () => {
-    observer.disconnect();
-    strip.removeEventListener('scroll', showOverflow);
-  };
 }
 
 /** Keep the current route or planner step visible without changing link or button semantics. */
-export function TabNavigation({
-  activeKey,
-  className = '',
-  ...props
-}: ComponentProps<'nav'> & { activeKey: string }) {
+export function TabNavigation({ className = '', ...props }: ComponentProps<'nav'>) {
   const strip = useRef<HTMLElement>(null);
-  useEffect(() => revealSelectedTab(strip.current), [activeKey]);
+  useLayoutEffect(() => revealSelectedTab(strip.current), []);
   return <nav {...props} ref={strip} className={`ui-tab-list ${className}`} />;
 }
 
 export function Tabs(props: ComponentProps<typeof Primitive.Root>) {
   const root = useRef<HTMLDivElement>(null);
-  useEffect(
+  useLayoutEffect(
     () => revealSelectedTab(root.current?.querySelector<HTMLElement>('.ui-tab-list')),
-    [props.value],
+    [],
   );
   return <Primitive.Root activationMode="manual" {...props} ref={root} />;
 }
