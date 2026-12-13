@@ -7,7 +7,7 @@ import { ConfirmationProvider } from './components/ui/ConfirmationProvider';
 
 import { onCaughtError, startDiagnostics } from './lib/diagnostics';
 
-void startDiagnostics();
+void startDiagnostics(router);
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react';
 import { monitoringOptions, monitoringRoute } from '@smashclub/shared';
-import { router } from '../router';
+import type { router as appRouter } from '../router';
 import { APP_VERSION } from './build';
 
 const surface = () => monitoringRoute(location.pathname);
@@ -20,7 +20,7 @@ const transport: NonNullable<Sentry.BrowserOptions['transport']> = (options) => 
   };
 };
 
-export function monitorBrowser(dsn: string, environment: string) {
+export function monitorBrowser(dsn: string, environment: string, router: typeof appRouter) {
   Sentry.init({
     ...monitoringOptions(environment, APP_VERSION),
     dsn,

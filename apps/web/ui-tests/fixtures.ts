@@ -108,6 +108,7 @@ export async function mockEvent(page: Page, options: FixtureOptions = {}) {
     'admin.companies': [],
     'admin.claims': [],
   };
+  await page.route('**/monitoring.json', (route) => route.fulfill({ json: {} }));
   if (!options.realTime) await page.clock.setFixedTime(new Date('2026-10-04T00:00:00Z'));
   await page.route('**/api/**', async (route) => {
     const request = route.request();
