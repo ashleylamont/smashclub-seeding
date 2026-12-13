@@ -21,8 +21,8 @@ export function AutomaticCrowdPicks({
     <section className="card crowd-picks" aria-labelledby={`${id}-heading`}>
       <h3 id={`${id}-heading`}>Crowd Picks</h3>
       <p id={`${id}-help`}>
-        Open picks for one ready set at a time. Picks close when play starts, then the next eligible
-        set opens.
+        Open picks for all confirmed upcoming matches. Each closes when play starts or a score is
+        reported.
       </p>
       <div className="ui-actions">
         <Switch

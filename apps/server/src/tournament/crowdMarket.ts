@@ -8,7 +8,7 @@ const BPS = 10_000;
 
 export function crowdSeedBps(firstWinChance: number | undefined) {
   const estimate = Number.isFinite(firstWinChance) ? Math.round(firstWinChance! * BPS) : 5_000;
-  return Math.min(8_000, Math.max(2_000, estimate));
+  return Math.min(BPS - 1, Math.max(1, estimate));
 }
 
 function softplus(value: number) {
@@ -26,22 +26,34 @@ function grossReturnTenths(stake: 1 | 3, logOdds: number) {
   return gross > stake * 10 ? gross : null;
 }
 
-export function crowdMarket(seedBps: number, firstEntrantId: string, picks: readonly Pick[]) {
+export function crowdMarket(
+  seedBps: number,
+  firstEntrantId: string,
+  picks: readonly Pick[],
+  countFree = true,
+) {
   const sides: [MarketTotals, MarketTotals] = [
     { picks: 0, stakedTenths: 0, grossTenths: 0 },
     { picks: 0, stakedTenths: 0, grossTenths: 0 },
   ];
   let revision = 0;
+  let freeBalance = 0;
   for (const pick of picks) {
     const side = sides[pick.entrantId === firstEntrantId ? 0 : 1];
     side.picks++;
     if (pick.wager) {
       side.stakedTenths += pick.wager.stake * 10;
       side.grossTenths += pick.wager.grossTenths;
-      revision++;
-    }
+    } else if (countFree) {
+      freeBalance += side === sides[0] ? 1 : -1;
+    } else continue;
+    revision++;
   }
+  // Roughly one percentage point per free vote around evens, with a
+  // six-point ceiling on the total shift from free votes alone.
+  const freeShift = 0.24 * Math.tanh(freeBalance / 6);
   const logOdds =
+    freeShift +
     Math.log(seedBps / (BPS - seedBps)) +
     (sides[0].grossTenths - sides[1].grossTenths) / (10 * LIQUIDITY_POINTS);
   const firstBps = Math.round(BPS * Math.exp(-softplus(-logOdds)));

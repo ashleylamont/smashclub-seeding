@@ -390,3 +390,86 @@ test('Event setup can turn on automatic Crowd Picks', async ({ page }, info) => 
   await panel.screenshot({ path: info.outputPath('automatic-crowd-picks.png') });
   expect(fixture.unexpected).toEqual([]);
 });
+
+for (const theme of ['light', 'dark'] as const)
+  for (const width of [390, 1440]) {
+    test(`21 open picks, keyboard selection in ${theme} at ${width}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
+      const fixture = await mockEvent(page, { role: 'player' });
+      const sample = fixture.snapshot.matches.find((m) => m.status === 'ready')!;
+      const matches = Array.from({ length: 21 }, (_, i) => ({
+        ...sample,
+        id: crypto.randomUUID(),
+        label: `Ladder round 1 · Set ${i + 1}`,
+        player1Name: i === 20 ? names[0] : `Entrant ${i * 2 + 1}`,
+        player2Name: `Entrant ${i * 2 + 2}`,
+        player1Id: crypto.randomUUID(),
+        player2Id: crypto.randomUUID(),
+      }));
+      const featured = matches.map((m) => ({
+        matchId: m.id,
+        player1: { id: m.player1Id, name: m.player1Name },
+        player2: { id: m.player2Id, name: m.player2Name },
+        canPick: true,
+        ownPick: null,
+        winnerId: null,
+        closedAt: null,
+        status: 'open',
+        market: evenMarket,
+      }));
+      const openCrowdPicks = matches.map((m) => ({
+        matchId: m.id,
+        status: 'open',
+        source: 'even',
+        sides: [
+          { ...evenSide, name: m.player1Name },
+          { ...evenSide, name: m.player2Name },
+        ],
+      }));
+      fixture.responses['eventOps.snapshot'] = {
+        ...fixture.snapshot,
+        matches,
+        crowdPicksRehearsal: true,
+        openCrowdPicks,
+        featuredCrowdPick: openCrowdPicks[0],
+      };
+      fixture.queryResponses.set('eventOps.crowdPicks.view', () => ({
+        featured,
+        tally: { correct: 0, decided: 0 },
+        wallet: { availableTenths: 300 },
+      }));
+      const attempts: unknown[] = [];
+      fixture.mutationResponses.set('eventOps.crowdPicks.pick', (input) => {
+        attempts.push(input);
+        return null;
+      });
+      await page.goto(`/play/${PLAN_ID}#crowd-picks`);
+      const card = page.getByRole('region', { name: 'Crowd Picks' });
+      await card.getByRole('switch').click();
+      const choices = page.getByRole('button', { name: /View odds for/ });
+      await expect(choices).toHaveCount(21);
+      await choices.last().focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#crowd-picks')).toBeFocused();
+      await expect(card.getByRole('switch')).not.toBeChecked();
+      await card.getByRole('button', { name: 'Odds and crowd picks' }).click();
+      await expect(card.getByRole('button', { name: 'Entrant 42' })).toBeEnabled();
+      await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width);
+      await page.screenshot({ path: info.outputPath('multi.png') });
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.ladder-crowd-tab')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      await card.getByRole('button', { name: 'Entrant 42' }).click();
+      await expect
+        .poll(() => attempts)
+        .toEqual([
+          expect.objectContaining({ matchId: matches[20]!.id, entrantId: matches[20]!.player2Id }),
+        ]);
+    });
+  }

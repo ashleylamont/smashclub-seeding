@@ -66,6 +66,13 @@ Commands are discriminated by `kind`; schemas are in
   The decision checks the reviewed capacity setting and exact pairing, then
   validates current availability and free ordinary capacity. Other dispatch
   requests continue to check the resource revision.
+  Before drawing finals, TOs can use Event setup to change the last ladder
+  round. A `poolResources` command with `ladderRounds` adjusts one division
+  by one round (1–12) and leaves resources alone. Removal requires an untouched
+  round without calls, holds, reports, scores or picks. Re-adding a removed
+  round uses fresh match IDs. Run matches → Ladder ratings shows the starting
+  rating and each settled round, newest first. These provisional values
+  guide pairing and stay out of the public event snapshot.
 - Attendance and policy: `availability`, `attendance`, `reporting`. For a native
   singles late arrival, use `eventOps.previewAttendance` and `applyAttendance`
   with `action: add`. Apply captures the current profile under the same lock

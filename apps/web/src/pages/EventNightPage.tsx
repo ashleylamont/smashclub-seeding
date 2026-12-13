@@ -11,7 +11,6 @@ import { PlayerHubBoard } from '../components/PlayerHubBoard';
 import { LadderMatches, PersonalMatch } from '../components/EventAttendee';
 import { EventReportDialog } from '../components/EventReportDialog';
 import { Tab, TabList, TabPanel, Tabs } from '../components/ui/Tabs';
-import { CrowdMatchPicksLink } from '../components/PublicCrowdPicks';
 import { CrowdPicks } from '../components/CrowdPicks';
 import { EventTwitchPromotion } from '../components/EventTwitchPromotion';
 import { MatchReportingStatus } from '../components/PlayerEventStatus';
@@ -233,11 +232,17 @@ export function EventNightPage({
   );
 }
 
-function sortUpcomingMatches(data: PublicEventSnapshot) {
+function sortUpcomingMatches(data: PublicEventSnapshot, open: ReadonlySet<string>) {
   return data.matches
-    .filter((match) => match.status === 'ready' && match.player1Id && match.player2Id)
-    .sort((a, b) => (a.nativeRound ?? 0) - (b.nativeRound ?? 0))
-    .slice(0, 6);
+    .filter(
+      (match) =>
+        (match.status === 'ready' || open.has(match.id)) && match.player1Id && match.player2Id,
+    )
+    .sort(
+      (a, b) =>
+        Number(open.has(b.id)) - Number(open.has(a.id)) ||
+        (a.nativeRound ?? 0) - (b.nativeRound ?? 0),
+    );
 }
 
 function LadderStageProgress({
@@ -481,12 +486,25 @@ function EventPicks({
   data: PublicEventSnapshot;
   interrupted: boolean;
 }) {
-  const upcoming = sortUpcomingMatches(data);
+  const [selected, setSelected] = useState<string>();
+  const open =
+    data.openCrowdPicks ??
+    (data.featuredCrowdPick?.status === 'open' ? [data.featuredCrowdPick] : []);
+  const ids = new Set(open.map((p) => p.matchId));
+  const preview = open.find((p) => p.matchId === selected) ?? data.featuredCrowdPick;
+  const upcoming = sortUpcomingMatches(data, ids);
+  function selectMatch(id: string) {
+    setSelected(id);
+    const card = document.getElementById('crowd-picks');
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: 'start' });
+  }
   return (
     <div className="ladder-crowd-tab">
       <CrowdPicks
         enabled={data.crowdPicksRehearsal}
-        preview={data.featuredCrowdPick}
+        preview={preview}
+        selectedMatchId={selected}
         planId={hub.planId}
         session={hub.signedIn}
         connected={!interrupted}
@@ -511,14 +529,21 @@ function EventPicks({
                     </strong>
                     <small>{match.label}</small>
                   </div>
-                  {data.featuredCrowdPick?.matchId === match.id &&
-                  data.featuredCrowdPick.status === 'open' ? (
-                    <span className="chip">Picks open</span>
+                  {ids.has(match.id) ? (
+                    <Button
+                      size="small"
+                      aria-pressed={(selected ?? preview?.matchId) === match.id}
+                      aria-label={`View odds for ${match.player1Name} vs ${match.player2Name}, ${match.label}`}
+                      onClick={() => selectMatch(match.id)}
+                    >
+                      {(selected ?? preview?.matchId) === match.id
+                        ? 'Viewing'
+                        : hub.signedIn
+                          ? 'Make a pick'
+                          : 'View odds'}
+                    </Button>
                   ) : (
-                    <span className="chip">Picks not open</span>
-                  )}
-                  {data.crowdPickMatchIds?.includes(match.id) && (
-                    <CrowdMatchPicksLink planId={hub.planId} matchId={match.id} />
+                    <span className="chip">Picks closed</span>
                   )}
                 </li>
               ))}
@@ -526,7 +551,6 @@ function EventPicks({
           ) : (
             <p>No upcoming pairings are published yet.</p>
           )}
-          <p className="muted">Pick eligibility follows the event rules for each featured match.</p>
         </section>
       )}
     </div>

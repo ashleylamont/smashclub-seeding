@@ -643,3 +643,35 @@
   font-size: var(--fs-sm);
   margin: 0;
 }
+
+.ops-ladder-history {
+  overflow: auto;
+  max-height: 55vh;
+  background: var(--surface);
+}
+.ops-ladder-history table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.ops-ladder-history :is(th, td) {
+  padding: var(--s2) var(--s3);
+  text-align: right;
+}
+.ops-ladder-history th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  text-align: left;
+  min-width: 7rem;
+  max-width: min(36vw, 24rem);
+  overflow-wrap: anywhere;
+}
+.ops-ladder-history thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.ops-ladder-history thead th:first-child {
+  z-index: 2;
+}

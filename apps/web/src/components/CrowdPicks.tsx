@@ -54,6 +54,7 @@ export function CrowdPicks({
   connected: boolean;
   closed: boolean;
   preview?: PublicPreview;
+  selectedMatchId?: string;
 }) {
   const match = useCrowdMatchPicks(
     props.planId,
@@ -65,6 +66,7 @@ export function CrowdPicks({
     return (
       <section
         id="crowd-picks"
+        tabIndex={-1}
         className={`crowd-picks crowd-picks-anchor ${preview ? 'card' : 'crowd-picks-idle'}`}
         aria-labelledby="crowd-picks-join"
       >
@@ -105,7 +107,7 @@ export function CrowdPicks({
     );
   }
   return (
-    <div id="crowd-picks" className="crowd-picks-anchor">
+    <div id="crowd-picks" tabIndex={-1} className="crowd-picks-anchor">
       <SignedInCrowdPicks key={session.session.id} session={session} closed={closed} {...props} />
     </div>
   );
@@ -129,12 +131,16 @@ function CrowdPicksOdds({
       <ul className="crowd-picks-odds">
         {sides.map(({ name, probabilityBps, picks, stakedTenths }, index) => (
           <li key={index}>
-            {name} · {Math.round(probabilityBps / 100)}% · {picks} {picks === 1 ? 'pick' : 'picks'}{' '}
-            · {stakedTenths / 10} {stakedTenths === 10 ? 'pt' : 'pts'} staked
+            {name} ·{' '}
+            {index === 0
+              ? Math.round(probabilityBps / 100)
+              : 100 - Math.round(sides[0]!.probabilityBps / 100)}
+            % · {picks} {picks === 1 ? 'pick' : 'picks'} · {stakedTenths / 10}{' '}
+            {stakedTenths === 10 ? 'pt' : 'pts'} staked
           </li>
         ))}
       </ul>
-      <p className="muted">Play points staked by the crowd change the odds for the next pick.</p>
+      <p className="muted">Free picks shift the odds a little. Staking points moves them more.</p>
     </Disclosure>
   );
 }
@@ -147,13 +153,21 @@ function CrowdPicksLeaderboardLink() {
   );
 }
 
+function selectedSet(featured: FeaturedSet[] | undefined, selectedMatchId?: string) {
+  return selectedMatchId
+    ? featured?.find((set) => set.matchId === selectedMatchId)
+    : (featured?.find((set) => set.status === 'open') ?? featured?.at(-1));
+}
+
 function SignedInCrowdPicks({
+  selectedMatchId,
   planId,
   session,
   connected,
   closed,
 }: {
   planId: string;
+  selectedMatchId?: string;
   session: NonNullable<Session>;
   connected: boolean;
   closed: boolean;
@@ -181,8 +195,9 @@ function SignedInCrowdPicks({
     },
   });
   const featured = picks.data?.featured;
-  const current = featured?.find((set) => set.closedAt === null) ?? featured?.at(-1);
+  const current = selectedSet(featured, selectedMatchId);
   const match = useCrowdMatchPicks(planId, current?.matchId);
+  if (stakedMatch && stakedMatch !== current?.matchId) setStakedMatch(undefined);
   const interrupted = !connected || picks.isError;
   if (!current) {
     return (

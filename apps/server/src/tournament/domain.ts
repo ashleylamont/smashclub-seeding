@@ -1,3 +1,4 @@
+import { changeLadderRounds } from './ladderSchedule';
 import { validateInitialQualification } from './pipelineQualification';
 import { completeCommandProgression } from './progression';
 import { rollingFinals } from './qualifiers';
@@ -268,14 +269,14 @@ function completeTournamentDecision(
   const { command } = envelope;
   if (isCrowdPicksCommand(command.kind)) {
     if (command.kind === 'configureCrowdPicks' || command.kind === 'withdrawCrowdPick')
-      advanceCrowdPicks(next, envelope.at);
+      advanceCrowdPicks(next);
     return;
   }
   if (command.kind !== 'broadcastSides')
     completeCommandProgression(previous, next, envelope, basis);
   requireWithdrawalScoreReview(previous, next, command);
   closeCrowdPickWindows(next, envelope.at);
-  advanceCrowdPicks(next, envelope.at);
+  advanceCrowdPicks(next);
 }
 
 export function decide(
@@ -378,6 +379,12 @@ export function decide(
         pool && next.settings.resourceRevision === command.expectedResourceRevision,
         'Pool or resources changed.',
       );
+      if (command.ladderRounds !== undefined) {
+        basis.resources = next.settings.resourceRevision;
+        basis[pool.id] = pool.revision;
+        changeLadderRounds(next, pool, command.ladderRounds, envelope.id);
+        break;
+      }
       requireFact(
         new Set(command.stationIds).size === command.stationIds.length &&
           command.stationIds.every((id) => next.stations.some((s) => s.id === id && s.enabled)),

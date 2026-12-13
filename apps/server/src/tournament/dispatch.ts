@@ -1,3 +1,4 @@
+import { ladderSchedule } from './ladderSchedule';
 import { hasCurrentPendingScoreReview } from './scoreReview';
 import { matchNames } from './matchNames';
 import { available, memberIds } from './entrants';
@@ -251,6 +252,7 @@ export function dispatchDesk(state: TournamentState, names?: ReadonlyMap<string,
       index: p.index,
       active: p.active,
       revision: p.scheduleRevision,
+      ...(p.adaptive?.kind === 'ladder' && { ladder: ladderSchedule(state, p) }),
       selfRun: p.selfRun,
       autoAcceptScores: p.autoAcceptScores,
     })),

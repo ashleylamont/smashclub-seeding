@@ -1,3 +1,4 @@
+import { LadderControls } from './LadderControls';
 import { Button } from '../../components/ui/Button';
 import { Notice } from '../../components/ui/Feedback';
 import { trpc } from '../../lib/trpc';
@@ -28,6 +29,13 @@ export function EventSetup({
   return (
     <>
       {desk && dispatch.error && <Notice tone="danger">{dispatch.error}</Notice>}
+      {desk && (
+        <LadderControls
+          desk={desk}
+          run={dispatch.run}
+          disabled={dispatch.busy || liveDisabled || interrupted}
+        />
+      )}
       {!data.sharedDispatch && (
         <section className="card ops-setup">
           <h3>Match queue</h3>

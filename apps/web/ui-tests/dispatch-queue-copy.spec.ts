@@ -880,3 +880,88 @@ test('shared status filters show held matches and open finished results for corr
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   expect(unexpected).toEqual([]);
 });
+
+for (const width of [390, 1440])
+  for (const theme of ['dark', 'light']) {
+    test(`ladder controls and rating history ${theme} ${width}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
+      const { desk, overview, unexpected } = await fixture(page);
+      const id = crypto.randomUUID();
+      desk.pools.push({
+        id,
+        division: 'upper',
+        index: 0,
+        revision: 0,
+        active: true,
+        selfRun: false,
+        autoAcceptScores: false,
+        ladder: { rounds: 3, pairings: 3, byes: 1, reason: undefined, stationIds: [] },
+      });
+      Object.assign(overview.entrants[0]!, { name: longAlias });
+      const ratings = overview.entrants.slice(0, 7).map((e, i) => ({
+        playerId: e.id,
+        rating: 1500 - i * 17,
+        previous: [1420 - i * 11, 1300],
+      }));
+      Object.assign(overview, {
+        qualification: [
+          {
+            kind: 'ladder',
+            division: 'upper',
+            round: 3,
+            rounds: 3,
+            played: 0,
+            scheduled: 3,
+            complete: false,
+            poolIndex: 0,
+            standings: [],
+            ladderRatings: { through: 2, ratings },
+          },
+        ],
+      });
+      const sent: Command[] = [];
+      await page.route('**/api/trpc/eventOps.live.command*', async (route) => {
+        const body = route.request().postDataJSON();
+        sent.push((body[0] ?? body).command);
+        const result = { result: { data: { status: 'approved' } } };
+        await route.fulfill({ json: body[0] ? [result] : result });
+      });
+      await page.goto(`/operate/${PLAN_ID}?view=run`);
+      const trigger = page.getByRole('button', { name: /Ladder ratings · through round 2/ });
+      await trigger.press('Enter');
+      const history = page.getByRole('region', { name: 'Ladder rating history' });
+      await expect(history.getByRole('row').first()).toHaveText('PlayerR2R1Start');
+      await expect(history.getByRole('row').nth(1)).toHaveText(`${longAlias}150014201300`);
+      await ready(page);
+      await trigger.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 172));
+      await page.screenshot({ path: info.outputPath('ratings.png') });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.ops-ladder-history')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      await page.getByRole('tab', { name: 'Event setup' }).press('Enter');
+      const remove = page.getByRole('button', { name: 'Remove last round' });
+      await remove.focus();
+      await ready(page);
+      await page.screenshot({ path: info.outputPath('round-controls.png') });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await remove.press('Enter');
+      await expect(page.getByText(/This removes 3 unplayed matches/)).toBeVisible();
+      await page.keyboard.press('Escape');
+      expect(sent).toEqual([]);
+      await page.getByRole('button', { name: 'Add round', exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+      await expect
+        .poll(() => sent)
+        .toMatchObject([
+          { kind: 'poolResources', poolId: id, ladderRounds: 4, expectedResourceRevision: 12 },
+        ]);
+      expect(unexpected).toEqual([]);
+    });
+  }
