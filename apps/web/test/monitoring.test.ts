@@ -71,7 +71,10 @@ describe('diagnostic privacy', () => {
       build: 'private-build',
       procedures: new Set(['eventOps.guests.matches']),
     });
-    const surface = '/api/trpc/eventOps.guests.matches?input=private';
+    // The server tags events before the shared filter sanitises them again.
+    const surface = monitoringRoute('/api/trpc/eventOps.guests.matches?input=private');
+    expect(monitoringRoute(surface)).toBe('/api/trpc');
+    expect(monitoringRoute('/api/trpc-private')).toBe('/api');
     const error = server.beforeSend({
       type: undefined,
       tags: { surface, method: 'POST', status: 500, procedure: 'eventOps.guests.matches' },

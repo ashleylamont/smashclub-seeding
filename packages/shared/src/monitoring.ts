@@ -5,7 +5,7 @@ import type { ErrorEvent, Log, StreamedSpanJSON } from '@sentry/core';
 export function monitoringRoute(path: string) {
   const first = path.split(/[/?#]/)[1];
   if (!first) return '/';
-  if (first === 'api') return path.startsWith('/api/trpc/') ? '/api/trpc' : '/api';
+  if (first === 'api') return /^\/api\/trpc(?:[/?#]|$)/.test(path) ? '/api/trpc' : '/api';
   return /^(play|players|tournaments|events|recaps|head-to-head|crowd-picks|changelog|overlay|operate|capture|admin|healthz|login|me|privacy|live|guest|event-operations)$/.test(
     first,
   )
