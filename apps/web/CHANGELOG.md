@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.33.3
+
+### Patch Changes
+
+- 14 December 2026 · **Fix** · Live ladders now fold a final group of one to three players into the preceding bracket. This also applies to soft-locked events before finals are drawn. Refresh the finals preview to see the new groups. [#719](https://github.com/ashleylamont/smashclub-seeding/pull/719) · [build 8afa177](https://github.com/ashleylamont/smashclub-seeding/commit/8afa17791949a2e2c2a17040e0f606b710e8213c)
+
 ## 0.33.2
 
 ### Patch Changes
