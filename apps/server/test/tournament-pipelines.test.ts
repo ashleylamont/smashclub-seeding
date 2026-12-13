@@ -15,6 +15,15 @@ import { hash } from '../src/tournament/facts';
 import { advanceQualification, qualificationView } from '../src/tournament/pipelineQualification';
 import type { SessionUser } from '../src/auth';
 
+function attendanceLadder(rolling = true): StructureOptions['pipeline'] {
+  return {
+    divisions: 1,
+    qualification: { kind: 'ladder', rounds: 3, ...(rolling && { roundScheduling: 'rolling' }) },
+    finals: [{ name: 'Championship', kind: 'placement', entrants: 8 }],
+    repeatLast: true,
+  };
+}
+
 describe('custom tournament pipelines through shipped APIs', () => {
   let db: Db, close: () => Promise<void>, runtime: NativeRuntime;
   beforeAll(async () => {
@@ -520,6 +529,184 @@ describe('custom tournament pipelines through shipped APIs', () => {
     expect((await runtime.state(planId)).pools[0]!.order).not.toBeNull();
     expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
   }, 120_000);
+
+  it.each(['rolling', 'rounds'] as const)(
+    'adjusts an open %s ladder without changing other sets',
+    async (schedule) => {
+      const planId = await draft(34, 'pipeline', {
+        pipeline: attendanceLadder(schedule === 'rolling'),
+      });
+      const api = caller().eventOps;
+      const locked = await runtime.state(planId);
+      const division = locked.pools[0]!.division;
+      const entrants = await db
+        .insert(players)
+        .values([1, 2, 3].map(() => ({ canonicalName: crypto.randomUUID() })))
+        .returning();
+      const change = (action: 'add' | 'no_show' | 'withdraw', playerId: string) => ({
+        planId,
+        action,
+        playerId,
+        division,
+        reason: 'Attendance changed',
+        requestId: crypto.randomUUID(),
+      });
+      async function apply(input: ReturnType<typeof change>, addedMatches: number) {
+        const preview = await api.previewAttendance(input);
+        expect(preview.allowed, preview.issues.join(' ')).toBe(true);
+        expect(preview.addedMatches).toBe(addedMatches);
+        const command = { ...input, revisionToken: preview.revisionToken };
+        const receipt = await api.applyAttendance(command);
+        expect(await api.applyAttendance(command)).toEqual(receipt);
+        return runtime.state(planId);
+      }
+      const [first, second, third] = entrants.map((p) => p.id);
+      const stale = change('add', second!);
+      const preview = await api.previewAttendance(stale);
+      const odd = await apply(change('add', first!), 0);
+      expect(odd.pools[0]?.adaptive?.byes).toEqual([{ round: 1, entrantId: first }]);
+      await expect(
+        api.applyAttendance({ ...stale, revisionToken: preview.revisionToken }),
+      ).rejects.toThrow('event changed');
+      const played = locked.matches[0]!;
+      await api.reportScore({
+        matchId: played.id,
+        expectedRevision: played.revision,
+        requestId: crypto.randomUUID(),
+        score1: 2,
+        score2: 0,
+        outcome: 'played',
+      });
+      expect((await api.previewAttendance(change('no_show', played.player1Id!))).allowed).toBe(
+        false,
+      );
+      const even = await apply(change('add', second!), 1);
+      expect(even.pools[0]?.adaptive?.byes).toEqual([]);
+      const pair = even.matches.find((m) => [m.player1Id, m.player2Id].includes(first!));
+      expect([pair?.player1Id, pair?.player2Id]).toContain(second);
+      expect(even.matches.filter((m) => m.round === 1)).toHaveLength(18);
+      const absent = locked.matches.at(-1)!;
+      const left = await apply(change('no_show', absent.player1Id!), 0);
+      expect(left.pools[0]?.adaptive?.byes).toContainEqual({
+        round: 1,
+        entrantId: absent.player2Id,
+      });
+      const repaired = await apply(change('no_show', second!), 1);
+      expect(repaired.matches.some((m) => m.id === pair!.id || m.id === absent.id)).toBe(false);
+      expect(repaired.matches.find((m) => m.id === played.id)).toEqual(
+        even.matches.find((m) => m.id === played.id),
+      );
+      expect(repaired.pools[0]?.adaptive?.byes).toEqual([]);
+      expect(repaired.matches.filter((m) => m.round === 1)).toHaveLength(17);
+      await scoreReady(planId);
+      expect((await api.previewAttendance(change('add', third!))).allowed).toBe(false);
+      const before = await api.native.preview({ planId });
+      expect(before.brackets.map((b) => b.entrantIds.length)).toEqual([8, 8, 8, 10]);
+      await apply(change('withdraw', first!), 0);
+      await expect(
+        api.native.generate({ planId, revisionToken: before.revisionToken }),
+      ).rejects.toThrow('Preview finals again');
+      const finals = await api.native.preview({ planId });
+      expect(finals.brackets.map((b) => b.entrantIds.length)).toEqual([8, 8, 8, 9]);
+      await api.native.generate({ planId, revisionToken: finals.revisionToken });
+      const field = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
+      expect(field.standings.map((r) => r.id)).toEqual(
+        finals.brackets.flatMap((b) => b.entrantIds),
+      );
+      expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
+    },
+    120_000,
+  );
+
+  it('preserves calls and overlapping pairs, and excludes a mid-round withdrawal after an explicit forfeit', async () => {
+    const planId = await draft(13, 'pipeline', { pipeline: attendanceLadder() }, false, 8);
+    const api = caller().eventOps;
+    const state = () => runtime.state(planId);
+    await api.live.command({
+      planId,
+      requestId: crypto.randomUUID(),
+      command: {
+        kind: 'configureDispatch',
+        capacity: 8,
+        reservedStationIds: [],
+        expectedResourceRevision: (await state()).settings.resourceRevision,
+      },
+    });
+    const initial = await state();
+    const [first, called] = initial.matches;
+    const bye = initial.pools[0]!.adaptive!.byes[0]!;
+    await api.live.command({
+      planId,
+      requestId: crypto.randomUUID(),
+      command: {
+        kind: 'dispatch',
+        matchId: called!.id,
+        expectedRevision: called!.revision,
+        expectedResourceRevision: initial.settings.resourceRevision,
+        stationId: null,
+        callOnly: true,
+      },
+    });
+    const absent = { planId, action: 'no_show' as const, playerId: called!.player1Id! };
+    expect(await api.previewAttendance(absent)).toMatchObject({
+      allowed: false,
+      returnCallMatchIds: [called!.id],
+    });
+    await api.reportScore({
+      matchId: first!.id,
+      expectedRevision: first!.revision,
+      requestId: crypto.randomUUID(),
+      score1: 2,
+      score2: 0,
+      outcome: 'played',
+    });
+    const overlap = await state();
+    const second = overlap.matches.find((m) => m.round === 2)!;
+    expect([second.player1Id, second.player2Id]).toContain(bye.entrantId);
+    const [late] = await db
+      .insert(players)
+      .values({ canonicalName: crypto.randomUUID() })
+      .returning();
+    const addition = {
+      planId,
+      action: 'add' as const,
+      division: initial.pools[0]!.division,
+      playerId: late!.id,
+    };
+    const preview = await api.previewAttendance(addition);
+    expect(preview).toMatchObject({ allowed: true, addedMatches: 0 });
+    await api.applyAttendance({
+      ...addition,
+      revisionToken: preview.revisionToken,
+      requestId: crypto.randomUUID(),
+    });
+    const joined = await state();
+    expect(joined.pools[0]!.adaptive!.byes).toEqual([bye, { round: 1, entrantId: late!.id }]);
+    for (const original of overlap.matches)
+      expect(joined.matches.find((m) => m.id === original.id)).toEqual(original);
+    const departure = { ...absent, action: 'withdraw' as const, reason: 'Left early' };
+    const review = await api.previewAttendance(departure);
+    expect(review.withdrawalMatches?.[called!.id]?.forfeit).toBe('organiser');
+    await api.applyAttendance({ ...departure, revisionToken: review.revisionToken });
+    const held = (await state()).matches.find((m) => m.id === called!.id)!;
+    expect(held.winnerId).toBeNull();
+    await api.reportScore({
+      matchId: held.id,
+      expectedRevision: held.revision,
+      requestId: crypto.randomUUID(),
+      score1: 0,
+      score2: 0,
+      outcome: 'forfeit',
+      winnerId: held.player2Id!,
+    });
+    await scoreReady(planId);
+    const finals = await api.native.preview({ planId });
+    expect(finals.brackets.map((b) => b.entrantIds.length)).toEqual([8, 5]);
+    const field = finals.brackets.flatMap((b) => b.entrantIds);
+    expect(field).not.toContain(absent.playerId);
+    expect(field).toContain(late!.id);
+    expect(await runtime.replay(planId)).toEqual(await state());
+  });
 
   it('uses the existing soft lock to preview and play a 34-entrant ladder with a ten-player last bracket', async () => {
     const planId = await draft(34, 'pipeline', {

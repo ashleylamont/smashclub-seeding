@@ -448,14 +448,14 @@ export class NativeEventApi {
   async attendance(input: AttendanceChange) {
     if (input.action === 'add') return this.addAttendance(input);
     const preview = await this.previewAttendance(input);
-    await this.execute({
+    const { receipt } = await this.execute({
       ...input,
       kind: 'attendance',
       reason:
         input.action === 'restore' ? (input.reason?.trim() ?? '') : (input.reason ?? input.action),
       approveRedistribution: input.approveRedistribution ?? false,
     });
-    return { applied: true, ...attendanceEffect(preview) };
+    return { applied: true, ...(receipt.attendanceEffect ?? attendanceEffect(preview)) };
   }
 
   private async addAttendance(input: AttendanceChange) {
