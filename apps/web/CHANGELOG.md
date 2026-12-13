@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.33.4
+
+### Patch Changes
+
+- 14 December 2026 · **Fix** · Organisers can add late arrivals and remove unplayed no-shows on a soft-locked singles ladder until round one finishes. The attendance preview shows who plays or gets a bye. Existing calls, results and overlapping round-two pairings stay in place. [#721](https://github.com/ashleylamont/smashclub-seeding/pull/721) · [build cdeefb9](https://github.com/ashleylamont/smashclub-seeding/commit/cdeefb9ecdefa20289da98bf6228c573defee834)
+
 ## 0.33.3
 
 ### Patch Changes
