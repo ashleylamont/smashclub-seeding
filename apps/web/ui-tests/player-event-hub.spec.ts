@@ -641,7 +641,7 @@ test('switching between guest and account reporting clears the previous draft', 
   const scores = card.getByRole('spinbutton');
   await scores.nth(0).fill('2');
   await scores.nth(1).fill('1');
-  await page.getByRole('button', { name: 'Reporting access' }).click();
+  await expect(page.getByRole('button', { name: 'Reporting access' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Use signed-in reporting' }).click();
   await expect(scores.nth(0)).toHaveValue('0');
   await expect(scores.nth(1)).toHaveValue('0');

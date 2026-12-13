@@ -933,3 +933,72 @@ test('decorations keep literal labels and the round summary belongs to the selec
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   expect(fixture.unexpected).toEqual([]);
 });
+
+test('signed-in phone keeps a rejected guest pass stable while checking again', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  const fixture = await mockEvent(page, { role: 'player' });
+  const { match } = ladderEvent(fixture);
+  await page.addInitScript(
+    (id) =>
+      localStorage.setItem(
+        `nemesis:guest:${id}`,
+        JSON.stringify({ sessionToken: 'saved-venue-pass'.repeat(3), expiresAt: null }),
+      ),
+    PLAN_ID,
+  );
+  let checks = 0;
+  let release!: () => void;
+  const retry = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/trpc/eventOps.guests.matches*', async (route) => {
+    if (++checks === 2) await retry;
+    const error = {
+      error: {
+        message: 'Guest access expired or is unavailable.',
+        code: -32003,
+        data: { code: 'FORBIDDEN', httpStatus: 403 },
+      },
+    };
+    await route.fulfill({
+      status: 403,
+      json: new URL(route.request().url()).searchParams.has('batch') ? [error] : error,
+    });
+  });
+  await page.goto(`/play/${PLAN_ID}?player=${match.player1Id}`);
+  const ticket = page.getByRole('region', { name: 'Your next match' });
+  const report = ticket.getByRole('button', { name: 'Report score' });
+  await report.click();
+  await expect(ticket).toContainText('Use signed-in reporting');
+  await expect(page.getByText('Reporting access', { exact: true })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Matches', exact: true }).click();
+  const refresh = page.getByRole('heading', { name: 'Refresh your guest pass' });
+  await expect(refresh).toBeVisible();
+  await ready(page);
+  const position = await refresh.boundingBox();
+  await page.clock.fastForward(10_100);
+  await expect.poll(() => checks).toBe(2);
+  await ready(page);
+  await expect(refresh).toBeVisible();
+  expect(await refresh.boundingBox()).toEqual(position);
+  await expect(page.locator('.guest-pass-expiry')).toHaveCount(0);
+  await expect(report).toHaveAttribute('aria-expanded', 'true');
+  await expect(ticket.getByRole('group')).toHaveCount(0);
+  release();
+  const useAccount = page.getByRole('button', { name: 'Use signed-in reporting' });
+  await useAccount.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('denied-pass.png') });
+  await useAccount.press('Enter');
+  await expect(refresh).toHaveCount(0);
+  await expectAttendeeScoreFields(ticket, match.player1Name!, match.player2Name!);
+  await page.clock.fastForward(10_100);
+  await expect.poll(() => checks).toBeGreaterThanOrEqual(3);
+  await expect(page.getByText('Reporting access', { exact: true })).toHaveCount(0);
+  await expect(refresh).toHaveCount(0);
+  await expect(report).toHaveAttribute('aria-expanded', 'true');
+  expect(fixture.submissions).toEqual([]);
+  expect(fixture.unexpected).toEqual([]);
+});

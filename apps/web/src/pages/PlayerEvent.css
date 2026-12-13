@@ -238,7 +238,7 @@
 }
 .ladder-event-summary {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s4);
   align-items: start;
 }
@@ -282,8 +282,7 @@
 .ladder-personal-current,
 .ladder-personal-history,
 .ladder-matches,
-.ladder-crowd-tab,
-.ladder-reporting-info {
+.ladder-crowd-tab {
   display: grid;
   gap: var(--s3);
   min-width: 0;
@@ -410,15 +409,6 @@
 .ladder-event-hub .ui-tab-panel {
   min-width: 0;
 }
-.ladder-reporting-info > * {
-  margin: 0;
-}
-.ladder-reporting-info.card {
-  padding: var(--s1) var(--s3);
-}
-.ladder-reporting-info > .btn {
-  justify-self: start;
-}
 .ladder-name-choices,
 .ladder-name-options,
 .ladder-dialog-history {
@@ -482,9 +472,6 @@
   .ladder-event-hub .ui-page-header h1 {
     font-size: var(--fs-xl);
   }
-  .ladder-event-summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .ladder-event-tabs.ui-tab-list {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -509,25 +496,12 @@
     display: none;
   }
 }
-.ladder-event-side {
-  display: grid;
-  gap: var(--s3);
-  align-content: start;
-  min-width: 0;
-}
-
 .ticket-meta .chip.is-playing,
 .player-event-hub .ops-match-playing .ops-match-meta .chip {
   background: var(--action-tint);
   color: var(--action);
 }
 
-.ladder-event-side:empty {
-  display: none;
-}
-.ladder-event-summary:has(.ladder-event-side:empty) {
-  grid-template-columns: minmax(0, 1fr);
-}
 .ladder-personal-progress:empty {
   display: none;
 }

@@ -512,7 +512,7 @@ test('real account and guest score drafts recover in one tab and clear on identi
     await player.reload();
     await expectDraft();
 
-    await player.getByRole('button', { name: 'Reporting access' }).click();
+    await expect(player.getByRole('button', { name: 'Reporting access' })).toHaveCount(0);
     await player.getByRole('button', { name: 'Use signed-in reporting' }).click();
     await expectClean();
     await fillDraft();

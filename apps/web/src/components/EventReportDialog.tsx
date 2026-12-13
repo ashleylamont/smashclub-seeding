@@ -8,7 +8,12 @@ import { playerMatchProgress } from '../lib/playerHubView';
 import { matchPresentation } from '../lib/matchPresentation';
 import type { PublicPlayer } from '../lib/playerSelection';
 import type { PlayerEventHub, PublicEventSnapshot } from '../lib/usePlayerEventHub';
-import { canReport, attendeeCaption, latestFirst } from '../lib/attendeeMatches';
+import {
+  reportingInterruption,
+  canReport,
+  attendeeCaption,
+  latestFirst,
+} from '../lib/attendeeMatches';
 import { AttendeeScoreCard } from './AttendeeScoreCard';
 
 export function EventReportDialog({
@@ -107,7 +112,7 @@ export function EventReportDialog({
               ? 'Reporting is closed until the organisers open play.'
               : !hub.reporter
                 ? 'Sign in or scan the venue guest reporting QR to submit your result.'
-                : 'Reporting is interrupted. Check your pass or connection.'}
+                : reportingInterruption(hub)}
         </Notice>
       )}
       {!selected ? (

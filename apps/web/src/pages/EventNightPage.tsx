@@ -7,7 +7,6 @@ import { useEffect, useState } from 'react';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Button } from '../components/ui/Button';
 import { Progress } from '../components/ui/Progress';
-import { Disclosure } from '../components/ui/Disclosure';
 import { PlayerHubBoard } from '../components/PlayerHubBoard';
 import { LadderMatches, PersonalMatch } from '../components/EventAttendee';
 import { EventReportDialog } from '../components/EventReportDialog';
@@ -88,7 +87,8 @@ export function EventNightPage({
   const openReport = (matchId?: string) => {
     if (!hub.closed) setReport({ matchId });
   };
-  const needsHelp = reportingNeedsHelp(hub);
+  const showStatusAboveTabs =
+    !hub.closed && (hub.redeeming || !hub.playOpen || (hub.reporter === 'guest' && !hub.valid));
   const boardProps = {
     data,
     selectedPool: hub.selectedPool,
@@ -143,7 +143,12 @@ export function EventNightPage({
           data={data}
           onReport={openReport}
         />
-        <ReportingAccess hub={hub} ladder={ladder} needsHelp={needsHelp} />
+        {showStatusAboveTabs && <MatchReportingStatus hub={hub} hasRecordedResults={false} />}
+        {hub.error && (
+          <p className="error-text" role="alert">
+            {hub.error}
+          </p>
+        )}
       </div>
       {ladder ? (
         <LadderStageProgress data={data} finals={finals} closed={hub.closed} />
@@ -185,9 +190,19 @@ export function EventNightPage({
         )}
         <TabPanel value="matches">
           {ladder ? (
-            <LadderMatches hub={hub} data={data} onReport={openReport} />
+            <LadderMatches
+              showStatus={!showStatusAboveTabs}
+              hub={hub}
+              data={data}
+              onReport={openReport}
+            />
           ) : (
-            <PlayerHubMatches hub={hub} data={data} showStatus={!needsHelp} onReport={openReport} />
+            <PlayerHubMatches
+              hub={hub}
+              data={data}
+              showStatus={!showStatusAboveTabs}
+              onReport={openReport}
+            />
           )}
         </TabPanel>
         {hasPicks && (
@@ -455,82 +470,6 @@ function eventSections(
   const section = !requested || fallback ? defaultTab : requested;
   const activeTab = section === 'results' ? 'standings' : section;
   return { finals, hasPools, hasBrackets, hasPicks, activeTab };
-}
-
-function reportingNeedsHelp(hub: PlayerEventHub) {
-  return Boolean(
-    hub.error ||
-    hub.matches.isError ||
-    hub.redeeming ||
-    hub.accessDenied ||
-    (hub.session && !hub.valid) ||
-    (!hub.playOpen && !hub.closed),
-  );
-}
-function ReportingAccess({
-  hub,
-  ladder,
-  needsHelp,
-}: {
-  hub: PlayerEventHub;
-  ladder: boolean;
-  needsHelp: boolean;
-}) {
-  const hasResults = Boolean(hub.data?.matches.some(({ status }) => status === 'complete'));
-  const switchIdentity =
-    hub.session && hub.signedCredential && (hub.valid || hub.reporter === 'guest');
-  return (
-    <div className="ladder-event-side">
-      {(needsHelp || switchIdentity) && (
-        <Disclosure
-          title="Reporting access"
-          className="card ladder-reporting-info"
-          key={String(needsHelp)}
-          defaultOpen={needsHelp}
-        >
-          {ladder && hub.claim && (
-            <p>
-              Your linked profile: <strong>{hub.claim.playerName}</strong>.
-            </p>
-          )}
-          {ladder && hub.reporter && (
-            <p className="muted">
-              {hub.reporter === 'guest'
-                ? hub.closed
-                  ? 'Viewing venue guest reports.'
-                  : 'Reporting with your venue guest pass.'
-                : hub.closed
-                  ? 'Viewing signed-in reports.'
-                  : 'Reporting with your signed-in account.'}
-            </p>
-          )}
-          {switchIdentity && (
-            <Button
-              onClick={() =>
-                hub.setReportingPreference(hub.reporter === 'guest' ? 'signed-in' : 'guest')
-              }
-            >
-              {hub.reporter === 'guest'
-                ? hub.closed
-                  ? 'View signed-in reports'
-                  : 'Use signed-in reporting'
-                : hub.closed
-                  ? 'View guest reports'
-                  : 'Use venue guest pass'}
-            </Button>
-          )}
-          {(ladder || needsHelp) && (
-            <MatchReportingStatus hub={hub} hasRecordedResults={hasResults} />
-          )}
-          {hub.error && !hub.matches.isError && (
-            <p className="error-text" role="alert">
-              {hub.error}
-            </p>
-          )}
-        </Disclosure>
-      )}
-    </div>
-  );
 }
 
 function EventPicks({

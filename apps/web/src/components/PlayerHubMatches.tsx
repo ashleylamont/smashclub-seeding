@@ -1,5 +1,5 @@
 import { ResultArtCredit } from './ResultScoreline';
-import { MatchReportingStatus } from './PlayerEventStatus';
+import { MatchReportingContext } from './PlayerEventStatus';
 import { Disclosure } from './ui/Disclosure';
 import { Select, SelectItem } from './ui/Select';
 import { Input } from './ui/Input';
@@ -73,24 +73,7 @@ export function PlayerHubMatches({
             </p>
           )}
         </div>
-        <div className="player-reporting-context">
-          {hub.claim && (
-            <p>
-              Your linked profile: <strong>{hub.claim.playerName}</strong>. Filtering doesn’t change
-              who reports scores.
-            </p>
-          )}
-          {hub.reporter && !closed && (
-            <p className="muted">
-              {hub.reporter === 'guest'
-                ? 'Reporting with your venue guest pass.'
-                : 'Reporting with your signed-in account.'}
-            </p>
-          )}
-          {showStatus && !hub.closed && (
-            <MatchReportingStatus hub={hub} hasRecordedResults={false} />
-          )}
-        </div>
+        <MatchReportingContext hub={hub} showStatus={showStatus} />
         <Disclosure
           title={
             <>
