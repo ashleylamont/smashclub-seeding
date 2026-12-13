@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.33.1
+
+### Patch Changes
+
+- 13 December 2026 · **Fix** · Remove the Reporting access dropdown that reopened during guest pass checks. Players with both a venue pass and a signed-in account can choose which to use under Matches. [#714](https://github.com/ashleylamont/smashclub-seeding/pull/714) · [build b1295a8](https://github.com/ashleylamont/smashclub-seeding/commit/b1295a8125eb0ab59dc62366477f442a73a3789b)
+
 ## 0.33.0
 
 ### Minor Changes
