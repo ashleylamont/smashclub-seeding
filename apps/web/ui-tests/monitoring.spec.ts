@@ -46,6 +46,26 @@ test('diagnostics omit player, input, URL and log contents and never send replay
     .toBe(true);
   const sent = bodies.join('\n');
   expect(sent.includes('Unexpected application error')).toBe(true);
+  const event = sent
+    .split('\n')
+    .map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return null;
+      }
+    })
+    .find((item) => item?.exception);
+  expect(event).toMatchObject({
+    release: expect.stringMatching(/^nemesis@\d+\.\d+\.\d+$/),
+    tags: {
+      runtime: 'web',
+      surface: '/play',
+      viewport: 'large',
+      connection: 'online',
+      tab: 'visible',
+    },
+  });
   expect(sent).not.toMatch(/ui\.click|replay_recording|replay_event/);
   for (const sensitive of [
     'private-',

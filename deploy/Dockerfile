@@ -57,7 +57,8 @@ FROM base
 # The compiled server starts with node. Package installation happens at build time.
 RUN rm -rf /usr/local/lib/node_modules/npm \
     && rm -f /usr/local/bin/npm /usr/local/bin/npx
-ENV NODE_ENV=production
+ARG GIT_SHA=""
+ENV NODE_ENV=production NEMESIS_BUILD_SHA=$GIT_SHA
 WORKDIR /app
 COPY --from=build /out/server/node_modules ./node_modules
 COPY --from=build /out/server/package.json ./package.json

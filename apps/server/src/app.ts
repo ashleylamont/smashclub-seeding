@@ -52,7 +52,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   const reportError =
     env.SENTRY_DSN && env.NODE_ENV !== 'test'
-      ? (await import('./monitoring')).monitorServer(app, env.SENTRY_DSN, env.NODE_ENV)
+      ? (await import('./monitoring')).monitorServer(
+          app,
+          env.SENTRY_DSN,
+          env.NODE_ENV,
+          new Set(Object.keys(appRouter._def.procedures)),
+        )
       : undefined;
   app.get('/monitoring.json', async (_request, reply) => {
     reply.header('Cache-Control', 'no-store');
@@ -106,8 +111,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     prefix: '/api/trpc',
     trpcOptions: {
       router: appRouter,
-      onError({ error, req }: { error: TRPCError; req: FastifyRequest }) {
-        if (error.code === 'INTERNAL_SERVER_ERROR') reportError?.(error.cause ?? error, req);
+      onError({ error, req, path }: { error: TRPCError; req: FastifyRequest; path?: string }) {
+        // For batched requests the HTTP response can be 207 even when one procedure failed.
+        if (error.code === 'INTERNAL_SERVER_ERROR')
+          reportError?.(error.cause ?? error, req, 500, path);
       },
       responseMeta({ paths }: { paths?: readonly string[] }) {
         return paths?.some((procedure) => uncachedProcedures.has(procedure))

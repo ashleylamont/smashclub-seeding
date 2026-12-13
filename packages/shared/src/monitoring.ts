@@ -6,7 +6,7 @@ export function monitoringRoute(path: string) {
   const first = path.split(/[/?#]/)[1];
   if (!first) return '/';
   if (first === 'api') return path.startsWith('/api/trpc/') ? '/api/trpc' : '/api';
-  return /^(play|players|tournaments|events|recaps|head-to-head|crowd-picks|changelog|overlay|operate|capture|admin|healthz)$/.test(
+  return /^(play|players|tournaments|events|recaps|head-to-head|crowd-picks|changelog|overlay|operate|capture|admin|healthz|login|me|privacy|live|guest|event-operations)$/.test(
     first,
   )
     ? `/${first}`
@@ -35,10 +35,48 @@ const safeErrorTypes = new Set([
   'ChunkLoadError',
 ]);
 
-export function monitoringOptions(environment: string, version: string) {
+type DiagnosticSource =
+  | {
+      runtime: 'web';
+      build?: string | null;
+      browserState: () => { width: number; online: boolean; hidden: boolean };
+    }
+  | {
+      runtime: 'server';
+      build?: string;
+      procedures: ReadonlySet<string>;
+    };
+
+// Read transient conditions at the time of the exception. Never forward the
+// whole SDK scope, even when another integration adds its own tags.
+function diagnosticTags(source: DiagnosticSource, tags: ErrorEvent['tags']) {
+  const result: Record<string, string> = {
+    runtime: source.runtime,
+    surface: monitoringRoute(String(tags?.surface ?? '/')),
+  };
+  if (source.build && /^[0-9a-f]{40}$/.test(source.build)) result.build = source.build;
+  if (source.runtime === 'web') {
+    const { width, online, hidden } = source.browserState();
+    result.viewport = width < 600 ? 'small' : width < 1024 ? 'medium' : 'large';
+    result.connection = online ? 'online' : 'offline';
+    result.tab = hidden ? 'hidden' : 'visible';
+  } else {
+    const { procedure, method, status } = tags ?? {};
+    if (typeof procedure === 'string' && source.procedures.has(procedure))
+      result.procedure = procedure;
+    if (typeof method === 'string' && /^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)$/.test(method))
+      result.method = method;
+    if (typeof status === 'number' && Number.isInteger(status) && status >= 500 && status < 600)
+      result.status = String(status);
+  }
+  return result;
+}
+
+export function monitoringOptions(environment: string, version: string, source: DiagnosticSource) {
+  const release = `nemesis@${version}`;
   return {
     environment,
-    release: `nemesis@${version}`,
+    release,
     dataCollection: {
       userInfo: false,
       cookies: false,
@@ -61,7 +99,7 @@ export function monitoringOptions(environment: string, version: string) {
         platform: event.platform,
         level: event.level,
         environment,
-        release: event.release,
+        release,
         sdk: event.sdk,
         debug_meta: event.debug_meta && {
           images: event.debug_meta.images
@@ -81,7 +119,7 @@ export function monitoringOptions(environment: string, version: string) {
             },
           }),
         },
-        tags: { surface: monitoringRoute(event.tags?.surface?.toString() ?? '/') },
+        tags: diagnosticTags(source, event.tags),
         exception: {
           values: event.exception?.values?.map(({ type, mechanism, stacktrace }) => ({
             type: type && safeErrorTypes.has(type) ? type : 'Error',
@@ -134,7 +172,12 @@ export function monitoringOptions(environment: string, version: string) {
         return null;
       return {
         ...log,
-        attributes: { surface: monitoringRoute(String(log.attributes?.surface ?? '/')) },
+        attributes: {
+          'sentry.release': release,
+          'sentry.environment': environment,
+          runtime: source.runtime,
+          surface: monitoringRoute(String(log.attributes?.surface ?? '/')),
+        },
       };
     },
   };
