@@ -109,7 +109,7 @@ export function addQualificationDraw(
     ...pairs.map(([a, b], index): Match => {
       const slot = nextSlot + index;
       // A removed last slot can be reused. Never reuse its score target.
-      const key = `${pool.id}:round:${round}:${slot}`;
+      const key = `${pool.id}:round:${round}:${slot}${draw.redrawId ? `:redraw:${draw.redrawId}` : ''}`;
       const id = stableId(attendanceId ? `${key}:attendance:${attendanceId}` : key);
       return {
         id,
@@ -402,6 +402,35 @@ function qualificationStandingRows(
     }));
 }
 
+// Replay the same settled prefixes used by pairing. Never include a partial rolling round.
+function pairingHistory(
+  input: ReturnType<typeof qualificationInputs>,
+  byes: NonNullable<Pool['adaptive']>['byes'],
+  through: number,
+  withdrawn: Set<string>,
+) {
+  const rounds = Array.from({ length: through + 1 }, (_, index) => {
+    const round = through - index;
+    return qualificationStandings(
+      input.entrants,
+      input.results.filter((r) => r.round <= round),
+      byes.filter((b) => b.round <= round),
+      true,
+    );
+  });
+  const prior = rounds
+    .slice(1)
+    .map((rows) => new Map(rows.map((r) => [r.id, Math.round(r.rating)])));
+  const ratings = rounds[0]!
+    .filter((r) => !withdrawn.has(r.id))
+    .map((r) => ({
+      playerId: r.id,
+      rating: Math.round(r.rating),
+      previous: prior.map((snapshot) => snapshot.get(r.id)!),
+    }));
+  return { through, ratings };
+}
+
 export function qualificationView(state: TournamentState, privateView = false) {
   return state.pools.flatMap((pool) => {
     const draw = pool.adaptive;
@@ -434,6 +463,11 @@ export function qualificationView(state: TournamentState, privateView = false) {
     const { drawn, ranks } = publishedQualification(state, pool);
     const completed = Boolean(pool.order) || drawn;
     const scoreboardRound = completed ? undefined : lastSettled;
+    const through = completed ? draw.rounds : (lastSettled ?? round - 1);
+    const ladderRatings =
+      privateView && draw.kind === 'ladder'
+        ? pairingHistory(input, draw.byes, through, withdrawn)
+        : undefined;
     const standings = qualificationStandingRows(
       qualificationStandings(
         entrants,
@@ -461,6 +495,7 @@ export function qualificationView(state: TournamentState, privateView = false) {
         scheduled: next?.scheduled ?? current.length,
         bye: draw.byes.find((item) => item.round === round)?.entrantId,
         ...(waitReason && { waitReason }),
+        ...(ladderRatings && { ladderRatings }),
         ...(activeRounds && {
           activeRounds: activeRounds.map(({ round, played, scheduled }) => ({
             round,

@@ -113,6 +113,7 @@ export const Pool = z.object({
     .object({
       kind: z.enum(['swiss', 'ladder']),
       rounds: revision.min(1),
+      redrawId: id.optional(),
       currentRound: revision,
       byes: z.array(z.object({ round: revision.min(1), entrantId: id })),
     })
@@ -286,7 +287,9 @@ export const Receipt = z.object({
 const CrowdForecast = z.object({
   player1Id: id,
   player2Id: id,
+  // Retain the old range for readers predating the full WHR market.
   seedBps: revision.min(2000).max(8000),
+  openingBps: revision.min(1).max(9999).optional(),
   source: z.enum(['forecast', 'even']),
 });
 export const CrowdWager = z.object({
@@ -421,6 +424,7 @@ export const Command = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('poolResources'),
+    ladderRounds: revision.min(1).max(12).optional(),
     poolId: id,
     active: z.boolean(),
     stationIds: z.array(id),

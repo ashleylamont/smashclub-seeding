@@ -458,7 +458,8 @@
   margin: 0;
 }
 .ladder-upcoming-picks li {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 @media (max-width: 600px) {
   .ladder-event-hub .ui-page-header {

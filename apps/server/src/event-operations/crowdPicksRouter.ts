@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { crowdPicksEnabled } from '../env';
 import { historicalPlayerIds, lockPlayerRows, playerIdResolver } from '../identity/playerIds';
-import { crowdPicksView } from '../tournament/crowdPicks';
+import { withAutomaticPicks, crowdPicksView } from '../tournament/crowdPicks';
 import { nativeEvent } from '../tournament/api';
 import { publicMatchPicks } from '../tournament/publicCrowdPicks';
 import { crowdForecast } from '../tournament/crowdForecast';
@@ -55,7 +55,11 @@ export const crowdPicksRouter = router({
     crowdPicksRuntime(ctx);
     const event = await nativeEvent(ctx, input.planId);
     if (!event) return null;
-    return publicMatchPicks(ctx.db, await event.publishedState(), input.matchId);
+    return publicMatchPicks(
+      ctx.db,
+      withAutomaticPicks(await event.publishedState()),
+      input.matchId,
+    );
   }),
   view: authedProcedure.input(plan).query(async ({ ctx, input }) => {
     const runtime = crowdPicksRuntime(ctx);
@@ -68,7 +72,7 @@ export const crowdPicksRouter = router({
       ? equivalentPlayerIds(profiles, canonical, canonical(claim.playerId))
       : [];
     return crowdPicksView(
-      state,
+      withAutomaticPicks(state),
       ctx.user.id,
       new Set(pickerIds),
       publicEntrantNames(profiles, state.entrants),

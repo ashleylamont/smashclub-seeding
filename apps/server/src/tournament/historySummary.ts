@@ -137,11 +137,7 @@ export function describeDecision(
         `${command.pools.length} pools configured`,
       );
     case 'poolResources':
-      return description(
-        'settings',
-        'Pool stations and reporting changed',
-        `${command.active ? 'Active' : 'Paused'} · ${command.stationIds.length} stations · ${command.selfRun ? 'Self-run' : 'TO-run'}`,
-      );
+      return describePoolResources(command, matchId);
     case 'station':
       return description(
         'settings',
@@ -347,4 +343,23 @@ function describeAttendance(
     default:
       return null;
   }
+}
+
+function describePoolResources(
+  command: Extract<TournamentDecision['command'], { kind: 'poolResources' }>,
+  matchId: string | null,
+): HistoryDescription {
+  return command.ladderRounds !== undefined
+    ? {
+        category: 'settings',
+        title: 'Ladder schedule changed',
+        summary: `${command.ladderRounds} ladder rounds`,
+        matchId,
+      }
+    : {
+        category: 'settings',
+        title: 'Pool stations and reporting changed',
+        summary: `${command.active ? 'Active' : 'Paused'} · ${command.stationIds.length} stations · ${command.selfRun ? 'Self-run' : 'TO-run'}`,
+        matchId,
+      };
 }

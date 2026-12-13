@@ -82,6 +82,7 @@ export type EventSnapshot = Omit<
   callSnapshotVersion?: number;
   crowdPicksRehearsal?: boolean;
   featuredCrowdPick?: ReturnType<typeof publicCrowdPick>;
+  openCrowdPicks?: ReturnType<typeof publicCrowdPick>[];
   crowdPickMatchIds?: string[];
   memberNames?: Record<string, string>;
   charactersPlayed?: Record<string, SetCharacterPick[]>;

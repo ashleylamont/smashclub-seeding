@@ -1,3 +1,4 @@
+import { LadderRatings } from './LadderControls';
 import { NativeDrawTools } from './NativeDrawTools';
 import { filterDeskMatches } from '../../lib/opsMatchFilter';
 import { DispatchDesk, LadderWaits, type DispatchDeskNavigation } from './DispatchDesk';
@@ -312,6 +313,7 @@ export function EventOperationsPanel({
           ))}
         </TabList>
         <TabPanel value="run">
+          <LadderRatings data={data} />
           {!data.sharedDispatch && <LadderWaits data={data} />}
           {data.sharedDispatch && dispatchDesk}
           {!data.sharedDispatch && (
