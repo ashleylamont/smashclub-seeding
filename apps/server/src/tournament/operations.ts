@@ -19,6 +19,10 @@ export const finalsToken = (
   seedPolicy
     ? strengthFinalsToken(state)
     : hash({
+        // A pre-upgrade ladder preview may show a different last bracket.
+        ...(state.baseline?.structureOptions?.pipeline?.qualification.kind === 'ladder' && {
+          ladderAllocation: 'merge_short_tail_v1',
+        }),
         pools: state.pools,
         matches: state.matches,
         reports: state.reports,

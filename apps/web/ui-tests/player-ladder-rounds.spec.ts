@@ -574,3 +574,69 @@ for (const theme of ['light', 'dark'])
         .toBe(width);
       expect(fixture.unexpected).toEqual([]);
     });
+
+for (const [width, theme] of [
+  [390, 'dark'],
+  [1440, 'light'],
+] as const) {
+  test(`soft-locked ladder projects places 25–34 together at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: theme });
+    const fixture = await mockEvent(page, { idle: true });
+    fixture.responses['eventOps.snapshot'] = {
+      ...fixture.snapshot,
+      entrants: entrants.slice(0, 34),
+      matches: [],
+      nativeBrackets: [],
+      stationQueues: [],
+      poolRounds: [],
+      pendingFinals: [],
+      qualification: [
+        {
+          division: 'upper',
+          poolIndex: 0,
+          kind: 'ladder',
+          round: 1,
+          rounds: 4,
+          complete: false,
+          played: 0,
+          scheduled: 17,
+          standingsThroughRound: 0,
+          ladderHistory: [{ round: 0, order: order.slice(0, 34) }],
+          standings: standings(order.slice(0, 34)).map((row) => ({ ...row, wins: 0, losses: 0 })),
+        },
+      ],
+      plan: {
+        ...fixture.snapshot.plan,
+        structure: 'pipeline',
+        structureOptions: {
+          roundRobinMeetings: 1,
+          pipeline: {
+            divisions: 1,
+            qualification: { kind: 'ladder', rounds: 4, roundScheduling: 'rolling' },
+            finals: [
+              { name: 'Championship', kind: 'placement', entrants: 8 },
+              { name: 'Placement', kind: 'placement', entrants: 8 },
+            ],
+            repeatLast: true,
+          },
+        },
+      },
+    };
+    await page.goto(`/play/${PLAN_ID}`);
+    await page.getByRole('tab', { name: 'Stage 2 – Bracket' }).click();
+    const picker = page.getByRole('combobox', { name: 'Choose a finals bracket' });
+    await picker.click();
+    await expect(page.getByRole('option')).toHaveCount(4);
+    await page.getByRole('option', { name: 'Placement 3 (places 25–34)' }).click();
+    const draw = page.locator('#event-brackets');
+    for (const rank of [25, 33, 34])
+      await expect(draw.getByText(`Ladder place ${rank}`, { exact: true })).toBeVisible();
+    await ready(page);
+    await picker.scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: info.outputPath('merged-ladder.png') });
+  });
+}

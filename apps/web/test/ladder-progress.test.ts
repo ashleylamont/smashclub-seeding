@@ -30,7 +30,14 @@ describe('ladder progress from public draw facts', () => {
       ['Placement 3', 25, 32, false],
       ['Placement 4', 33, 40, false],
     ]);
-    expect(ladderFinalGroups(pipeline, 'upper', 33).at(-1)).toMatchObject({ start: 33, end: 33 });
+    expect(ladderFinalGroups(pipeline, 'upper', 33).at(-1)).toMatchObject({ start: 25, end: 33 });
+    const merged = ladderFinalGroups(pipeline, 'upper', 34);
+    expect(merged).toHaveLength(4);
+    expect(merged.at(-1)).toMatchObject({ title: 'Placement 3', start: 25, end: 34 });
+    expect(ladderGroupBoundaries(merged, 34).at(-1)?.title).toBe('Placement 3 (places 25–34)');
+    expect([...previewLadderBracket(merged.at(-1)!).sideLabels.values()].flat()).toContain(
+      'Ladder place 34',
+    );
     const limited = ladderFinalGroups(
       { ...pipeline, finals: [pipeline.finals[0]!], repeatLast: false },
       'upper',

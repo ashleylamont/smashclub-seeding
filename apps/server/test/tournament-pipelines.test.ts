@@ -11,6 +11,7 @@ import { loadEnv } from '../src/env';
 import { ChallongeClient } from '../src/challonge/client';
 import { RecomputeTrigger } from '../src/recompute/trigger';
 import { publishNativeResult } from '../src/tournament/publication';
+import { hash } from '../src/tournament/facts';
 import { advanceQualification, qualificationView } from '../src/tournament/pipelineQualification';
 import type { SessionUser } from '../src/auth';
 
@@ -224,12 +225,8 @@ describe('custom tournament pipelines through shipped APIs', () => {
     expect(preview.allowed, preview.issues.join(' ')).toBe(true);
     await caller().eventOps.native.generate({ planId, revisionToken: preview.revisionToken });
     let live = await runtime.state(planId);
-    expect(live.brackets.map((b) => b.title)).toEqual([
-      'Championship',
-      'Placement',
-      'Placement 2',
-      'Placement 3',
-    ]);
+    expect(live.brackets.map((b) => b.title)).toEqual(['Championship', 'Placement', 'Placement 2']);
+    expect(live.brackets.map((b) => b.entrantIds.length)).toEqual([4, 4, 5]);
     expect(live.matches.some((m) => m.bracketLane === 'reset')).toBe(true);
     expect(live.matches.some((m) => m.placement && m.parent1Outcome === 'loser')).toBe(true);
     expect(new Set(live.matches.map((m) => m.sourceKey)).size).toBe(live.matches.length);
@@ -270,9 +267,11 @@ describe('custom tournament pipelines through shipped APIs', () => {
     expect(archive.brackets.find((b) => b.title === 'Placement 2')?.bracketGraphic?.scope).toBe(
       'Placement 2',
     );
-    expect(archive.divisions[0]!.players.map((row) => row.place)).toEqual(
-      Array.from({ length: 13 }, (_, i) => i + 1),
-    );
+    // The five-player draw has only one contested opener, so its two
+    // semifinal losers share third in that bracket (11th overall).
+    expect(archive.divisions[0]!.players.map((row) => row.place)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11, 13,
+    ]);
     expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
     expect(
       (await caller(null).eventOps.snapshot({ planId })).qualification![0]?.ladderHistory,
@@ -520,6 +519,50 @@ describe('custom tournament pipelines through shipped APIs', () => {
     }
     expect((await runtime.state(planId)).pools[0]!.order).not.toBeNull();
     expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
+  }, 120_000);
+
+  it('uses the existing soft lock to preview and play a 34-entrant ladder with a ten-player last bracket', async () => {
+    const planId = await draft(34, 'pipeline', {
+      pipeline: {
+        divisions: 1,
+        qualification: { kind: 'ladder', rounds: 1, roundScheduling: 'rolling' },
+        finals: [
+          { name: 'Championship', kind: 'placement', entrants: 8 },
+          { name: 'Placement', kind: 'placement', entrants: 8 },
+        ],
+        repeatLast: true,
+      },
+    });
+    const locked = await runtime.replay(planId);
+    expect(locked.brackets).toEqual([]);
+    expect(locked.matches).toHaveLength(17);
+    await scoreReady(planId);
+    const qualified = await runtime.state(planId);
+    const { pools, matches, reports, brackets, lifecycle } = qualified;
+    const oldPreview = hash({ pools, matches, reports, brackets, lifecycle });
+    await expect(
+      caller().eventOps.native.generate({ planId, revisionToken: oldPreview }),
+    ).rejects.toThrow('Preview finals again.');
+    const preview = await caller().eventOps.native.preview({ planId });
+    expect(preview.allowed, preview.issues.join(' ')).toBe(true);
+    expect(preview.brackets.map((b) => b.entrantIds.length)).toEqual([8, 8, 8, 10]);
+    await caller().eventOps.native.generate({ planId, revisionToken: preview.revisionToken });
+    const drawn = await runtime.state(planId);
+    expect(drawn.baseline).toEqual(locked.baseline);
+    expect(drawn.matches.filter((m) => m.stage === 'group')).toEqual(qualified.matches);
+    expect(drawn.brackets.flatMap((b) => b.entrantIds)).toEqual(qualified.pools[0]!.order);
+    const board = await caller(null).eventOps.snapshot({ planId });
+    expect(board.nativeBrackets.map((b) => [b.rankStart, b.entrantIds.length])).toEqual([
+      [1, 8],
+      [9, 8],
+      [17, 8],
+      [25, 10],
+    ]);
+    await scoreReady(planId);
+    await caller().eventOps.native.finalize({ planId });
+    const final = await runtime.state(planId);
+    expect(final.lifecycle).toBe('finalized');
+    expect(await runtime.replay(planId)).toEqual(final);
   }, 120_000);
 
   it('rehearses a 40-entrant rolling ladder into five eight-entrant finals brackets', async () => {
