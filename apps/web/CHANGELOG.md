@@ -2,6 +2,16 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.33.0
+
+### Minor Changes
+
+- 13 December 2026 · **Feature** · Run Main stage from the new capture desk. Share stocks, damage and game counts with the overlay, save local highlights and correct the live score before confirming the result. [#712](https://github.com/ashleylamont/smashclub-seeding/pull/712) · [build bcffe03](https://github.com/ashleylamont/smashclub-seeding/commit/bcffe031879deff2c4467430e31d048a966a75bb)
+
+  In **Broadcast**, select a station and choose **Open capture desk**. Capture a browser tab or connect to OBS for optional four-second camera or split-screen reactions after a win. Try it in the seeded 36-player sandbox.
+
+  Follow a player through the draw, return to the same ranking after a profile visit and see clearer feedback on score entry. Intermission standings now show bracket groups, and event screens keep their usual labels during December.
+
 ## 0.32.0
 
 ### Minor Changes
