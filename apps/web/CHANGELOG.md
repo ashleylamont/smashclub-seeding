@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.33.2
+
+### Patch Changes
+
+- 13 December 2026 · **Maintenance** · Add a Privacy page and optional Sentry diagnostics for crashes, slow requests and interrupted live updates. Session Replay stays off. [#716](https://github.com/ashleylamont/smashclub-seeding/pull/716) · [build bbdc49c](https://github.com/ashleylamont/smashclub-seeding/commit/bbdc49c55a308a1896ee06f4a93094d4b1fae35f)
+
 ## 0.33.1
 
 ### Patch Changes
