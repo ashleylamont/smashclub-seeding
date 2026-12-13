@@ -11,7 +11,12 @@ import type { PlayerEventHub, PublicEventSnapshot } from '../lib/usePlayerEventH
 import { matchPresentation } from '../lib/matchPresentation';
 import { matchStation, matchStatus } from '../lib/playerMatchView';
 import { scoreApprovalPolicy } from '../lib/poolFlow';
-import { canReport, attendeeCaption, matchNeedsReview } from '../lib/attendeeMatches';
+import {
+  reportingInterruption,
+  canReport,
+  attendeeCaption,
+  matchNeedsReview,
+} from '../lib/attendeeMatches';
 type Match = PublicEventSnapshot['matches'][number];
 
 export function AttendeeScoreCard({
@@ -44,10 +49,7 @@ export function AttendeeScoreCard({
   ) {
     if (hub.redeeming) return <p role="status">Opening your guest pass…</p>;
     if (!hub.playOpen) return <p>Reporting is closed until the organisers open play.</p>;
-    if (hub.reporter)
-      return (
-        <Notice tone="warning">Reporting is interrupted. Check your pass or connection.</Notice>
-      );
+    if (hub.reporter) return <Notice tone="warning">{reportingInterruption(hub)}</Notice>;
     return (
       <div className="ladder-score-access">
         <p>
@@ -68,11 +70,7 @@ export function AttendeeScoreCard({
       reportingIdentity={hub.reportingIdentity}
       scoreDrafts={hub.scoreDrafts}
       enabled={edit && hub.canWrite && canReport(hub, data, match)}
-      unavailableMessage={
-        edit && !hub.canWrite
-          ? 'Reporting is unavailable. Check the guest pass or reporting connection.'
-          : null
-      }
+      unavailableMessage={edit && !hub.canWrite ? reportingInterruption(hub) : null}
       pendingMessage={
         hub.reporter === 'signed-in'
           ? 'Score submitted for TO approval.'

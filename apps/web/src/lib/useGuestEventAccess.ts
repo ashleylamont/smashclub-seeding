@@ -11,6 +11,10 @@ import {
   type GuestSession,
 } from './guestReporting';
 
+function isDenied(error: unknown) {
+  return error instanceof TRPCClientError && error.data?.code === 'FORBIDDEN';
+}
+
 export function useGuestEventAccess(planId: string) {
   const [invitation, setInvitation] = useState(() =>
     new URLSearchParams(window.location.hash.slice(1)).get('token'),
@@ -92,11 +96,15 @@ export function useGuestEventAccess(planId: string) {
     queryFn: () =>
       trpc.eventOps.guests.matches.mutate({ planId, sessionToken: session!.sessionToken }),
     enabled: valid && !redeeming,
-    refetchInterval: 2500,
+    // Recheck a denied pass less often. A new QR gets its own immediate check.
+    refetchInterval: (query) => (isDenied(query.state.error) ? 10_000 : 2500),
     retry: false,
   });
-  const accessDenied =
-    matches.error instanceof TRPCClientError && matches.error.data?.code === 'FORBIDDEN';
+  // With no cached data, each retry resets the query to pending and clears its
+  // error. Keep the last failure visible until this pass is verified or replaced.
+  const [lastFailure, setLastFailure] = useState<Error | null>(null);
+  const passError = matches.isPending && matches.isFetched ? lastFailure : matches.error;
+  if (lastFailure !== passError) setLastFailure(passError);
   // FORBIDDEN also covers temporary event unavailability. Retain the saved pass
   // and let the server revalidate it; only a successful redemption replaces it.
   return {
@@ -111,6 +119,7 @@ export function useGuestEventAccess(planId: string) {
     now,
     valid,
     matches,
-    accessDenied,
+    passError,
+    accessDenied: isDenied(passError),
   };
 }

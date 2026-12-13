@@ -1,3 +1,4 @@
+import { MatchReportingContext } from './PlayerEventStatus';
 import { PoolMatchSteps } from './PoolEventStage';
 import { ResultArtCredit } from './ResultScoreline';
 import { AttendeeScoreCard } from './AttendeeScoreCard';
@@ -343,7 +344,12 @@ function matchView(match: Match): MatchView {
       : 'upcoming';
 }
 
-export function LadderMatches({ hub, data, onReport }: AttendeeProps) {
+export function LadderMatches({
+  hub,
+  data,
+  onReport,
+  showStatus,
+}: AttendeeProps & { showStatus: boolean }) {
   const initialMatch = data.matches.find(({ id }) => id === hub.selectedMatch);
   const [viewPreference, setView] = useState<MatchView | undefined>(
     initialMatch ? matchView(initialMatch) : undefined,
@@ -363,6 +369,7 @@ export function LadderMatches({ hub, data, onReport }: AttendeeProps) {
   return (
     <section className="ladder-matches" aria-label="Event matches">
       <h2>Matches</h2>
+      <MatchReportingContext hub={hub} showStatus={showStatus} compact />
       <div className="ladder-match-filters">
         <PlayerPicker
           label="Match player"

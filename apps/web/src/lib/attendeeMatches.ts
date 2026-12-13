@@ -17,6 +17,15 @@ export function matchNeedsReview(hub: PlayerEventHub, match: Match) {
   );
 }
 
+export function reportingInterruption(hub: PlayerEventHub) {
+  if (hub.reporter === 'guest' && (hub.accessDenied || !hub.valid)) {
+    return hub.signedCredential
+      ? 'Scan the event QR again or choose “Use signed-in reporting” under Matches.'
+      : 'Scan the event QR again or ask a TO for a new pass.';
+  }
+  return 'Reporting is interrupted. Check your pass or connection.';
+}
+
 export function canReport(hub: PlayerEventHub, data: PublicEventSnapshot, match: PoolFlowMatch) {
   const policy = scoreApprovalPolicy(data, match);
   return (
