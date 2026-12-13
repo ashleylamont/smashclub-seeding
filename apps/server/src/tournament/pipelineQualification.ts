@@ -89,12 +89,13 @@ export function rollingLadder(state: TournamentState) {
   return qualifier?.kind === 'ladder' && qualifier.roundScheduling === 'rolling';
 }
 
-function addQualificationDraw(
+export function addQualificationDraw(
   state: TournamentState,
   pool: Pool,
   round: number,
   pairs: [string, string][],
   bye?: string,
+  attendanceId?: string,
 ) {
   const draw = pool.adaptive!;
   if (bye) draw.byes.push({ round, entrantId: bye });
@@ -107,7 +108,9 @@ function addQualificationDraw(
   state.matches.push(
     ...pairs.map(([a, b], index): Match => {
       const slot = nextSlot + index;
-      const id = stableId(`${pool.id}:round:${round}:${slot}`);
+      // A removed last slot can be reused. Never reuse its score target.
+      const key = `${pool.id}:round:${round}:${slot}`;
+      const id = stableId(attendanceId ? `${key}:attendance:${attendanceId}` : key);
       return {
         id,
         sourceKey: id,

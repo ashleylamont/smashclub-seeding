@@ -1,3 +1,4 @@
+import { ladderAttendance, applyLadderAttendance } from './ladderAttendance';
 import { previewRestoration, restoreEntrant } from './restoration';
 import { isKnockout } from '@smashclub/shared';
 import { buildRoundRobin, poolLabel } from '@smashclub/tournament-formats';
@@ -37,7 +38,7 @@ export function attendancePreview(
   input: Parameters<typeof ordinaryAttendancePreview>[1],
 ): AttendancePreview {
   if (input.action === 'restore') return previewRestoration(state, input.playerId, input.reason);
-  const preview = ordinaryAttendancePreview(state, input);
+  const { ladder, ...preview } = ordinaryAttendancePreview(state, input);
   if (input.action === 'withdraw' && preview.allowed) {
     try {
       preview.issues.push(
@@ -51,7 +52,9 @@ export function attendancePreview(
     }
     preview.allowed = preview.issues.length === 0;
   }
-  return { ...preview, ...reviewWithdrawal(state, input, preview.allowed) };
+  const review = reviewWithdrawal(state, input, preview.allowed);
+  if (preview.allowed && ladder?.warning) review.warnings.push(ladder.warning);
+  return { ...preview, ...review };
 }
 
 export function attendanceEffect(
@@ -60,24 +63,35 @@ export function attendanceEffect(
   return { addedMatches: preview.addedMatches, affectedMatches: preview.affectedMatches.length };
 }
 
-function ordinaryAttendancePreview(
+function attendanceTarget(
   state: TournamentState,
-  input: Omit<Input, 'kind' | 'revisionToken' | 'entrant' | 'reason' | 'approveRedistribution'> & {
-    approveRedistribution?: boolean;
-    reason?: string;
-  },
+  input: Pick<Input, 'action' | 'playerId' | 'division'>,
 ) {
   const entrant = state.entrants.find((e) => e.playerId === input.playerId);
   const division = (input.action === 'add' ? input.division : entrant?.division) ?? 'lower';
   const protectedPool = (id: string) => poolHasCallsOrHistory(state, id);
+  const ladderPool =
+    state.baseline?.competitionFormat === 'singles' &&
+    (input.action === 'add' || input.action === 'no_show')
+      ? state.pools.find((p) => p.division === division && p.adaptive?.kind === 'ladder')
+      : undefined;
   const candidates = attendancePoolCandidates(state, division);
   const open = candidates.filter((p) => !protectedPool(p.id));
   const pool =
     input.action === 'add'
-      ? open[0]
+      ? (ladderPool ?? open[0])
       : state.pools.find((p) => p.entrantIds.includes(input.playerId));
   const issues: string[] = [];
-  if (input.action !== 'withdraw' && state.pools.some((p) => p.division === division && p.adaptive))
+  const ladder =
+    pool && pool === ladderPool && (input.action === 'add' || input.action === 'no_show')
+      ? ladderAttendance(state, pool, input.action, input.playerId)
+      : undefined;
+  if (ladder?.issue) issues.push(ladder.issue);
+  if (
+    !ladder &&
+    input.action !== 'withdraw' &&
+    state.pools.some((p) => p.division === division && p.adaptive)
+  )
     issues.push(
       'This adaptive draw has started. Record absent entrants as withdrawn to preserve the chosen round.',
     );
@@ -95,6 +109,20 @@ function ordinaryAttendancePreview(
         ? 'This player is already in the event.'
         : 'This player is not attending.',
     );
+  return { pool, division, open, candidates, ladder, issues, finalsFrozen };
+}
+
+function ordinaryAttendancePreview(
+  state: TournamentState,
+  input: Omit<Input, 'kind' | 'revisionToken' | 'entrant' | 'reason' | 'approveRedistribution'> & {
+    approveRedistribution?: boolean;
+    reason?: string;
+  },
+) {
+  const { pool, division, open, candidates, ladder, issues, finalsFrozen } = attendanceTarget(
+    state,
+    input,
+  );
   const lateAddRecovery = lateAddCalls(
     state,
     input,
@@ -121,7 +149,7 @@ function ordinaryAttendancePreview(
     open,
     hasOtherIssues: issues.length > 0,
   });
-  issues.push(...draw.issues);
+  if (!ladder?.issue) issues.push(...draw.issues);
   const returnCallMatchIds = lateAddRecovery?.matchIds ?? draw.returnCallMatchIds;
   const finalsRemoval =
     finalsFrozen && issues.length === 1 ? finalsRemovalForAttendance(state, division) : undefined;
@@ -136,13 +164,16 @@ function ordinaryAttendancePreview(
     division,
     poolIndex: pool?.index ?? null,
     poolSize: pool?.entrantIds.length ?? 0,
-    addedMatches:
-      input.action === 'add'
+    ...(ladder && { ladder }),
+    addedMatches: ladder
+      ? Number(Boolean(ladder.pair))
+      : input.action === 'add'
         ? (pool?.entrantIds.length ?? 0) *
           (state.baseline?.structureOptions?.roundRobinMeetings ?? 1)
         : 0,
     affectedMatches: draw.affectedMatches,
     revisionToken: hash({
+      ...(ladder && { ladderChange: { action: input.action, playerId: input.playerId, division } }),
       entrants: state.entrants,
       pools: state.pools,
       matches: state.matches,
@@ -482,6 +513,10 @@ export function applyAttendance(state: TournamentState, envelope: CommandEnvelop
           target.entrantIds.push(move.playerId);
           pool.entrantIds = pool.entrantIds.filter((id) => id !== move.playerId);
         }
+    }
+    if ('ladder' in preview && preview.ladder) {
+      applyLadderAttendance(state, pool, preview.ladder, envelope.id);
+      return attendanceEffect(preview);
     }
     for (const changed of state.pools.filter((p) => touched.has(p.id))) {
       changed.order = null;

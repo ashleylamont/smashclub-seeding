@@ -71,6 +71,13 @@ Commands are discriminated by `kind`; schemas are in
   with `action: add`. Apply captures the current profile under the same lock
   used by profile merges. Reusing the exact request ID and input recovers the
   original match counts for new additions.
+  On a soft-locked singles ladder, add a late player or remove an unplayed
+  no-show until round one settles in that division. Return an untaken call
+  first. A late player or displaced opponent plays the available bye holder
+  or receives a round-one bye. A bye already used for a rolling second-round
+  pairing stays in place. For a player who started or left later, use withdrawal
+  and explicitly resolve outstanding sets. Finals use the remaining field
+  until drawn. Published finals keep their original assignments.
 - Draw and lifecycle: `placements`, `poolOrders`, `drawFinals`, `resetFinals`,
   `resetQueue`, `unlock`, `relock`, `cancel`. Unlock means pause for an unplayed
   Act-owned draw; SQL editing stays frozen. Chosen draws and dependencies are
