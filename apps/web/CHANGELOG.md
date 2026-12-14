@@ -2,6 +2,16 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.34.0
+
+### Minor Changes
+
+- 14 December 2026 · **Feature** · Earn a boost for every set you play, win or lose. In new Crowd Picks events a correct pick scores 1 point, an upset scores 2 and a miss scores zero. [#731](https://github.com/ashleylamont/smashclub-seeding/pull/731) · [build 0b89aa7](https://github.com/ashleylamont/smashclub-seeding/commit/0b89aa7f5ad9fb7d5a4e73023b4fc30d750d391d)
+
+  Open **Event Night → Crowd Picks** with a linked player profile. Switch on **Boost ×2** before choosing a winner to double that pick’s score. Start with 3 boosts and earn another for every 3 correct standard picks. Check your place under **Event points**.
+
+  Events already locked keep their original scoring. Club rankings for Crowd Picks still use accuracy. No data migration is needed. After a new event locks, use a compatible forward fix because older versions cannot read boost decisions.
+
 ## 0.33.8
 
 ### Patch Changes
