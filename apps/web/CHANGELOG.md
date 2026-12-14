@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.33.7
+
+### Patch Changes
+
+- 14 December 2026 · **Fix** · Capture desk operators can choose a folder on their device to save highlights automatically. If a write fails, the clip stays available to download from the tab. [#727](https://github.com/ashleylamont/smashclub-seeding/pull/727) · [build a3da380](https://github.com/ashleylamont/smashclub-seeding/commit/a3da380308da28036bae19b5fa1bb7de1df977dc)
+
 ## 0.33.6
 
 ### Patch Changes
