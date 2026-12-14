@@ -260,3 +260,7 @@ Tested the seeded 36-player desk with the signed-out overlay on port 3310. Switc
 ### December 14 live ladder and Crowd Picks
 
 Checked Event Night with 21 upcoming sets and the TO Run matches and Event setup tabs at 390 and 1440 pixels in light and dark themes. Inspected the long player name, round history, keyboard selection of the last match and confirmation controls. The dispatch queue fixture checks the rating columns, accessibility, cancelling removal and the submitted round change. The Crowd Picks fixture checks changing matches without carrying a stake across.
+
+### December 14 capture folder
+
+Reviewed the capture desk with a saved highlight at 390 and 1440 pixels in both themes. The dark theme contrast check caught a low-contrast tab-only action. Switched it to the shared default button and reran the capture suite. The keyboard test uses a synthetic game feed and substitutes the native picker with a browser file system directory. It verifies local playback, file retention after removing the entry from the tab and a fallback download on denied writes. Native permission prompts remain a manual check.
