@@ -5,9 +5,18 @@ import { version } from '../../web/package.json';
 
 // Explicit Fastify hooks work with the bundled ESM server and keep SQL,
 // OAuth callbacks and tRPC payloads out of automatic instrumentation.
-export function monitorServer(app: FastifyInstance, dsn: string, environment: string) {
+export function monitorServer(
+  app: FastifyInstance,
+  dsn: string,
+  environment: string,
+  procedures: ReadonlySet<string>,
+) {
   Sentry.init({
-    ...monitoringOptions(environment, version),
+    ...monitoringOptions(environment, version, {
+      runtime: 'server',
+      build: process.env.NEMESIS_BUILD_SHA,
+      procedures,
+    }),
     dsn,
     includeServerName: false,
     integrations: (defaults) =>
@@ -44,7 +53,11 @@ export function monitorServer(app: FastifyInstance, dsn: string, environment: st
       (error.statusCode ?? reply.statusCode) >= 500 ||
       (!error.statusCode && reply.statusCode < 400)
     )
-      report(error, request);
+      report(
+        error,
+        request,
+        error.statusCode ?? (reply.statusCode >= 500 ? reply.statusCode : 500),
+      );
   });
   app.addHook('onReady', async () => {
     Sentry.logger.info('Server ready');
@@ -52,9 +65,11 @@ export function monitorServer(app: FastifyInstance, dsn: string, environment: st
   app.addHook('onClose', async () => {
     await Sentry.close(2000);
   });
-  function report(error: unknown, request: FastifyRequest) {
+  function report(error: unknown, request: FastifyRequest, status: number, procedure?: string) {
     Sentry.withActiveSpan(pending.get(request) ?? null, () =>
-      Sentry.captureException(error, { tags: { surface: monitoringRoute(request.url) } }),
+      Sentry.captureException(error, {
+        tags: { surface: monitoringRoute(request.url), method: request.method, status, procedure },
+      }),
     );
   }
   return report;

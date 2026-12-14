@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { monitoringOptions, monitoringRoute } from '@smashclub/shared';
 
 describe('diagnostic privacy', () => {
-  const options = monitoringOptions('production', '1.2.3');
+  const options = monitoringOptions('production', '1.2.3', {
+    runtime: 'web',
+    build: 'a'.repeat(40),
+    browserState: () => ({ width: 390, online: false, hidden: true }),
+  });
   it('keeps the failing line and trace without the raw message, tRPC input or request context', () => {
     const event = options.beforeSend({
       type: undefined,
@@ -43,7 +47,15 @@ describe('diagnostic privacy', () => {
         ],
       },
     });
-    expect(event.tags).toEqual({ surface: '/play' });
+    expect(event.release).toBe('nemesis@1.2.3');
+    expect(event.tags).toEqual({
+      surface: '/play',
+      runtime: 'web',
+      build: 'a'.repeat(40),
+      viewport: 'small',
+      connection: 'offline',
+      tab: 'hidden',
+    });
     expect(event.exception?.values?.[0]?.stacktrace?.frames?.[0]).toMatchObject({
       lineno: 3,
       colno: 5,
@@ -52,6 +64,45 @@ describe('diagnostic privacy', () => {
     expect(JSON.stringify(event)).not.toContain('private');
     expect(options.beforeSendLog({ message: 'private-console', level: 'warn' })).toBeNull();
     expect(monitoringRoute('/api/trpc/eventOps.guests.matches?input=private')).toBe('/api/trpc');
+  });
+  it('keeps only registered procedures and bounded failure metadata', () => {
+    const server = monitoringOptions('production', '1.2.3', {
+      runtime: 'server',
+      build: 'private-build',
+      procedures: new Set(['eventOps.guests.matches']),
+    });
+    // The server tags events before the shared filter sanitises them again.
+    const surface = monitoringRoute('/api/trpc/eventOps.guests.matches?input=private');
+    expect(monitoringRoute(surface)).toBe('/api/trpc');
+    expect(monitoringRoute('/api/trpc-private')).toBe('/api');
+    const error = server.beforeSend({
+      type: undefined,
+      tags: { surface, method: 'POST', status: 500, procedure: 'eventOps.guests.matches' },
+    });
+    expect(error.tags).toEqual({
+      surface: '/api/trpc',
+      runtime: 'server',
+      method: 'POST',
+      status: '500',
+      procedure: 'eventOps.guests.matches',
+    });
+    const bad = server.beforeSend({
+      type: undefined,
+      tags: { surface, method: 'private', status: 123456, procedure: 'eventOps.private' },
+    });
+    expect(bad.tags).toEqual({ runtime: 'server', surface: '/api/trpc' });
+    const log = server.beforeSendLog({
+      level: 'error',
+      message: 'Server request failed',
+      attributes: { surface, input: 'private' },
+    });
+    expect(log?.attributes).toEqual({
+      'sentry.release': error.release,
+      'sentry.environment': 'production',
+      runtime: 'server',
+      surface: '/api/trpc',
+    });
+    expect(JSON.stringify([log, error, bad])).not.toContain('private');
   });
   it('removes dynamic span names, query strings and unapproved attributes', () => {
     const span = options.beforeSendSpan({

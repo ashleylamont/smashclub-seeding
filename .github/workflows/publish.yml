@@ -215,6 +215,55 @@ jobs:
       VERIFIED_SHA: ${{ needs.publish-snapshot.outputs.source_sha }}
     steps: *release-steps
 
+  sentry:
+    name: Register release and private source maps
+    needs: [release, release-snapshot, publish, publish-snapshot]
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.release-snapshot.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.publish.outputs.version || needs.publish-snapshot.outputs.version }}
+      VERIFIED_SHA: ${{ needs.publish.outputs.source_sha || needs.publish-snapshot.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.VERIFIED_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.release-snapshot.result == 'success' && 'numbered-verified-production-image' || 'verified-production-image' }}
+          path: verified-image
+      - uses: ./.github/actions/setup-node-pnpm
+      - name: Match source maps to the verified image
+        run: |
+          test "$(git rev-parse HEAD)" = "$VERIFIED_SHA"
+          test "$(git rev-parse "v$VERSION^{commit}")" = "$VERIFIED_SHA"
+          test "$(node -p "require('./apps/web/package.json').version")" = "$VERSION"
+          VITE_BUILD_SHA="$VERIFIED_SHA" pnpm build:release
+          docker load -i verified-image/production-image.tar.gz
+          test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' smashclub:smoke)" = "$VERIFIED_SHA"
+          container="$(docker create smashclub:smoke)"
+          trap 'docker rm "$container" >/dev/null' EXIT
+          docker cp "$container:/app/web/assets" verified-image/web
+          docker cp "$container:/app/dist" verified-image/server
+          node scripts/verify-sentry-assets.mjs verified-image
+      - name: Register both projects and upload verified maps
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ashley-lamont-u5
+        run: |
+          test -n "$SENTRY_AUTH_TOKEN"
+          release="nemesis@$VERSION"
+          cli=node_modules/.bin/sentry-cli
+          "$cli" releases new -p nemesis-web -p nemesis-server --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION" "$release"
+          "$cli" releases set-commits "$release" --local
+          "$cli" sourcemaps upload -p nemesis-web --release "$release" --wait-for 120 apps/web/dist/assets
+          "$cli" sourcemaps upload -p nemesis-server --release "$release" --wait-for 120 apps/server/dist
+          "$cli" releases finalize "$release"
+
   sandbox-platforms:
     name: Verify and publish sandbox (${{ matrix.arch }})
     needs: [release, release-snapshot, publish, publish-snapshot]

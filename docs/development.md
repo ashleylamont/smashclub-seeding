@@ -291,14 +291,15 @@ Set the public project DSNs separately at runtime. `SENTRY_DSN` enables API moni
 
 Sentry receives filtered errors, selected operational messages and sampled timing data. Production samples half of traces and about 5% of frequent server-side event polls. There is no Session Replay or click recording. Keep the notice at `/privacy` in sync with the data sent. The browser regression test intercepts synthetic envelopes locally.
 
-For each published version, use an isolated clean checkout of the exact tag on Linux with the pinned package manager, plus an authenticated Sentry CLI. The release build injects matching debug IDs. Never serve the local release build or publish its directories as artifacts. Docker removes maps before assembling the runtime image. From the repository root, with `SENTRY_ORG` set to your organisation, run:
+Both projects use `nemesis@<version>`. Filter errors by `build` (the full commit SHA), `runtime` and `surface`. Browser errors include viewport size class, browser-reported connectivity and tab visibility. API errors include method, failure status and the registered tRPC procedure when available. A procedure can fail with 500 inside a batch whose overall response is 207. Raw request data, arbitrary tags and error messages stay excluded.
+
+**Publish** registers numbered GitHub releases in Sentry after the verified image and release tag exist. The job checks out the exact numbered commit with history, rebuilds the private maps and compares every script against that image. It can replace the injected debug ID only when the script then matches byte for byte. The final step links commits, uploads both sets of maps and finalizes the release. Only that step receives the repository Actions secret `SENTRY_AUTH_TOKEN` (a dedicated Sentry `org:ci` token). Keep the token and source maps out of runtime images and downloadable artifacts.
+
+If registration fails, inspect the failed **Register release and private source maps** step and retry the failed job while the verified image artifact is available. For manual recovery use a clean Linux checkout of the tag, the pinned toolchain and an authenticated Sentry CLI. Run the same checks against the published image at its verified digest before uploading. Never serve the local release build.
+
+GitOps can deploy later or skip a version. Once the production image and health check are verified, check for an existing deployment and record the actual rollout time once. Set `VERSION` to the running numeric version and `FINISHED` to its ISO 8601 timestamp.
 
 ```sh
-pnpm install --frozen-lockfile
-VITE_BUILD_SHA="$(git rev-parse HEAD)" pnpm build:release
-release="nemesis@$(node -p "require('./apps/web/package.json').version")"
-SENTRY_PROJECT=nemesis-web sentry sourcemap upload --release "$release" --wait=120 apps/web/dist/assets
-SENTRY_PROJECT=nemesis-server sentry sourcemap upload --release "$release" --wait=120 apps/server/dist
+sentry release deploys "ashley-lamont-u5/nemesis@$VERSION"
+sentry release deploy "ashley-lamont-u5/nemesis@$VERSION" production "Nemesis $VERSION" --finished "$FINISHED" --url https://nemesis.ashl.dev/
 ```
-
-Check the uploaded debug IDs against the image before promoting it. Uploading source maps is a release operator step and requires no credentials in the runtime image or the public repository.
