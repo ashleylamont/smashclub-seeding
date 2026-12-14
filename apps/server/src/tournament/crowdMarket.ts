@@ -46,8 +46,9 @@ export function crowdMarket(
       side.grossTenths += pick.wager.grossTenths;
     } else if (countFree) {
       freeBalance += side === sides[0] ? 1 : -1;
-    } else continue;
-    revision++;
+    } else if (!pick.revision) continue;
+    // A replacement can move the price without changing the number of picks.
+    revision += 1 + (pick.revision ?? 0);
   }
   // Roughly one percentage point per free vote around evens, with a
   // six-point ceiling on the total shift from free votes alone.

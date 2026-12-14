@@ -156,6 +156,7 @@ function decisionFactVersion(
   crowdFeatures: TournamentState['crowdFeatures'],
 ) {
   const kind = command.kind;
+  if (kind === 'submitCrowdPick' && command.expectedPickRevision !== undefined) return 15 as const;
   if (kind === 'submitCrowdPick' && command.publicChoice) return 14 as const;
   if (
     kind === 'configureCrowdPicks' ||
@@ -513,8 +514,16 @@ export function reduceDecision(
     ...decision.after,
     ...(command.kind === 'submitCrowdPick' && {
       crowdPicks: [
-        ...(state.crowdPicks ?? []),
+        ...(state.crowdPicks ?? []).filter(
+          (pick) =>
+            command.expectedPickRevision === undefined ||
+            pick.matchId !== command.matchId ||
+            pick.actorId !== decision.actorId,
+        ),
         {
+          ...(command.expectedPickRevision !== undefined && {
+            revision: command.expectedPickRevision + 1,
+          }),
           matchId: command.matchId,
           entrantId: command.entrantId,
           playerId: command.playerId,

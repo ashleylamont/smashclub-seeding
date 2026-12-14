@@ -473,3 +473,89 @@ for (const theme of ['light', 'dark'] as const)
         ]);
     });
   }
+
+for (const theme of ['light', 'dark']) {
+  for (const width of [390, 1440]) {
+    test(`edits an open pick with reserved points in ${theme} at ${width}px`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
+      const fixture = await mockEvent(page, { role: 'player' });
+      fixture.responses['eventOps.snapshot'] = { ...fixture.snapshot, crowdPicksRehearsal: true };
+      const player1 = { id: crypto.randomUUID(), name: names[0] };
+      const player2 = { id: crypto.randomUUID(), name: names[1] };
+      const pairing = {
+        matchId: crypto.randomUUID(),
+        player1,
+        player2,
+        status: 'open',
+        closedAt: null,
+        winnerId: null,
+        canPick: false,
+        ownPick: player1.id,
+        ownWager: { stake: 3, grossTenths: 53 } as { stake: number; grossTenths: number } | null,
+        market: { ...evenMarket, revision: 4 },
+        edit: { revision: 1, availableTenths: 30, quote: evenMarket },
+      };
+      const wallet = { availableTenths: 0 };
+      fixture.queryResponses.set('eventOps.crowdPicks.view', () => ({
+        featured: [pairing],
+        wallet,
+        tally: { correct: 0, decided: 0 },
+      }));
+      const attempts: unknown[] = [];
+      fixture.mutationResponses.set('eventOps.crowdPicks.pick', (input) => {
+        attempts.push(input);
+        pairing.ownPick = player2.id;
+        pairing.ownWager = attempts.length === 1 ? { stake: 1, grossTenths: 19 } : null;
+        pairing.edit.revision++;
+        wallet.availableTenths = pairing.ownWager ? 20 : 30;
+        return null;
+      });
+      await page.goto(`/play/${PLAN_ID}`);
+      await page.getByRole('tab', { name: 'Crowd Picks', exact: true }).click();
+      const card = page.getByRole('region', { name: 'Crowd Picks' });
+      const change = card.getByRole('button', { name: 'Change pick' });
+      await change.focus();
+      await page.keyboard.press('Enter');
+      const save = card.getByRole('button', { name: 'Save changes' });
+      await expect(save).toBeDisabled();
+      await card.getByRole('button', { name: names[1] }).click();
+      await card.getByRole('button', { name: '1 point', exact: true }).click();
+      await expect(card).toContainText('2 points available after saving');
+      await expect(card).toContainText('Get 1.9 points if correct');
+      await ready(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('.crowd-picks-anchor')
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      await page.screenshot({ path: info.outputPath('edit.png'), fullPage: true });
+      await save.click();
+      await expect(card.getByRole('status')).toContainText(`Pick saved for ${player2.name}`);
+      expect(attempts[0]).toMatchObject({
+        expectedPickRevision: 1,
+        entrantId: player2.id,
+        wager: { stake: 1, grossTenths: 19, quoteRevision: 0 },
+      });
+      await change.click();
+      await card.getByRole('button', { name: 'Free', exact: true }).click();
+      await card.getByRole('button', { name: 'Cancel', exact: true }).click();
+      expect(attempts).toHaveLength(1);
+      await change.click();
+      await card.getByRole('button', { name: 'Free', exact: true }).click();
+      await save.click();
+      await expect(card.getByText('3 points available', { exact: true })).toBeVisible();
+      expect(attempts[1]).toMatchObject({ expectedPickRevision: 2, entrantId: player2.id });
+      expect(attempts[1]).not.toHaveProperty('wager');
+      expect(fixture.unexpected).toEqual([]);
+    });
+  }
+}

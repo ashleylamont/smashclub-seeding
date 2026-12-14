@@ -264,3 +264,7 @@ Checked Event Night with 21 upcoming sets and the TO Run matches and Event setup
 ### December 14 capture folder
 
 Reviewed the capture desk with a saved highlight at 390 and 1440 pixels in both themes. The dark theme contrast check caught a low-contrast tab-only action. Switched it to the shared default button and reran the capture suite. The keyboard test uses a synthetic game feed and substitutes the native picker with a browser file system directory. It verifies local playback, file retention after removing the entry from the tab and a fallback download on denied writes. Native permission prompts remain a manual check.
+
+### December 14 open pick edits and manual capture
+
+Reviewed the Event Night edit form at 390 and 1440 pixels in both palettes, including keyboard access, long names, the revised payout, cancel and returning to a free pick. Checked the Capture desk with a synthetic game at 390 pixels in light and 1440 in dark. Swapped the two players, started with three stocks against two and tracked the next loss without a score command. The dark theme contrast check caught the Cancel control. Using the shared default button fixed it. Both suites passed including the scoped Axe checks. Real OBS hardware and compressed venue feeds remain unverified.

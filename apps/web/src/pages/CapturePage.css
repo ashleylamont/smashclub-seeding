@@ -84,10 +84,16 @@
 .capture-monitor h2 {
   margin: 0 0 var(--s1);
 }
+.capture-start {
+  align-items: end;
+}
+.capture-start,
 .capture-order {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s3);
+}
+.capture-order {
   padding-block: var(--s2);
   border-block: 1px solid var(--border);
 }

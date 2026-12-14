@@ -77,6 +77,31 @@ describe('capture reader', () => {
     expect(tick(hud(), 2).stocks).toEqual([3, 3]);
     expect(tick(blank(), 15)).toEqual({ phase: 'waiting' });
   });
+  it('tolerates two transient icon misses but still needs a clean last frame', () => {
+    const tick = run();
+    tick(hud(), 5);
+    tick(hud(3, 2), 2);
+    expect(tick(hud(), 5).stocks).toEqual([3, 3]);
+  });
+  it('can start manually without matching names or six identical icons and resets after signal loss', () => {
+    const reader = new HudReader();
+    for (let i = 0; i < 5; i++) reader.read(blank(), i * 200);
+    expect(reader.start([3, 3], 820)).toBe(false);
+    for (let i = 5; i < 11; i++) reader.read(hud(2, 1), i * 200);
+    expect(reader.start([0, 3], 2020)).toBe(false);
+    expect(reader.start([2, 1], 2020)).toBe(true);
+    expect(reader.read(hud(2, 1), 2200).stocks).toEqual([2, 1]);
+    expect(reader.start([3, 3], 2220)).toBe(false);
+    for (let i = 0; i < 3; i++) reader.read(hud(1, 1), 2400 + i * 200);
+    expect(reader.read(hud(1, 1), 3000).stocks).toEqual([1, 1]);
+    expect(reader.read(blank(), 6100).phase).toBe('waiting');
+  });
+  it('never invents losses for stock icons missing throughout manual calibration', () => {
+    const reader = new HudReader();
+    for (let i = 0; i < 5; i++) reader.read(hud(3, 1), i * 200);
+    expect(reader.start([3, 3], 810)).toBe(true);
+    for (let i = 5; i < 20; i++) expect(reader.read(hud(3, 1), i * 200).stocks).toEqual([3, 3]);
+  });
   it('holds through obscured digits, registers a burst and resets damage on loss', () => {
     const tick = run();
     const frame = hud();

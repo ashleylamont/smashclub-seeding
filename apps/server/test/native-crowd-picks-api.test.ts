@@ -470,6 +470,126 @@ describe('Crowd Picks API', () => {
     expect((await runtime.state(planId)).crowdPicks).toMatchObject([{ playerId: source!.id }]);
   });
 
+  it('replaces only the current public choice, quoting without its old stake and settling once', async () => {
+    const { planId, match, feature, command } = await setup();
+    await caller(nativeAdmin).eventOps.crowdPicks.feature(feature);
+    const third = (await runtime.state(planId)).entrants.find(
+      (e) => ![match.player1Id, match.player2Id].includes(e.playerId),
+    )!;
+    const picker = caller(await claim(third.playerId)).eventOps.crowdPicks;
+    const pick = {
+      planId,
+      matchId: match.id,
+      entrantId: match.player1Id!,
+      publicChoice: true as const,
+      requestId: crypto.randomUUID(),
+    };
+    await picker.pick(pick);
+    const stake = {
+      ...pick,
+      expectedPickRevision: 0,
+      requestId: crypto.randomUUID(),
+      wager: { stake: 3 as const, grossTenths: 53, quoteRevision: 0 },
+    };
+    await picker.pick(stake);
+    await picker.pick(stake);
+    await expect(picker.pick({ ...stake, requestId: crypto.randomUUID() })).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+    expect(await picker.view({ planId })).toMatchObject({
+      wallet: { availableTenths: 270 },
+      featured: [
+        {
+          edit: {
+            revision: 1,
+            availableTenths: 300,
+            quote: {
+              revision: 0,
+              sides: [{ returnsTenths: { 1: 19 } }, { returnsTenths: { 1: 19 } }],
+            },
+          },
+          market: { sides: [{ picks: 1, stakedTenths: 30 }, { picks: 0 }] },
+        },
+      ],
+    });
+    const swap = {
+      ...pick,
+      expectedPickRevision: 1,
+      entrantId: match.player2Id!,
+      requestId: crypto.randomUUID(),
+      wager: { stake: 1 as const, grossTenths: 19, quoteRevision: 0 },
+    };
+    await expect(
+      picker.pick({ ...swap, wager: { ...swap.wager, grossTenths: 28 } }),
+    ).rejects.toThrow('Odds changed');
+    await picker.pick(swap);
+    expect((await picker.view({ planId })).wallet).toEqual({ availableTenths: 290 });
+    const free = {
+      ...pick,
+      entrantId: match.player2Id!,
+      expectedPickRevision: 2,
+      requestId: crypto.randomUUID(),
+    };
+    await picker.pick(free);
+    await picker.pick(stake); // A delayed duplicate cannot resurrect the previous wager.
+    expect(await picker.view({ planId })).toMatchObject({
+      wallet: { availableTenths: 300 },
+      featured: [
+        {
+          ownWager: null,
+          edit: { revision: 3 },
+          market: { sides: [{ picks: 0 }, { picks: 1, stakedTenths: 0 }] },
+        },
+      ],
+    });
+    await command({
+      kind: 'score',
+      matchId: match.id,
+      expectedRevision: match.revision,
+      outcome: 'played',
+      score1: 0,
+      score2: 2,
+    });
+    await expect(
+      picker.pick({ ...pick, requestId: crypto.randomUUID(), expectedPickRevision: 3 }),
+    ).rejects.toThrow('closed');
+    expect((await picker.view({ planId })).featured[0]!.edit).toBeNull();
+    const state = await runtime.state(planId);
+    expect(state.crowdPicks).toHaveLength(1);
+    expect(settledPublicCrowdPicks(state)).toMatchObject([{ correct: true }]);
+    expect(await runtime.replay(planId)).toEqual(state);
+  });
+
+  it('allows only the original spectator to revise a free pick', async () => {
+    const { planId, match, feature } = await setup();
+    await caller(nativeAdmin).eventOps.crowdPicks.feature(feature);
+    const spectator = caller(await spectatorAccount()).eventOps.crowdPicks;
+    const pick = {
+      planId,
+      matchId: match.id,
+      entrantId: match.player1Id!,
+      publicChoice: true as const,
+      requestId: crypto.randomUUID(),
+    };
+    await spectator.pick(pick);
+    const swap = {
+      ...pick,
+      entrantId: match.player2Id!,
+      expectedPickRevision: 0,
+      requestId: crypto.randomUUID(),
+    };
+    await expect(
+      caller(await spectatorAccount()).eventOps.crowdPicks.pick(swap),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await spectator.pick(swap);
+    expect((await spectator.view({ planId })).featured[0]).toMatchObject({
+      ownPick: match.player2Id,
+      edit: { revision: 1, availableTenths: null },
+    });
+    const publicMatch = await spectator.match({ planId, matchId: match.id });
+    expect(publicMatch!.sides.map((s) => s.pickers.length)).toEqual([0, 1]);
+  });
+
   it('quotes both sides, rejects stale stakes and settles the locked returns after a correction', async () => {
     const { planId, feature, match, command } = await setup();
     const event = await runtime.state(planId);

@@ -1,0 +1,7 @@
+---
+'@smashclub/web': patch
+---
+
+**Improvement** · Change your winner or play points while Crowd Picks are open. Choose **Change pick**, check the new return and **Save changes**. Choose **Free** to release the points on a pick.
+
+If Capture desk stays on **Waiting for game**, choose **Start game manually**. Check the players, use **Swap sides** if needed, set the remaining stocks and choose **Start tracking**. The game tags can differ from the event names.

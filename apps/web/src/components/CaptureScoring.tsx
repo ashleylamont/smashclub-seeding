@@ -7,6 +7,7 @@ import type { Command, Overview } from '../pages/admin/dispatchTypes';
 import { MatchScoring } from '../pages/admin/OpsMatchScoring';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Feedback';
+import { Select, SelectItem } from './ui/Select';
 import { Switch } from './ui/Switch';
 
 type Display = NonNullable<ReturnType<typeof broadcastPlayers>>;
@@ -191,6 +192,20 @@ export function CaptureScoring({
       ) : (
         message && !skipped && !editing && <Notice tone="success">{message}</Notice>
       )}
+      {frame?.phase === 'waiting' && (
+        <ManualStart
+          display={display}
+          disabled={blocked || editing}
+          swap={swap}
+          start={(stocks) => {
+            if (!analysis.startGame(stocks)) return false;
+            setConfirmed(undefined);
+            setBaseline(undefined);
+            setFailure('');
+            return true;
+          }}
+        />
+      )}
       <MatchScoring
         match={match}
         capture={display}
@@ -201,9 +216,11 @@ export function CaptureScoring({
         {null}
       </MatchScoring>
       <div className="ui-actions">
-        <Button disabled={blocked || editing} onClick={swap}>
-          Swap sides
-        </Button>
+        {frame?.phase !== 'waiting' && (
+          <Button disabled={blocked || editing} onClick={swap}>
+            Swap sides
+          </Button>
+        )}
         {playing && live && (
           <Button
             variant={checked ? 'default' : 'primary'}
@@ -240,6 +257,75 @@ export function CaptureScoring({
           </p>
         </>
       )}
+    </>
+  );
+}
+
+function ManualStart({
+  display,
+  disabled,
+  swap,
+  start,
+}: {
+  display: Display;
+  disabled: boolean;
+  swap: () => void;
+  start: (stocks: [number, number]) => boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [counts, setCounts] = useState<[number, number]>([3, 3]);
+  const [failed, setFailed] = useState(false);
+  if (!open)
+    return (
+      <div className="ui-actions">
+        <Button variant="primary" disabled={disabled} onClick={() => setOpen(true)}>
+          Start game manually
+        </Button>
+        <Button disabled={disabled} onClick={swap}>
+          Swap sides
+        </Button>
+      </div>
+    );
+  return (
+    <>
+      <p>Match the players to the screen, then set their remaining stocks. Game tags can differ.</p>
+      <div className="capture-start">
+        {([0, 1] as const).map((side) => (
+          <label key={side} className="ui-field">
+            {side === 0 ? 'Left' : 'Right'} · {side === 0 ? display.left.name : display.right.name}
+            <Select
+              disabled={disabled}
+              value={String(counts[side])}
+              onValueChange={(value) => {
+                const next: [number, number] = [...counts];
+                next[side] = Number(value);
+                setCounts(next);
+              }}
+            >
+              {[3, 2, 1].map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {n === 1 ? '1 stock' : `${n} stocks`}
+                </SelectItem>
+              ))}
+            </Select>
+          </label>
+        ))}
+      </div>
+      {failed && (
+        <Notice tone="warning">
+          Can’t read both stock icons. Check the clean game feed and try again with both icons
+          visible.
+        </Notice>
+      )}
+      <div className="ui-actions">
+        <Button variant="primary" disabled={disabled} onClick={() => setFailed(!start(counts))}>
+          Start tracking
+        </Button>
+        <Button disabled={disabled} onClick={swap}>
+          Swap sides
+        </Button>
+        <Button onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
     </>
   );
 }

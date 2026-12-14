@@ -128,6 +128,7 @@ export const crowdPicksRouter = router({
       request.extend({
         entrantId: z.uuid(),
         wager: CrowdWager.optional(),
+        expectedPickRevision: revision.optional(),
         publicChoice: z.literal(true),
       }),
     )
@@ -150,6 +151,7 @@ export const crowdPicksRouter = router({
               input.requestId,
               {
                 kind: 'submitCrowdPick',
+                expectedPickRevision: input.expectedPickRevision,
                 matchId: input.matchId,
                 entrantId: input.entrantId,
                 playerId: null,
@@ -179,6 +181,7 @@ export const crowdPicksRouter = router({
             input.requestId,
             {
               kind: 'submitCrowdPick',
+              expectedPickRevision: input.expectedPickRevision,
               matchId: input.matchId,
               entrantId: input.entrantId,
               playerId,

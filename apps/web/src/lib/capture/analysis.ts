@@ -132,6 +132,7 @@ export function useAnalysis(
 ) {
   const [state, setState] = useState<Observation & { source?: MediaStream; pairing?: string }>({});
   const [observers] = useState(() => new Set<(reading: Observation) => void>());
+  const manual = useRef<((stocks: [number, number]) => boolean) | undefined>(undefined);
   const identity = useRef<CaptureIdentity>(undefined);
   const context = useRef({ names, liveGame });
   useEffect(() => {
@@ -162,6 +163,13 @@ export function useAnalysis(
     let game = 0;
     let active = false,
       tagOrder: Observation['tagOrder'];
+    manual.current = (stocks) => {
+      if (!reader.start(stocks)) return false;
+      tags.reset();
+      tagOrder = undefined;
+      moments = new Moments();
+      return true;
+    };
     let last = performance.now();
     function clear(error: string) {
       reader.reset();
@@ -221,6 +229,7 @@ export function useAnalysis(
       stop();
       clearInterval(watchdog);
       identity.current = undefined;
+      manual.current = undefined;
     };
   }, [stream, video, pairing, observers]);
   const result: Observation = state.source === stream && state.pairing === pairing ? state : {};
@@ -228,6 +237,7 @@ export function useAnalysis(
     ...result,
     observers,
     sourceId: stream?.id,
+    startGame: (stocks: [number, number]) => manual.current?.(stocks) ?? false,
     calibrate: () => identity.current?.calibrate(),
   };
 }

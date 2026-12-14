@@ -60,11 +60,21 @@ export class HudReader {
     this.rayPeak = 0;
   }
 
+  start(stocks: [number, number], now: number) {
+    if (this.last.phase !== 'waiting' || now - this.sampled > 600 || !this.tracker.start(stocks))
+      return false;
+    this.last = { phase: 'playing', stocks: [...stocks] };
+    this.seen = now;
+    return true;
+  }
+
   read(data: Uint8ClampedArray, now: number): CaptureReading {
     if (now < this.sampled || now - this.sampled > 3000) this.reset();
     if (now - this.sampled < 140) return this.last;
     if (now - this.sampled > 600) this.tracker.interrupted();
+    this.tracker.sample(data);
     const present = activeHud(data);
+    if (!present && this.tracker.holdsManual(data)) this.seen = now;
     if (!present && now - this.seen >= 3000 && this.last.stocks) this.reset();
     this.sampled = now;
     if (!present) {
@@ -116,6 +126,10 @@ export class CaptureReader {
   private ctx?: CanvasRenderingContext2D;
   private readonly hud = new HudReader();
   private packed?: Uint8ClampedArray;
+
+  start(stocks: [number, number]) {
+    return this.hud.start(stocks, performance.now());
+  }
 
   /** Current frame for local name matching. Never send pixels to the overlay. */
   get pixels() {

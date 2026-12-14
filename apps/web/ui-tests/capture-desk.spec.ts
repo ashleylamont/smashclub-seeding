@@ -474,3 +474,75 @@ for (const theme of ['dark', 'light'] as const)
       expect(unexpected).toEqual([]);
     });
   }
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`manual start · ${theme} · choose screen order and sync remaining stocks without tags`, async ({
+    page,
+  }, info) => {
+    const { overview, mutationResponses, unexpected } = await mockEvent(page, { role: 'admin' });
+    const match = overview.matches.find((m) => m.status === 'playing')!;
+    Object.assign(match, {
+      player1Name: 'West',
+      player2Name: 'EastWithALongTournamentAlias',
+      score1: 0,
+      score2: 0,
+    });
+    const commands: unknown[] = [];
+    mutationResponses.set('eventOps.capture', () => ({ ok: true }));
+    mutationResponses.set('eventOps.live.command', (input) => {
+      commands.push(input);
+      Object.assign(overview, {
+        broadcastSides: {
+          [match.stationId!]: {
+            matchId: match.id,
+            player1Id: match.player1Id,
+            player2Id: match.player2Id,
+            matchRevision: match.revision,
+            swapped: true,
+            revision: 1,
+          },
+        },
+      });
+      return {};
+    });
+    await mockGame(page);
+    await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
+    await page.setViewportSize({ width: theme === 'dark' ? 1440 : 390, height: 900 });
+    await page.goto(`${path}?station=${match.stationId}`);
+    await page.evaluate(() => (document.body.dataset.remaining = '2'));
+    await page.getByText('Share tab or window').click();
+    await page.getByRole('switch', { name: 'Send stats to overlay' }).click();
+    const open = page.getByRole('button', { name: 'Start game manually' });
+    await open.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Swap sides' }).click();
+    await expect(page.locator('.capture-order strong').first()).toHaveText(
+      'EastWithALongTournamentAlias',
+    );
+    await page.getByRole('combobox', { name: /Right · West/ }).click();
+    await page.getByRole('option', { name: '2 stocks' }).click();
+    await ready(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: info.outputPath('manual.png'), fullPage: true });
+    expect(
+      (await new AxeBuilder({ page }).include('.capture-desk').analyze()).violations.map((v) => [
+        v.id,
+        v.nodes.map((n) => [n.target, n.failureSummary]),
+      ]),
+    ).toEqual([]);
+    await page.getByRole('button', { name: 'Start tracking' }).click();
+    await expect(page.getByText('3 – 2 stocks')).toBeVisible();
+    await page.getByRole('button', { name: 'Confirm sides', exact: true }).click();
+    await expect(page.getByText('Sides confirmed')).toBeVisible();
+    await page.evaluate(() => (document.body.dataset.remaining = '1'));
+    await expect(page.getByText('3 – 1 stocks')).toBeVisible();
+    expect(commands).toEqual([
+      expect.objectContaining({
+        command: expect.objectContaining({ kind: 'broadcastSides', swapped: true }),
+      }),
+    ]);
+    expect(unexpected).toEqual([]);
+  });
+}
