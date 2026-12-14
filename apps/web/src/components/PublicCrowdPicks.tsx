@@ -15,7 +15,7 @@ export function CrowdMatchPickers({ sides }: { sides: PublicMatch['sides'] }) {
   return (
     <div className="crowd-supporters">
       {sides.map(({ name, pickers, legacyCount }, index) => (
-        <div className="card" key={index}>
+        <div className="crowd-supporters-side" key={index}>
           <strong>{name}</strong>
           <p>
             {pickers.length + legacyCount} {pickers.length + legacyCount === 1 ? 'pick' : 'picks'}
@@ -65,21 +65,19 @@ const outcomeLabel = {
 export function CrowdPickHistory({ picks }: { picks: PublicHistory['picks'] }) {
   return (
     <ul className="crowd-picks-history">
-      {picks.map(
-        ({ planId, matchId, eventName, eventDate, player1, player2, choice, outcome }, index) => (
-          <li key={index}>
-            <Link to="/crowd-picks/matches/$planId/$matchId" params={{ planId, matchId }}>
-              {player1} vs {player2}
-            </Link>
-            <span>
-              Picked {choice} · {outcomeLabel[outcome]}
-            </span>
-            <span className="muted">
-              {eventName} · {formatDate(eventDate)}
-            </span>
-          </li>
-        ),
-      )}
+      {picks.map(({ planId, matchId, eventName, eventDate, player1, player2, choice, outcome }) => (
+        <li key={`${planId}:${matchId}`}>
+          <Link to="/crowd-picks/matches/$planId/$matchId" params={{ planId, matchId }}>
+            {player1} vs {player2}
+          </Link>
+          <span>
+            Picked {choice} · <strong data-outcome={outcome}>{outcomeLabel[outcome]}</strong>
+          </span>
+          <span className="muted">
+            {eventName} · {formatDate(eventDate)}
+          </span>
+        </li>
+      ))}
     </ul>
   );
 }

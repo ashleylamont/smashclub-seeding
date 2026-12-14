@@ -136,6 +136,7 @@ export async function stageNativeBaseline(
     const poolId = (division: string, index: number) =>
       stableId(`${planId}:pool:${division}:${index}`);
     const baseline = Baseline.parse({
+      ...(!importing && { crowdRules: 'boosts' }),
       version: 1,
       planId,
       name: plan.name,

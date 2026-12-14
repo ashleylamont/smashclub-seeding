@@ -81,7 +81,7 @@ Display setup is reviewed in both themes at 390px and 1440px. The fixture exerci
 
 ## Crowd Picks
 
-The browser fixtures exercise the leaderboard, profile summary and signed-in public visibility switch. Review the board and profile at 390px and 1440px in both themes with long aliases and keyboard navigation. Check that the standings fit without horizontal scrolling and that the profile keeps its rating and Crowd Picks records visually distinct. Broadcast and Event Night fixtures exercise the organiser controls, public crowd totals, free picks, the optional one-point stake, both quoted returns, own-set feedback and the official result state.
+The browser fixtures exercise the leaderboard, profile summary and signed-in public visibility switch. Review the board and profile at 390px and 1440px in both themes with long aliases and keyboard navigation. Check that the standings fit without horizontal scrolling and that the profile keeps its rating and Crowd Picks records visually distinct. Broadcast and Event Night fixtures exercise the organiser controls, public crowd totals, standard and boosted picks, earlier point rules, own-set feedback and the official result state.
 
 ## OBS intermission progress (#83)
 
@@ -280,3 +280,9 @@ Reviewed the active buffer, manual replay action and timestamp export at 390px l
 Checked the paused and expanded stock editor states at 390px light and 1440px dark. A simulated pause hid both HUDs for over three seconds after a 3–2 start. The same fighters and confirmed order returned, and the next loss moved to 3–1. Saving stocks sent no scoring request. A separate reader test covers the photographed 1–3 restart.
 
 Inspected the 1920 × 1080 remote-finish fixture. The winning second player and 2–1 score remain readable over the dimmed results grid with the QR clear. The test confirms the card stays on air past the camera shot, expires and does not replay on refresh. The capture suite passed all 19 browser cases including the separate settled-picks presentation.
+
+### Event points and picking a full round
+
+Reviewed Event Night with 21 open matches at 390 and 1440 pixels in both themes. Checked expanded standings and forecast, long aliases, per-side standard and boosted scores, progress towards the next boost and the signed-in player’s rank. The Impeccable pass moved the matchup ahead of the boost meter, aligned opening and live chances in a table, and separated the event score from the club leaderboard. Checked the expanded how-to guide, linked profile history and public match sides. On desktop the open list sits beside the picker. On phones the picker comes first.
+
+The browser fixtures check keyboard selection, switching matches with a boost selected, removing the last saved boost, interruption and retry, overflow and Axe. The older event fixture still covers point edits. The club leaderboard uses rolling accuracy across events.

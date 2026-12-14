@@ -1,3 +1,4 @@
+import { stageLegacyPicks } from './helpers/legacyPicks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import { playerClaims, players, user, type Db } from '@smashclub/db';
@@ -41,8 +42,9 @@ describe('Crowd Picks API', () => {
     });
   }
 
-  async function setup() {
+  async function setup(legacy = false) {
     const planId = await seedNativeDraft(db);
+    if (legacy) await stageLegacyPicks(db, planId);
     await runtime.lock(nativeAdmin, planId);
     const stationId = crypto.randomUUID();
     const desk = caller(nativeAdmin).eventOps.live;
@@ -470,8 +472,88 @@ describe('Crowd Picks API', () => {
     expect((await runtime.state(planId)).crowdPicks).toMatchObject([{ playerId: source!.id }]);
   });
 
-  it('replaces only the current public choice, quoting without its old stake and settling once', async () => {
+  it('scores boosts once, credits play and follows edits, corrections and voids', async () => {
     const { planId, match, feature, command } = await setup();
+    await caller(nativeAdmin).eventOps.crowdPicks.feature(feature);
+    const others = (await runtime.state(planId)).entrants.filter(
+      (e) => ![match.player1Id, match.player2Id].includes(e.playerId),
+    );
+    const player = caller(await claim(match.player1Id!)).eventOps.crowdPicks;
+    const a = caller(await claim(others[0]!.playerId)).eventOps.crowdPicks;
+    const b = caller(await claim(others[1]!.playerId)).eventOps.crowdPicks;
+    const pick = {
+      planId,
+      matchId: match.id,
+      entrantId: match.player1Id!,
+      publicChoice: true as const,
+      requestId: crypto.randomUUID(),
+    };
+    const boosted = { ...pick, boost: true as const };
+    await expect(
+      caller(await spectatorAccount()).eventOps.crowdPicks.pick(boosted),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      a.pick({ ...pick, wager: { stake: 1, quoteRevision: 0, grossTenths: 19 } }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await a.pick(boosted);
+    await a.pick(boosted);
+    expect(await a.view({ planId })).toMatchObject({
+      wallet: null,
+      boosts: { available: 2, used: 1, score: 0 },
+      featured: [{ ownBoost: true, values: [1, 1] }],
+      pointsBoard: [],
+    });
+    await a.pick({ ...pick, expectedPickRevision: 0, requestId: crypto.randomUUID() });
+    expect((await a.view({ planId })).boosts?.available).toBe(3);
+    await a.pick({ ...boosted, expectedPickRevision: 1, requestId: crypto.randomUUID() });
+    await b.pick({ ...pick, requestId: crypto.randomUUID() });
+    const score = {
+      kind: 'score' as const,
+      matchId: match.id,
+      expectedRevision: match.revision,
+      outcome: 'played' as const,
+      score1: 2,
+      score2: 0,
+    };
+    await command(score);
+    expect(await a.view({ planId })).toMatchObject({
+      boosts: { score: 2, played: 0, available: 2, untilNext: 3 },
+      pointsBoard: [
+        { rank: 1, own: true, score: 2 },
+        { rank: 2, own: false, score: 1 },
+      ],
+    });
+    expect((await b.view({ planId })).boosts?.untilNext).toBe(2);
+    expect((await player.view({ planId })).boosts).toMatchObject({
+      score: 0,
+      played: 1,
+      available: 4,
+    });
+    await command({ ...score, expectedRevision: score.expectedRevision + 1, score1: 0, score2: 2 });
+    expect(await a.view({ planId })).toMatchObject({
+      boosts: { score: 0, available: 2 },
+      pointsBoard: [
+        { rank: 1, score: 0 },
+        { rank: 1, score: 0 },
+      ],
+    });
+    await command({
+      ...score,
+      expectedRevision: score.expectedRevision + 2,
+      outcome: 'forfeit',
+      winnerId: match.player1Id!,
+      score1: null,
+      score2: null,
+    });
+    expect(await a.view({ planId })).toMatchObject({
+      boosts: { score: 0, available: 3 },
+      pointsBoard: [],
+    });
+    expect((await player.view({ planId })).boosts?.available).toBe(3);
+  });
+
+  it('replaces only the current public choice, quoting without its old stake and settling once', async () => {
+    const { planId, match, feature, command } = await setup(true);
     await caller(nativeAdmin).eventOps.crowdPicks.feature(feature);
     const third = (await runtime.state(planId)).entrants.find(
       (e) => ![match.player1Id, match.player2Id].includes(e.playerId),
@@ -521,7 +603,7 @@ describe('Crowd Picks API', () => {
     };
     await expect(
       picker.pick({ ...swap, wager: { ...swap.wager, grossTenths: 28 } }),
-    ).rejects.toThrow('Odds changed');
+    ).rejects.toThrow('Forecast changed');
     await picker.pick(swap);
     expect((await picker.view({ planId })).wallet).toEqual({ availableTenths: 290 });
     const free = {
@@ -591,7 +673,7 @@ describe('Crowd Picks API', () => {
   });
 
   it('quotes both sides, rejects stale stakes and settles the locked returns after a correction', async () => {
-    const { planId, feature, match, command } = await setup();
+    const { planId, feature, match, command } = await setup(true);
     const event = await runtime.state(planId);
     const spectators = event.entrants
       .filter(({ playerId }) => playerId !== match.player1Id && playerId !== match.player2Id)
@@ -618,6 +700,8 @@ describe('Crowd Picks API', () => {
     await a!.pick(first);
     await a!.pick(first);
     const active = await b!.view({ planId });
+    expect(active.pointsBoard).toEqual([]);
+    expect((await a!.view({ planId })).points).toMatchObject({ netTenths: 0, pendingTenths: 10 });
     const market = active.featured[0]!.market;
     expect(market).toMatchObject({
       revision: 1,
@@ -629,7 +713,7 @@ describe('Crowd Picks API', () => {
     expect(JSON.stringify(active)).not.toContain(spectators[0]!.playerId);
     await expect(b!.pick({ ...first, requestId: crypto.randomUUID() })).rejects.toMatchObject({
       code: 'CONFLICT',
-      message: 'Odds changed. Review the new return and pick again.',
+      message: 'Forecast changed. Review the points and pick again.',
     });
     const gross = market.sides[1].returnsTenths[3]!;
     await b!.pick({
@@ -651,7 +735,17 @@ describe('Crowd Picks API', () => {
       score1: 2,
       score2: 1,
     });
-    expect((await a!.view({ planId })).wallet).toEqual({ availableTenths: 309 });
+    const settled = await a!.view({ planId });
+    expect(settled.wallet).toEqual({ availableTenths: 309 });
+    expect(settled.points).toMatchObject({ netTenths: 9, pendingTenths: 0 });
+    expect(settled.pointsBoard).toEqual(
+      spectators.map(({ playerId }, i) => ({
+        playerId,
+        name: expect.any(String),
+        rank: i + 1,
+        own: i === 0,
+      })),
+    );
     expect((await b!.view({ planId })).wallet).toEqual({ availableTenths: 270 });
     await command({
       kind: 'score',
@@ -662,7 +756,11 @@ describe('Crowd Picks API', () => {
       score2: 2,
     });
     expect((await a!.view({ planId })).wallet).toEqual({ availableTenths: 290 });
-    expect((await b!.view({ planId })).wallet).toEqual({ availableTenths: 270 + gross });
+    const corrected = await b!.view({ planId });
+    expect(corrected.wallet).toEqual({ availableTenths: 270 + gross });
+    expect(corrected.pointsBoard.map((row) => row.playerId)).toEqual(
+      spectators.map((s) => s.playerId).reverse(),
+    );
     await command({
       kind: 'score',
       matchId: match.id,
@@ -674,6 +772,7 @@ describe('Crowd Picks API', () => {
     });
     expect((await a!.view({ planId })).wallet).toEqual({ availableTenths: 300 });
     expect((await b!.view({ planId })).wallet).toEqual({ availableTenths: 300 });
+    expect((await a!.view({ planId })).pointsBoard).toEqual([]);
     const played = event.matches
       .filter(
         (row) =>
@@ -690,7 +789,10 @@ describe('Crowd Picks API', () => {
         score1: 2,
         score2: 0,
       });
-      expect((await a!.view({ planId })).wallet).toEqual({ availableTenths: 330 });
+      expect(await a!.view({ planId })).toMatchObject({
+        points: { availableTenths: 330, bonusTenths: 30, netTenths: 0 },
+        pointsBoard: [],
+      });
     }
     expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
   });

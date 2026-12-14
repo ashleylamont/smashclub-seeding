@@ -35,3 +35,11 @@ Nemesis runs club tournaments and uses their results to publish rankings and pre
 **Finalization** — The organiser’s decision to seal a native event’s results for publication to club history. Eligible played **sets** then contribute to ratings.
 
 **Result revision** — A sealed version of a native event’s results. A reviewed correction creates a new revision that supersedes the previous one for history and ratings.
+
+### Crowd Picks
+
+**Crowd Pick** — A signed-in spectator’s prediction of a set winner. A player can pick other sets while competing.
+
+**Opening forecast** — The win chances saved when picks open for a set. Later picks adjust the live forecast while the opening forecast stays fixed.
+
+**Boost** — A single-use multiplier that doubles the event points for one correct Crowd Pick. It has no effect on club accuracy or tournament results.

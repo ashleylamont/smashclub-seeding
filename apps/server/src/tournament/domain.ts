@@ -156,6 +156,7 @@ function decisionFactVersion(
   crowdFeatures: TournamentState['crowdFeatures'],
 ) {
   const kind = command.kind;
+  if (kind === 'submitCrowdPick' && command.boost) return 16 as const;
   if (kind === 'submitCrowdPick' && command.expectedPickRevision !== undefined) return 15 as const;
   if (kind === 'submitCrowdPick' && command.publicChoice) return 14 as const;
   if (
@@ -529,6 +530,7 @@ export function reduceDecision(
           playerId: command.playerId,
           actorId: decision.actorId,
           ...(command.publicChoice && { publicChoice: true as const }),
+          ...(command.boost && { boost: command.boost }),
           ...(command.wager && { wager: command.wager }),
         },
       ],

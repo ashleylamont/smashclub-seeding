@@ -5,8 +5,9 @@ import { z } from 'zod';
 import { crowdPicksEnabled } from '../env';
 import { historicalPlayerIds, lockPlayerRows, playerIdResolver } from '../identity/playerIds';
 import { withAutomaticPicks, crowdPicksView } from '../tournament/crowdPicks';
+import { eventPointsBoard } from '../tournament/crowdPoints';
 import { nativeEvent } from '../tournament/api';
-import { publicMatchPicks } from '../tournament/publicCrowdPicks';
+import { publicMatchPicks, publicIdentities } from '../tournament/publicCrowdPicks';
 import { crowdForecast } from '../tournament/crowdForecast';
 import { CrowdWager } from '../tournament/schemas';
 import { requireOperator } from './access';
@@ -71,12 +72,19 @@ export const crowdPicksRouter = router({
     const pickerIds = claim
       ? equivalentPlayerIds(profiles, canonical, canonical(claim.playerId))
       : [];
-    return crowdPicksView(
-      withAutomaticPicks(state),
-      ctx.user.id,
-      new Set(pickerIds),
-      publicEntrantNames(profiles, state.entrants),
+    const event = withAutomaticPicks(state);
+    const ids = new Set(pickerIds);
+    const { identity } = await publicIdentities(
+      ctx.db,
+      profiles,
+      (event.crowdPicks ?? []).filter(
+        (p) => p.publicChoice && p.playerId && (event.baseline?.crowdRules === 'boosts' || p.wager),
+      ),
     );
+    return {
+      pointsBoard: eventPointsBoard(event, identity, ids),
+      ...crowdPicksView(event, ctx.user.id, ids, publicEntrantNames(profiles, state.entrants)),
+    };
   }),
   configure: authedProcedure
     .input(plan.extend({ requestId: request.shape.requestId, enabled: z.boolean() }))
@@ -127,6 +135,7 @@ export const crowdPicksRouter = router({
     .input(
       request.extend({
         entrantId: z.uuid(),
+        boost: z.literal(true).optional(),
         wager: CrowdWager.optional(),
         expectedPickRevision: revision.optional(),
         publicChoice: z.literal(true),
@@ -140,10 +149,10 @@ export const crowdPicksRouter = router({
         ctx.db.transaction(async (tx) => {
           const claim = await approvedClaim(tx, ctx.user.id);
           if (!claim) {
-            if (input.wager)
+            if (input.wager || input.boost)
               throw new TRPCError({
                 code: 'FORBIDDEN',
-                message: 'Link a verified player profile to stake points.',
+                message: 'Link a verified player profile to use boosts or points.',
               });
             await runtime.command(
               ctx.user,
@@ -186,6 +195,7 @@ export const crowdPicksRouter = router({
               entrantId: input.entrantId,
               playerId,
               publicChoice: input.publicChoice,
+              boost: input.boost,
               wager: input.wager,
             },
             hash(input),
