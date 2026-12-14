@@ -1,3 +1,4 @@
+/// <reference lib="dom.asynciterable" />
 import { expect, test, type Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 import { mockEvent, PLAN_ID, ready } from './fixtures';
@@ -387,3 +388,89 @@ test('switching overlay presentation uses the latest event revision, independent
   expect(requests).toHaveLength(3);
   expect(unexpected).toEqual([]);
 });
+
+for (const theme of ['dark', 'light'] as const)
+  for (const width of [390, 1440]) {
+    test(`device highlight folder · ${theme} · ${width}`, async ({ page }, info) => {
+      const { overview, unexpected } = await mockEvent(page, { role: 'admin' });
+      const match = overview.matches.find((m) => m.status === 'playing')!;
+      await mockGame(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: theme });
+      // Exercise real browser file and video APIs. Only the OS chooser is substituted.
+      await page.addInitScript(() => {
+        Object.assign(window, {
+          showDirectoryPicker: async ({ mode }: { mode: string }) => {
+            if (mode !== 'readwrite') throw Error('Expected write access');
+            if (document.body.dataset.deny)
+              return {
+                name: 'Read only',
+                getFileHandle: async () => {
+                  throw new DOMException('Access revoked', 'NotAllowedError');
+                },
+              };
+            const root = await navigator.storage.getDirectory();
+            return root.getDirectoryHandle('Club highlights', { create: true });
+          },
+        });
+      });
+      await page.goto(`${path}?station=${match.stationId}`);
+      await page.getByText('Share tab or window').click();
+      await expect(page.getByText('3 – 3 stocks')).toBeVisible({ timeout: 10000 });
+      const region = page.getByRole('region', { name: 'Local recording' });
+      const action = (name: string) => region.getByRole('button', { name, exact: true });
+      await action('Choose folder').press('Enter');
+      await expect(region.getByText(/Save clips to Club highlights/)).toBeVisible();
+      await action('Start recording').click();
+      await page.evaluate(() => {
+        document.body.dataset.remaining = '2';
+      });
+      await expect(region.getByText(/Clip marked/)).toBeVisible({ timeout: 10000 });
+      await action('Stop recording').click();
+      await expect(region.getByText(/Saved clip to Club highlights/)).toBeVisible();
+      await ready(page);
+      await region.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: info.outputPath('clip-folder.png'), fullPage: true });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(
+        (await new AxeBuilder({ page }).include('.capture-recording').analyze()).violations,
+      ).toEqual([]);
+      await action('Review').click();
+      await expect
+        .poll(() =>
+          page.locator('.capture-review video').evaluate((v) => (v as HTMLVideoElement).videoWidth),
+        )
+        .toBe(1920);
+      await page.keyboard.press('Escape');
+      await action('Remove from tab').click();
+      await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+      await expect(action('Review')).toHaveCount(0);
+      const saved = await page.evaluate(async () => {
+        const root = await navigator.storage.getDirectory();
+        const dir = await root.getDirectoryHandle('Club highlights');
+        const files = [];
+        for await (const entry of dir.values()) {
+          if (entry.kind === 'file') {
+            const handle = await dir.getFileHandle(entry.name);
+            files.push((await handle.getFile()).size);
+          }
+        }
+        return files;
+      });
+      expect(saved).toHaveLength(1);
+      expect(saved[0]).toBeGreaterThan(0);
+      await page.evaluate(() => {
+        document.body.dataset.deny = 'yes';
+      });
+      await action('Change folder').click();
+      await expect(region.getByText(/Save clips to Read only/)).toBeVisible();
+      await action('Start recording').click();
+      await action('Keep clip').click();
+      await expect(region.getByText('Recording 00:01')).toBeVisible();
+      await action('Stop recording').click();
+      await expect(region.getByText(/Couldn’t save a clip/)).toBeVisible();
+      await expect(action('Download')).toBeEnabled();
+      await action('Use tab only').click();
+      expect(unexpected).toEqual([]);
+    });
+  }

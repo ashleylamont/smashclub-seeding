@@ -11,6 +11,7 @@ import {
   type ClipCue,
   type RecordingMode,
 } from '../lib/capture/recording';
+import { canChooseFolder, chooseClipFolder, writeClip } from '../lib/capture/clipFolder';
 import { downloadBlob } from '../lib/shareCard';
 import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';
@@ -19,6 +20,8 @@ import { Select, SelectItem } from './ui/Select';
 import { Switch } from './ui/Switch';
 import { Notice } from './ui/Feedback';
 import './CaptureRecording.css';
+
+type Recording = CaptureClip & { savedTo?: string };
 
 interface Props {
   stream: MediaStream | null;
@@ -44,13 +47,19 @@ function RecordingClock() {
 export function CaptureRecording({ stream, label, moment }: Props) {
   const [mode, setMode] = useState<RecordingMode>('clips');
   const [automatic, setAutomatic] = useState(true);
-  const [clips, setClips] = useState<CaptureClip[]>([]);
+  const [clips, setClips] = useState<Recording[]>([]);
+  const [folder, setFolder] = useState<FileSystemDirectoryHandle>();
+  const [choosing, setChoosing] = useState(false);
+  const [pending, setPending] = useState(0);
+  const [folderError, setFolderError] = useState('');
+  const target = mode === 'clips' ? folder : undefined;
+  const unsaved = clips.filter((c) => !c.savedTo);
   const [status, setStatus] = useState<'idle' | 'recording' | 'stopping'>('idle');
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string>();
   const session = useRef<ReturnType<typeof startRecording> | undefined>(undefined);
   const confirm = useConfirmation();
-  const available = capacity - clips.reduce((total, clip) => total + clip.video.size, 0);
+  const available = capacity - unsaved.reduce((total, clip) => total + clip.video.size, 0);
   const supported = typeof MediaRecorder !== 'undefined';
   const busy = status !== 'idle';
   const last = useRef<string | undefined>(undefined);
@@ -69,13 +78,43 @@ export function CaptureRecording({ stream, label, moment }: Props) {
       if (notice) setMessage(notice);
     }
   }, [automatic, moment]);
-  const protect = busy || clips.length > 0;
+  const protect = busy || pending > 0 || unsaved.length > 0;
   useEffect(() => {
     if (!protect) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [protect]);
+
+  async function chooseFolder() {
+    setChoosing(true);
+    try {
+      setFolder(await chooseClipFolder());
+      setFolderError('');
+    } catch (err) {
+      if (!(err instanceof DOMException && err.name === 'AbortError'))
+        setFolderError('Cannot use that folder. Choose a writable folder on this device.');
+    } finally {
+      setChoosing(false);
+    }
+  }
+
+  async function saveHighlight(clip: CaptureClip, destination: FileSystemDirectoryHandle) {
+    setPending((n) => n + 1);
+    try {
+      const video = await writeClip(destination, clip.video, clip.startedAt);
+      session.current?.release(clip.video.size);
+      setClips((old) => [{ ...clip, video, savedTo: destination.name }, ...old]);
+      setMessage(`Saved clip to ${destination.name}.`);
+    } catch {
+      setClips((old) => [clip, ...old]);
+      setFolderError(
+        'Couldn’t save a clip to disk. It’s still in this tab. Download it before leaving.',
+      );
+    } finally {
+      setPending((n) => n - 1);
+    }
+  }
 
   function begin() {
     if (!stream || busy) return;
@@ -91,6 +130,10 @@ export function CaptureRecording({ stream, label, moment }: Props) {
       available,
       save: (clip) => {
         count++;
+        if (target) {
+          void saveHighlight(clip, target);
+          return;
+        }
         setClips((old) => [clip, ...old]);
         setMessage('Recording ready to review.');
       },
@@ -98,13 +141,11 @@ export function CaptureRecording({ stream, label, moment }: Props) {
         session.current = undefined;
         setStatus('idle');
         setError(reason);
-        setMessage(
-          reason
-            ? ''
-            : count
-              ? 'Recording ready to review.'
-              : 'No moments marked, so no clips were kept.',
-        );
+        if (reason || (target && count)) setMessage('');
+        else
+          setMessage(
+            count ? 'Recording ready to review.' : 'No moments marked, so no clips were kept.',
+          );
       },
     });
   }
@@ -153,11 +194,40 @@ export function CaptureRecording({ stream, label, moment }: Props) {
                 </Button>
               </>
             ) : (
-              <Button disabled={!stream || available < minimumSpace} onClick={begin}>
+              <Button
+                disabled={!stream || choosing || pending > 0 || available < minimumSpace}
+                onClick={begin}
+              >
                 Start recording
               </Button>
             )}
           </div>
+          {mode === 'clips' && canChooseFolder() && (
+            <div className="ui-actions">
+              <Button
+                disabled={busy || choosing || pending > 0}
+                onClick={() => void chooseFolder()}
+              >
+                {folder ? 'Change folder' : 'Choose folder'}
+              </Button>
+              {folder && (
+                <Button
+                  disabled={busy || pending > 0 || choosing}
+                  onClick={() => {
+                    setFolder(undefined);
+                    setFolderError('');
+                  }}
+                >
+                  Use tab only
+                </Button>
+              )}
+              <span className="muted">
+                {folder
+                  ? `Save clips to ${folder.name} on this device`
+                  : 'Save videos directly to this device'}
+              </span>
+            </div>
+          )}
           <p className="muted">
             {!stream
               ? 'Connect a game feed to record.'
@@ -167,7 +237,9 @@ export function CaptureRecording({ stream, label, moment }: Props) {
             {mode === 'clips'
               ? 'Saves 18-second clips around marked moments.'
               : 'Records until stopped or this tab fills up.'}{' '}
-            Recordings stay in this tab (256 MB). Download before leaving.
+            {target
+              ? 'Download edited notes separately.'
+              : 'Recordings stay in this tab (256 MB). Download before leaving.'}
           </p>
         </>
       )}
@@ -176,8 +248,9 @@ export function CaptureRecording({ stream, label, moment }: Props) {
       ) : (
         error && <Notice tone="warning">{error}</Notice>
       )}
+      {folderError && <Notice tone="warning">{folderError}</Notice>}
       <span className="capture-rec-status" role="status">
-        {message}
+        {pending ? 'Saving to folder…' : message}
       </span>
       {clips.length > 0 && (
         <ul>
@@ -187,7 +260,7 @@ export function CaptureRecording({ stream, label, moment }: Props) {
               clip={clip}
               remove={async () => {
                 if (await confirm('Remove this recording and its notes from this tab?')) {
-                  session.current?.release(clip.video.size);
+                  if (!clip.savedTo) session.current?.release(clip.video.size);
                   setClips((old) => old.filter((item) => item !== clip));
                   setMessage('');
                   setError(undefined);
@@ -201,7 +274,7 @@ export function CaptureRecording({ stream, label, moment }: Props) {
   );
 }
 
-function RecordingRow({ clip, remove }: { clip: CaptureClip; remove: () => void }) {
+function RecordingRow({ clip, remove }: { clip: Recording; remove: () => void }) {
   const [open, setOpen] = useState(false);
   const [cues, setCues] = useState(clip.cues);
   const date = new Date(clip.startedAt);
@@ -214,6 +287,7 @@ function RecordingRow({ clip, remove }: { clip: CaptureClip; remove: () => void 
         <strong>{cues[0]?.text || clip.label}</strong>
         <div className="muted">
           <time dateTime={date.toISOString()}>{date.toLocaleTimeString()}</time> ·{' '}
+          {clip.savedTo ? `Saved to ${clip.savedTo} · ` : 'In tab · '}
           {elapsed(clip.duration)} ·{' '}
           {clip.video.size < 1024 ** 2
             ? `${Math.ceil(clip.video.size / 1024)} KB`
@@ -243,7 +317,7 @@ function RecordingRow({ clip, remove }: { clip: CaptureClip; remove: () => void 
           )}
         </Dialog>
         <Button onClick={saveVideo}>Download</Button>
-        <Button onClick={remove}>Remove</Button>
+        <Button onClick={remove}>{clip.savedTo ? 'Remove from tab' : 'Remove'}</Button>
       </div>
     </li>
   );

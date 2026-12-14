@@ -31,6 +31,13 @@ With OBS connected, you can enable **Save wins** if the Replay Buffer is running
 
 ## Recording and recovery
 
-Choose **Highlights** or **Full set**, then **Start recording**. Highlights use overlapping 18-second windows and two encoders. Try Full set if recording affects gameplay capture. Edit marker text in **Review** and download the video, captions or JSON notes before leaving the page. The 256 MiB recording budget is local to the tab. Use the OBS Replay Buffer for full-quality clips when the input is an OBS preview.
+To save highlights on the computer running Capture desk, open **Local recording** and select **Highlights**.
+
+1. Click **Choose folder**, choose a writable folder on this device and grant write access. If the button is missing, use a desktop browser with folder access or download clips individually.
+2. Leave **Auto-save highlights** on and click **Start recording**. **Keep clip** also saves a manual highlight. Highlights use overlapping 18-second windows and two encoders.
+3. Wait for the saved status before closing the tab. Open **Review** to play the video from disk. **Remove from tab** leaves the file intact. Download any edited captions or JSON notes separately.
+4. Stop recording to change the destination or select **Use tab only**. Choose the folder again after reloading the page.
+
+Disk saves release the clip’s share of the 256 MiB tab budget. If a write fails, download that clip from the tab before leaving. **Full set** and recordings without a folder stay in the tab until downloaded. Try **Full set** if the two encoders affect gameplay capture. Use the OBS Replay Buffer for full-quality clips when the input is an OBS preview.
 
 Video, tag templates and the OBS password stay on the operator machine. The desk sends game observations and fighter slugs to the published station. The overlay drops missing telemetry after 3.5 seconds and keeps the normal scoreboard. If the feed fails, turn off stats or stop capture and score manually. Reconnect before the next game, check the sides and re-enable counting if wanted.
