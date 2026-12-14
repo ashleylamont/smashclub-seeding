@@ -27,7 +27,7 @@ For a published Nemesis singles event using shared dispatch, open **Broadcast** 
 
 Spectators with verified player profiles can pick in **Event Night**. Each event starts with 30 play points. A recorded played set earns three more once per event. Free picks are always available. An accepted stake keeps the return shown when it was placed, including the stake itself.
 
-Spectators can enable **Show my Crowd Picks stats publicly** on the **Crowd Picks leaderboard**. The leaderboard ranks opted-in spectators once they have eight settled picks and uses up to their latest 12. Their profile shows recent accuracy and a rank when eligible. Individual picks and point balances are private.
+The **Crowd Picks leaderboard** ranks players with a linked profile as soon as their first public pick settles. It uses their latest 12 settled picks and gives short streaks less weight. Profiles show the rank and actual correct pick count. Unresolved and void picks do not count. Picks are public under a player name or spectator alias. Point balances stay private.
 
 ### Create pool finals
 

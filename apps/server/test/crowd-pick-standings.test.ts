@@ -189,8 +189,12 @@ describe('public Crowd Picks standings', () => {
       name: 'Wingnut',
       picks: [{ matchId: played.id, outcome: 'pending' }],
     });
+    expect((await publicClient.crowdStandings.leaderboard()).entries).toEqual([]);
     await played.settle();
-    expect(await profile()).toEqual({ correct: 1, decided: 1, rank: null });
+    expect((await publicClient.crowdStandings.leaderboard()).entries).toEqual([
+      { playerId: owner.profile, name: 'Wingnut', correct: 1, decided: 1, rank: 1 },
+    ]);
+    expect(await profile()).toEqual({ correct: 1, decided: 1, rank: 1 });
     expect((await history())!.picks[0]?.outcome).toBe('correct');
 
     const unplayed = await feature();
@@ -198,12 +202,12 @@ describe('public Crowd Picks standings', () => {
     await unplayed.forfeit();
     await played.revise();
     expect((await history())!.picks.map((pick) => pick.outcome)).toEqual(['void', 'missed']);
-    expect(await profile()).toEqual({ correct: 0, decided: 1, rank: null });
+    expect(await profile()).toEqual({ correct: 0, decided: 1, rank: 1 });
     await publish(false);
     expect(await history()).toBeNull();
     await expect(roster(played.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await publish(true);
-    expect(await profile()).toEqual({ correct: 0, decided: 1, rank: null });
+    expect(await profile()).toEqual({ correct: 0, decided: 1, rank: 1 });
 
     await db.delete(crowdPickPlans);
     expect(await history()).toBeNull();
@@ -224,7 +228,7 @@ describe('public Crowd Picks standings', () => {
     await expect(roster(played.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
-  it('ranks at least eight decided picks, uses the last twelve, and shares ranks for tied scores', async () => {
+  it('ranks from one settled pick, uses the last twelve, and shares ranks for tied scores', async () => {
     const { feature } = await setup();
     const first = await claim('Ace');
     const second = await claim('Bee');
@@ -241,7 +245,7 @@ describe('public Crowd Picks standings', () => {
     const anon = caller();
     expect(await anon.crowdStandings.leaderboard()).toEqual({
       enabled: true,
-      minimum: 8,
+      minimum: 1,
       window: 12,
       entries: [
         { playerId: first.profile, name: 'Ace', correct: 12, decided: 12, rank: 1 },
