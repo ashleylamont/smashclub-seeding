@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Disclosure } from './ui/Disclosure';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Feedback';
 import { Select, SelectItem } from './ui/Select';
@@ -169,6 +170,11 @@ export function CaptureSource({
             <Button pending={busy} variant="primary" onClick={() => void start()}>
               {mode === 'device' ? 'Start video input' : 'Share tab or window'}
             </Button>
+          )}
+          {stream && mode !== 'file' && (
+            <Disclosure key={stream.id} title="OBS scenes and replays">
+              <ObsInput phase={phase} winId={winId} />
+            </Disclosure>
           )}
           {error && <Notice tone="danger">{error}</Notice>}
         </>

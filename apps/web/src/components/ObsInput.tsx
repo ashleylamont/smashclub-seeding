@@ -10,7 +10,8 @@ import { Switch } from './ui/Switch';
 import './ObsInput.css';
 
 interface Props {
-  onStream: (stream: MediaStream | null) => void;
+  // Omit when a local capture track owns the video and OBS only directs scenes.
+  onStream?: (stream: MediaStream | null) => void;
   winId?: string;
   phase?: string;
 }
@@ -57,6 +58,7 @@ function Choice({
 }
 
 export function ObsInput({ onStream, winId, phase }: Props) {
+  const controlsOnly = !onStream;
   const socket = useRef<ObsSocket | null>(null);
   const director = useRef<ObsDirector | null>(null);
   const stopFeed = useRef<(() => void) | null>(null);
@@ -77,7 +79,7 @@ export function ObsInput({ onStream, winId, phase }: Props) {
 
   function stop() {
     stopFeed.current?.();
-    if (stopFeed.current) notify.current(null);
+    if (stopFeed.current) notify.current?.(null);
     stopFeed.current = null;
     const old = director.current;
     director.current = null;
@@ -124,13 +126,13 @@ export function ObsInput({ onStream, winId, phase }: Props) {
     try {
       await obs.connected;
       const [inputs, sceneList] = await Promise.all([
-        obs.request('GetInputList'),
+        controlsOnly ? { inputs: [] } : obs.request('GetInputList'),
         obs.request('GetSceneList'),
       ]);
       if (socket.current !== obs) return;
       const sources = inputs.inputs.map((s) => s.inputName);
       const scenes = sceneList.scenes.map((s) => s.sceneName);
-      if (!sources.length || !scenes.length) {
+      if ((!controlsOnly && !sources.length) || !scenes.length) {
         disconnect('Add a game capture source and gameplay scene to OBS, then reconnect.');
         return;
       }
@@ -153,31 +155,46 @@ export function ObsInput({ onStream, winId, phase }: Props) {
 
   function start() {
     const obs = socket.current;
-    if (!obs || !setup || stopFeed.current) return;
+    if (!obs || !setup || stopFeed.current || director.current) return;
     const { game, source, reaction, split } = setup;
     setError('');
     setReady(false);
     setCapturing(true);
+    const direct = () => {
+      try {
+        localStorage.setItem(
+          choicesKey,
+          JSON.stringify({
+            game,
+            source: controlsOnly ? savedChoices().source : source,
+            reaction,
+            split,
+          }),
+        );
+      } catch {
+        /* Private browsing may disable storage. */
+      }
+      const current = new ObsDirector(
+        obs,
+        { game, reaction: scene || undefined, replay },
+        winId,
+        (message) => {
+          if (director.current === current) setError(message);
+        },
+      );
+      director.current = current;
+      setReady(true);
+    };
+    if (controlsOnly) {
+      direct();
+      return;
+    }
     stopFeed.current = sampleObs(
       obs,
       source,
       (stream) => {
-        try {
-          localStorage.setItem(choicesKey, JSON.stringify({ game, source, reaction, split }));
-        } catch {
-          /* Private browsing may disable storage. */
-        }
-        const current = new ObsDirector(
-          obs,
-          { game, reaction: scene || undefined, replay },
-          winId,
-          (message) => {
-            if (director.current === current) setError(message);
-          },
-        );
-        director.current = current;
-        setReady(true);
-        notify.current(stream);
+        direct();
+        notify.current?.(stream);
       },
       (message) => {
         void stop();
@@ -211,22 +228,36 @@ export function ObsInput({ onStream, winId, phase }: Props) {
         <>
           {capturing ? (
             <div role="status">
-              <strong>{setup.source}</strong> · {ready ? '5 fps preview' : 'Waiting for video…'}
+              {controlsOnly ? (
+                <strong>OBS controls active · local video</strong>
+              ) : (
+                <>
+                  <strong>{setup.source}</strong> · {ready ? '5 fps preview' : 'Waiting for video…'}
+                </>
+              )}
               {camera && <div>After each win, show {scene} for 4 seconds.</div>}
               {replay && <div>Save win clips when the OBS Replay Buffer is running.</div>}
             </div>
           ) : (
             <>
-              <Choice
-                label="Game input"
-                choices={setup.sources}
-                selected={setup.source}
-                change={(source) => setSetup({ ...setup, source })}
-              />
-              <span className="ui-field-hint">
-                Choose the clean 16:9 feed. The local preview uses five frames per second without
-                audio.
-              </span>
+              {controlsOnly ? (
+                <span className="ui-field-hint">
+                  Video stays on your local input. OBS handles scenes and replays.
+                </span>
+              ) : (
+                <>
+                  <Choice
+                    label="Game input"
+                    choices={setup.sources}
+                    selected={setup.source}
+                    change={(source) => setSetup({ ...setup, source })}
+                  />
+                  <span className="ui-field-hint">
+                    Choose the clean 16:9 feed. The local preview uses five frames per second
+                    without audio.
+                  </span>
+                </>
+              )}
               <label className="ui-actions">
                 <Switch checked={replay} onCheckedChange={setReplay} /> Save wins with OBS Replay
                 Buffer
@@ -296,15 +327,15 @@ export function ObsInput({ onStream, winId, phase }: Props) {
                   setCapturing(false);
                 }}
               >
-                Stop capture
+                {controlsOnly ? 'Stop OBS controls' : 'Stop capture'}
               </Button>
             ) : (
               <Button
                 variant="primary"
-                disabled={!setup.source || (camera && !scene)}
+                disabled={(controlsOnly ? !camera && !replay : !setup.source) || (camera && !scene)}
                 onClick={start}
               >
-                Start OBS capture
+                {controlsOnly ? 'Enable OBS controls' : 'Start OBS capture'}
               </Button>
             )}
             <Button onClick={() => disconnect()}>Disconnect OBS</Button>

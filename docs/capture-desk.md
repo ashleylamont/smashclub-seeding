@@ -19,6 +19,12 @@ For an off-air check, use the [seeded broadcast rehearsal checklist](broadcast-r
 - **OBS Studio** connects to OBS on the same computer. In OBS, open **Tools → WebSocket Server Settings**, enable the server on port 4455 with password authentication and enter that password in the desk. Select the clean game input and start capture. The desk requests JPEG previews at up to five frames per second without audio. If the browser blocks the connection, switch to a tab or window. The public link stays the same.
 - **Rehearsal file** plays a local video in a supporting browser. Use this to inspect the detector or recorder privately. It cannot publish stats, award games or operate OBS.
 
+### Local video with OBS controls
+
+For smoother video, start **Capture card or virtual camera** or **Tab or window**. If OBS already uses the card, select a virtual camera fixed to the clean game source or share a windowed projector of that source. Avoid Program output, which changes when OBS cuts to a reaction.
+
+Expand **OBS scenes and replays** below **Stop capture**, connect with the local WebSocket password and set up the reaction scene or replay saving. Choose **Enable OBS controls**. The browser keeps the original video track for clips and preview. Only detection samples a few frames per second. **Disconnect OBS** leaves the feed running. Stopping the input also disconnects OBS.
+
 ## Running a set
 
 **Auto** follows each station and shows intermission between sets. **Gameplay** and **Intermission** override that behaviour until you choose **Auto** again. The change reaches all event-following overlays on their next refresh. An explicit source override takes precedence. The gameplay QR requires a valid guest invitation, permission to show it on the overlay and the source’s QR option. Intermission can fall back to the public event page.

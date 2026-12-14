@@ -268,3 +268,5 @@ Reviewed the capture desk with a saved highlight at 390 and 1440 pixels in both 
 ### December 14 open pick edits and manual capture
 
 Reviewed the Event Night edit form at 390 and 1440 pixels in both palettes, including keyboard access, long names, the revised payout, cancel and returning to a free pick. Checked the Capture desk with a synthetic game at 390 pixels in light and 1440 in dark. Swapped the two players, started with three stocks against two and tracked the next loss without a score command. The dark theme contrast check caught the Cancel control. Using the shared default button fixed it. Both suites passed including the scoped Axe checks. Real OBS hardware and compressed venue feeds remain unverified.
+
+Reviewed the expanded OBS scene controls on a 390px light display capture and a 1440px dark video input. Both browser fixtures switched to a split shot, returned to gameplay and kept tracking after disconnect. Neither requested an OBS screenshot. The tests use a simulated OBS socket and a synthetic local track.

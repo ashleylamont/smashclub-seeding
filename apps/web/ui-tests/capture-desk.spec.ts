@@ -176,10 +176,7 @@ test('public source ignores stale readings, reacts once, clears lost signal and 
   expect(unexpected).toEqual([]);
 });
 
-test('OBS connects only on request and disconnecting restores the browser fallback', async ({
-  page,
-}) => {
-  const { unexpected } = await mockEvent(page, { role: 'admin' });
+async function mockObs(page: Page) {
   let requests = 0;
   const calls: string[] = [];
   let jpeg = '';
@@ -217,16 +214,36 @@ test('OBS connects only on request and disconnecting restores the browser fallba
       JSON.stringify({ op: 0, d: { authentication: { challenge: 'sample', salt: 'sample' } } }),
     );
   });
+  return {
+    calls,
+    get requests() {
+      return requests;
+    },
+    get scene() {
+      return scene;
+    },
+    set jpeg(value: string) {
+      jpeg = value;
+    },
+  };
+}
+
+test('OBS connects only on request and disconnecting restores the browser fallback', async ({
+  page,
+}) => {
+  const { unexpected } = await mockEvent(page, { role: 'admin' });
+  const obs = await mockObs(page);
+  const { calls } = obs;
   await page.goto(`${path}?source=obs`);
   const password = page.getByLabel('OBS WebSocket password');
   await password.fill('local-secret');
-  jpeg = await page.evaluate(() => {
+  obs.jpeg = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 1920;
     canvas.height = 1080;
     return canvas.toDataURL('image/jpeg');
   });
-  expect(requests).toBe(0);
+  expect(obs.requests).toBe(0);
   await password.press('Enter');
   await page.getByRole('combobox', { name: 'Game input' }).click();
   await page.getByRole('option', { name: 'Clean HDMI' }).click();
@@ -242,16 +259,16 @@ test('OBS connects only on request and disconnecting restores the browser fallba
     .toBeGreaterThan(1);
   expect(calls).not.toContain('SetCurrentProgramScene');
   await page.getByRole('button', { name: 'Show split screen for 4s' }).click();
-  await expect.poll(() => scene).toBe('Side by side');
+  await expect.poll(() => obs.scene).toBe('Side by side');
   await page.getByRole('button', { name: 'End shot' }).click();
-  await expect.poll(() => scene).toBe('Gameplay');
+  await expect.poll(() => obs.scene).toBe('Gameplay');
   await page.getByText('Stop capture').click();
   await page.getByRole('combobox', { name: 'Game source' }).click();
   await page.getByRole('option', { name: 'Tab or window' }).click();
   await expect(page.getByText('Share tab or window')).toBeVisible();
   expect(calls.filter((call) => call === 'SetCurrentProgramScene')).toHaveLength(2);
   expect(calls).not.toContain('SaveReplayBuffer');
-  expect(requests).toBe(1);
+  expect(obs.requests).toBe(1);
   expect(unexpected).toEqual([]);
 });
 
@@ -543,6 +560,60 @@ for (const theme of ['dark', 'light'] as const) {
         command: expect.objectContaining({ kind: 'broadcastSides', swapped: true }),
       }),
     ]);
+    expect(unexpected).toEqual([]);
+  });
+}
+
+for (const mode of ['display', 'device'] as const) {
+  test(`local ${mode} video stays live across OBS scene changes and disconnects`, async ({
+    page,
+  }, info) => {
+    const { overview, unexpected } = await mockEvent(page, { role: 'admin' });
+    const pairing = overview.matches.find((m) => m.status === 'playing')!;
+    const obs = await mockObs(page);
+    await mockGame(page);
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () => navigator.mediaDevices.getDisplayMedia();
+    });
+    await page.addInitScript(
+      (value) => localStorage.setItem('smashclub:theme', value),
+      mode === 'device' ? 'dark' : 'light',
+    );
+    await page.setViewportSize({ width: mode === 'device' ? 1440 : 390, height: 920 });
+    await page.goto(`${path}?station=${pairing.stationId}`);
+    if (mode === 'device') {
+      await page.getByRole('combobox', { name: 'Game source' }).click();
+      await page.getByRole('option', { name: 'Capture card or virtual camera' }).click();
+      await page.getByText('Start video input').click();
+    } else await page.getByText('Share tab or window').click();
+    await page.getByRole('button', { name: 'OBS scenes and replays' }).click();
+    expect(obs.requests).toBe(0);
+    await page.getByLabel('OBS WebSocket password').fill('local-secret');
+    await page.getByText('Connect to OBS').click();
+    await page.getByRole('combobox', { name: 'After a win' }).click();
+    await page.getByRole('option', { name: 'Game + camera · 50/50' }).click();
+    await page.getByRole('combobox', { name: 'Split-screen scene' }).click();
+    await page.getByRole('option', { name: 'Side by side' }).click();
+    await expect(page.getByText('3 – 3 stocks')).toBeVisible({ timeout: 10000 });
+    await ready(page);
+    await page.screenshot({ path: info.outputPath('local-obs.png'), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    expect(
+      (await new AxeBuilder({ page }).include('.capture-desk').analyze()).violations.map(
+        (v) => v.id,
+      ),
+    ).toEqual([]);
+    await page.getByText('Enable OBS controls').click();
+    await page.getByText('Show split screen for 4s').click();
+    await expect.poll(() => obs.scene).toBe('Side by side');
+    await page.getByText('Disconnect OBS').click();
+    await expect.poll(() => obs.scene).toBe('Gameplay');
+    await page.evaluate(() => (document.body.dataset.remaining = '2'));
+    await expect(page.getByText('3 – 2 stocks')).toBeVisible();
+    expect(obs.calls).not.toContain('GetSourceScreenshot');
+    expect(obs.calls).not.toContain('GetInputList');
     expect(unexpected).toEqual([]);
   });
 }
