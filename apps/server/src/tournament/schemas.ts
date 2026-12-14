@@ -200,6 +200,8 @@ export const LiveSettings = z.object({
   reportingRevision: revision,
 });
 export const Baseline = z.object({
+  // Missing on tournaments locked before boost scoring.
+  crowdRules: z.literal('boosts').optional(),
   version: z.union([z.literal(1), z.literal(2)]),
   competitionFormat: z.enum(['singles', 'doubles']).optional(),
   structure: tournamentStructureSchema.optional(),
@@ -313,6 +315,7 @@ const CrowdPick = z.object({
   playerId: id.nullable(),
   actorId: z.string(),
   publicChoice: z.literal(true).optional(),
+  boost: z.literal(true).optional(),
   wager: CrowdWager.optional(),
 });
 export const LiveState = z.object({
@@ -469,6 +472,7 @@ export const Command = z.discriminatedUnion('kind', [
     entrantId: id,
     playerId: id.nullable(),
     publicChoice: z.literal(true).optional(),
+    boost: z.literal(true).optional(),
     wager: CrowdWager.optional(),
   }),
   ...additionalCommands,

@@ -23,11 +23,23 @@ Open **Run event** from the planner. Set up stations and pool queues, assign TOs
 
 ### Feature a set in Crowd Picks
 
-For a published Nemesis singles event using shared dispatch, open **Broadcast** and choose a ready or called pairing at an eligible reserved station. Select **Open Crowd Picks** before play starts. Feature one set at a time. Starting the set or receiving a report closes picks. A withdrawn pick window or an official non-played result returns any play points staked on that set.
+For a published Nemesis singles event using shared dispatch, open **Broadcast** and choose a ready or called pairing at an eligible reserved station. Select **Open Crowd Picks** before play starts. Feature one set at a time. Starting the set or receiving a report closes picks. For a full round, enable automatic picks in **Event setup**.
 
-Spectators with verified player profiles can pick in **Event Night**. Each event starts with 30 play points. A recorded played set earns three more once per event. Free picks are always available. An accepted stake keeps the return shown when it was placed, including the stake itself.
+### Play Crowd Picks
 
-The **Crowd Picks leaderboard** ranks players with a linked profile as soon as their first public pick settles. It uses their latest 12 settled picks and gives short streaks less weight. Profiles show the rank and actual correct pick count. Unresolved and void picks do not count. Picks are public under a player name or spectator alias. Point balances stay private.
+Sign in and open **Event Night → Crowd Picks**. Pick the winner of any open set you’re watching. You can’t pick your own set. **Change pick** lets you choose the other player or toggle a boost until play starts. **Next unpicked match** skips your own sets and saved choices.
+
+A correct pick earns 1 point. An upset earns 2 if the winner started at 35% or less in the opening forecast. The forecast moves as people pick, but both point values stay fixed. A miss scores zero.
+
+With a linked player profile you start with 3 boosts. Switch on **Boost ×2** to double one pick’s score. That uses one boost even if you miss. Removing it before play starts restores it. A withdrawn set or forfeit also restores it.
+
+- Play a set to earn a boost, win or lose. Byes and forfeits don’t count.
+- Every 3 correct standard picks earn another boost. They don’t need to be consecutive.
+- Standard picks stay available even with zero boosts.
+
+**Event points** ranks linked players by their score on completed public picks. Ties share a place. Scores and boosts reset each event. Tournaments locked before this change keep their original scoring for the whole night.
+
+The **Crowd Picks leaderboard** ranks players with a linked profile as soon as their first public pick settles. It uses their latest 12 settled picks and gives short streaks less weight. Profiles show the rank and actual correct pick count. Unresolved and void picks do not count. Picks are public under a player name or spectator alias. Boost counts stay private.
 
 ### Create pool finals
 

@@ -696,3 +696,14 @@
 .player-event-hub .ops-match-meta > span:first-child::first-letter {
   text-transform: uppercase;
 }
+
+@media (min-width: 960px) {
+  .ladder-crowd-tab:has(.ladder-upcoming-picks) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+  .ladder-crowd-tab .crowd-picks-anchor {
+    position: sticky;
+    top: calc(var(--nav-h, 0px) + var(--s3));
+  }
+}

@@ -20,7 +20,7 @@ function canReadPicks(state: TournamentState) {
   return state.settings.published && !state.retirement && state.baseline !== null;
 }
 
-async function publicIdentities(
+export async function publicIdentities(
   db: Db,
   profiles: (typeof players.$inferSelect)[],
   picks: readonly Pick[],

@@ -45,7 +45,7 @@ export function crowdMarket(
       side.stakedTenths += pick.wager.stake * 10;
       side.grossTenths += pick.wager.grossTenths;
     } else if (countFree) {
-      freeBalance += side === sides[0] ? 1 : -1;
+      freeBalance += (side === sides[0] ? 1 : -1) * (pick.boost ? 3 : 1);
     } else if (!pick.revision) continue;
     // A replacement can move the price without changing the number of picks.
     revision += 1 + (pick.revision ?? 0);

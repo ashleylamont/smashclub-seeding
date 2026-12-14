@@ -79,9 +79,7 @@ for (const theme of ['light', 'dark'] as const) {
       const instructions = page.getByRole('button', { name: 'How to play' });
       await instructions.focus();
       await page.keyboard.press('Space');
-      await expect(
-        page.getByText('Start each event with 30 play points', { exact: false }),
-      ).toBeVisible();
+      await expect(page.getByText('start with 3 boosts', { exact: false })).toBeVisible();
       const row = page.getByRole('row').filter({ hasText: playerName });
       await expect(row).toContainText('7 of 9');
       await expect(page.getByRole('row').filter({ hasText: 'Moss' })).toContainText('1 of 1');

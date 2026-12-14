@@ -141,6 +141,7 @@ export async function stageExtendedNativeBaseline(
     matches.push(...instantiateElimination(graph.matches, brackets[0]!.id, 'upper', 'main'));
 
   const baseline = Baseline.parse({
+    ...(plan.competitionFormat === 'singles' && { crowdRules: 'boosts' }),
     version: 2,
     competitionFormat: plan.competitionFormat,
     structure: plan.structure,

@@ -11,6 +11,7 @@ import { PlayerHubBoard } from '../components/PlayerHubBoard';
 import { LadderMatches, PersonalMatch } from '../components/EventAttendee';
 import { EventReportDialog } from '../components/EventReportDialog';
 import { Tab, TabList, TabPanel, Tabs } from '../components/ui/Tabs';
+import { useEventPicks } from '../lib/useEventPicks';
 import { CrowdPicks } from '../components/CrowdPicks';
 import { EventTwitchPromotion } from '../components/EventTwitchPromotion';
 import { MatchReportingStatus } from '../components/PlayerEventStatus';
@@ -234,15 +235,8 @@ export function EventNightPage({
 
 function sortUpcomingMatches(data: PublicEventSnapshot, open: ReadonlySet<string>) {
   return data.matches
-    .filter(
-      (match) =>
-        (match.status === 'ready' || open.has(match.id)) && match.player1Id && match.player2Id,
-    )
-    .sort(
-      (a, b) =>
-        Number(open.has(b.id)) - Number(open.has(a.id)) ||
-        (a.nativeRound ?? 0) - (b.nativeRound ?? 0),
-    );
+    .filter((match) => open.has(match.id) && match.player1Id && match.player2Id)
+    .sort((a, b) => (a.nativeRound ?? 0) - (b.nativeRound ?? 0));
 }
 
 function LadderStageProgress({
@@ -493,6 +487,11 @@ function EventPicks({
   const ids = new Set(open.map((p) => p.matchId));
   const preview = open.find((p) => p.matchId === selected) ?? data.featuredCrowdPick;
   const upcoming = sortUpcomingMatches(data, ids);
+  const view = useEventPicks(hub.planId, hub.signedIn, false);
+  const personal = new Map(
+    view.isSuccess ? view.data.featured.map((set) => [set.matchId, set]) : [],
+  );
+  const count = upcoming.filter((match) => personal.get(match.id)?.ownPick).length;
   function selectMatch(id: string) {
     setSelected(id);
     const card = document.getElementById('crowd-picks');
@@ -505,6 +504,7 @@ function EventPicks({
         enabled={data.crowdPicksRehearsal}
         preview={preview}
         selectedMatchId={selected}
+        selectMatch={selectMatch}
         planId={hub.planId}
         session={hub.signedIn}
         connected={!interrupted}
@@ -516,41 +516,50 @@ function EventPicks({
           <p>Crowd Picks are not available for this event.</p>
         </section>
       )}
-      {data.crowdPicksRehearsal && !hub.closed && (
+      {data.crowdPicksRehearsal && !hub.closed && upcoming.length > 0 && (
         <section className="card ladder-upcoming-picks">
-          <h2>Coming up</h2>
-          {upcoming.length ? (
-            <ul>
-              {upcoming.map((match) => (
+          <h2>Open matches · {upcoming.length}</h2>
+          {count > 0 && <p className="muted">You’ve picked {count} of these matches.</p>}
+          <ul>
+            {upcoming.map((match) => {
+              const set = personal.get(match.id);
+              const choice =
+                set?.ownPick &&
+                (set.ownPick === set.player1.id ? set.player1.name : set.player2.name);
+              const viewing = (selected ?? preview?.matchId) === match.id;
+              const action = viewing
+                ? 'Viewing'
+                : set?.edit
+                  ? 'Edit pick'
+                  : set?.canPick
+                    ? 'Make a pick'
+                    : 'View forecast';
+              return (
                 <li key={match.id}>
                   <div>
                     <strong>
                       {match.player1Name} vs {match.player2Name}
                     </strong>
                     <small>{match.label}</small>
+                    {choice && (
+                      <small>
+                        Your pick · {choice}
+                        {set?.ownBoost && ' · Boost ×2'}
+                      </small>
+                    )}
                   </div>
-                  {ids.has(match.id) ? (
-                    <Button
-                      size="small"
-                      aria-pressed={(selected ?? preview?.matchId) === match.id}
-                      aria-label={`View odds for ${match.player1Name} vs ${match.player2Name}, ${match.label}`}
-                      onClick={() => selectMatch(match.id)}
-                    >
-                      {(selected ?? preview?.matchId) === match.id
-                        ? 'Viewing'
-                        : hub.signedIn
-                          ? 'Make a pick'
-                          : 'View odds'}
-                    </Button>
-                  ) : (
-                    <span className="chip">Picks closed</span>
-                  )}
+                  <Button
+                    size="small"
+                    aria-pressed={viewing}
+                    aria-label={`${action} · ${match.player1Name} vs ${match.player2Name}, ${match.label}`}
+                    onClick={() => selectMatch(match.id)}
+                  >
+                    {action}
+                  </Button>
                 </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No upcoming pairings are published yet.</p>
-          )}
+              );
+            })}
+          </ul>
         </section>
       )}
     </div>

@@ -147,8 +147,8 @@ test('an entrant can follow the odds and sees why they cannot pick their own set
   await page.getByRole('tab', { name: 'Crowd Picks', exact: true }).click();
   const card = page.getByRole('region', { name: 'Crowd Picks' });
   await expect(card.getByRole('status')).toContainText('You can’t pick your own set');
-  await card.getByRole('button', { name: 'Odds and crowd picks' }).click();
-  await expect(card.getByText('Live odds')).toBeVisible();
+  await card.getByRole('button', { name: 'Forecast and crowd picks' }).click();
+  await expect(card.getByText('Live forecast')).toBeVisible();
   await expect(card.getByRole('button', { name: names[0] })).toHaveCount(0);
   expect(fixture.unexpected).toEqual([]);
 });
@@ -198,15 +198,15 @@ test('keeps picks free by default and pays more for the less likely winner on a 
   await page.getByRole('tab', { name: 'Crowd Picks', exact: true }).click();
   const card = page.getByRole('region', { name: 'Crowd Picks' });
   await expect(card).toContainText('30 points available');
-  const stake = card.getByRole('switch', { name: 'Stake 1 play point' });
-  await expect(stake).toHaveAttribute('aria-checked', 'false');
+  const stake = card.getByRole('button', { name: '1 point', exact: true });
+  await expect(stake).toHaveAttribute('aria-pressed', 'false');
   await stake.focus();
   await page.keyboard.press('Space');
   await expect(card).toContainText('Get 2.1 points if correct');
   await expect(card).toContainText('Get 1.7 points if correct');
-  await card.getByRole('button', { name: 'Odds and crowd picks' }).click();
-  await expect(card).toContainText('1 pick · 1 pt staked');
-  await expect(card).toContainText('2 picks · 3 pts staked');
+  await card.getByRole('button', { name: 'Forecast and crowd picks' }).click();
+  await expect(card).toContainText('1 pick · 1 pt used');
+  await expect(card).toContainText('2 picks · 3 pts used');
   await ready(page);
   await page.screenshot({ path: info.outputPath('stake-preview.png') });
   await card.getByRole('button', { name: names[0] }).click();
@@ -263,7 +263,7 @@ test('shows signed-out spectators the crowd choices before they join', async ({ 
     `/login?crowdPicks=${PLAN_ID}`,
   );
   await expect(card.getByRole('link', { name: 'Crowd Picks leaderboard' })).toBeVisible();
-  await card.getByRole('button', { name: 'Odds and crowd picks' }).click();
+  await card.getByRole('button', { name: 'Forecast and crowd picks' }).click();
   await expect(card).toContainText('4 picks');
   await expect(card).toContainText(names[0]!);
   await card.getByRole('button', { name: 'Who picked whom' }).click();
@@ -411,12 +411,23 @@ for (const theme of ['light', 'dark'] as const)
         matchId: m.id,
         player1: { id: m.player1Id, name: m.player1Name },
         player2: { id: m.player2Id, name: m.player2Name },
+        values: [1, 2],
+        ownBoost: false,
+        edit: null as null | { revision: number },
         canPick: true,
-        ownPick: null,
+        ownPick: null as string | null,
         winnerId: null,
         closedAt: null,
         status: 'open',
-        market: evenMarket,
+        market: {
+          ...evenMarket,
+          seedBps: 7200,
+          source: 'forecast',
+          sides: [
+            { ...evenSide, probabilityBps: 7200 },
+            { ...evenSide, probabilityBps: 2800 },
+          ],
+        },
       }));
       const openCrowdPicks = matches.map((m) => ({
         matchId: m.id,
@@ -436,24 +447,56 @@ for (const theme of ['light', 'dark'] as const)
       };
       fixture.queryResponses.set('eventOps.crowdPicks.view', () => ({
         featured,
-        tally: { correct: 0, decided: 0 },
-        wallet: { availableTenths: 300 },
+        tally: { correct: 5, decided: 7 },
+        wallet: null,
+        points: null,
+        boosts: {
+          score: 7,
+          starter: 3,
+          played: 2,
+          earned: 1,
+          used: 5 + Number(featured[20]!.ownBoost),
+          untilNext: 1,
+          available: featured[20]!.ownBoost ? 0 : 1,
+        },
+        pointsBoard: [
+          { rank: 1, score: 9, name: names[0], playerId: matches[0]!.player1Id, own: false },
+          { rank: 2, score: 7, name: 'Moss', playerId: matches[0]!.player2Id, own: true },
+        ],
       }));
       const attempts: unknown[] = [];
       fixture.mutationResponses.set('eventOps.crowdPicks.pick', (input) => {
         attempts.push(input);
+        featured[20]!.canPick = false;
+        featured[20]!.ownBoost = attempts.length === 1;
+        featured[20]!.edit = { revision: attempts.length - 1 };
+        featured[20]!.ownPick = matches[20]!.player2Id;
         return null;
       });
       await page.goto(`/play/${PLAN_ID}#crowd-picks`);
       const card = page.getByRole('region', { name: 'Crowd Picks' });
-      await card.getByRole('switch').click();
-      const choices = page.getByRole('button', { name: /View odds for/ });
+      await card.getByRole('button', { name: /Event points/ }).focus();
+      await page.keyboard.press('Enter');
+      await expect(card.getByRole('list', { name: 'Event points standings' })).toContainText(
+        names[0]!,
+      );
+      await expect(card).toContainText('Event score · 7');
+      const boost = card.getByRole('switch', { name: 'Boost ×2' });
+      await boost.press('Space');
+      await expect(card).toContainText('Upset · +4');
+      await expect(card).not.toContainText(/\b(stake|staked|wager|odds|payout|bet|wallet)\b/i);
+      await page.screenshot({ path: info.outputPath('boost-board.png') });
+      await card.getByRole('button', { name: /Event points/ }).click();
+      const choices = page.locator('.ladder-upcoming-picks').getByRole('button');
       await expect(choices).toHaveCount(21);
       await choices.last().focus();
       await page.keyboard.press('Enter');
       await expect(page.locator('#crowd-picks')).toBeFocused();
-      await expect(card.getByRole('switch')).not.toBeChecked();
-      await card.getByRole('button', { name: 'Odds and crowd picks' }).click();
+      await expect(boost).toHaveAttribute('aria-checked', 'false');
+      await expect(card).toContainText('Upset · +2');
+      await boost.click();
+      await page.screenshot({ path: info.outputPath('boost.png') });
+      await card.getByRole('button', { name: 'Forecast and crowd picks' }).click();
       await expect(card.getByRole('button', { name: 'Entrant 42' })).toBeEnabled();
       await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width);
       await page.screenshot({ path: info.outputPath('multi.png') });
@@ -469,8 +512,23 @@ for (const theme of ['light', 'dark'] as const)
       await expect
         .poll(() => attempts)
         .toEqual([
-          expect.objectContaining({ matchId: matches[20]!.id, entrantId: matches[20]!.player2Id }),
+          expect.objectContaining({
+            boost: true,
+            matchId: matches[20]!.id,
+            entrantId: matches[20]!.player2Id,
+          }),
         ]);
+      await expect(page.getByText('Your pick · Entrant 42 · Boost ×2')).toBeVisible();
+      await expect(card).toContainText('Boosted · +4 if correct');
+      await card.getByRole('button', { name: 'Change pick' }).click();
+      await expect(boost).toBeEnabled();
+      await boost.press('Space');
+      await card.getByRole('button', { name: 'Save changes' }).click();
+      await expect(card).toContainText('Standard · +2 if correct');
+      expect(attempts[1]).toMatchObject({ expectedPickRevision: 0 });
+      expect(attempts[1]).not.toHaveProperty('boost');
+      await card.getByRole('button', { name: /Next unpicked match · 20 left/ }).click();
+      await expect(card.getByRole('button', { name: /Entrant 1 .*1/ })).toBeEnabled();
     });
   }
 
@@ -559,3 +617,77 @@ for (const theme of ['light', 'dark']) {
     });
   }
 }
+
+test('a boosted upset scores four even when the live forecast passes 35%', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fixture = await mockEvent(page, { role: 'player' });
+  fixture.responses['eventOps.snapshot'] = { ...fixture.snapshot, crowdPicksRehearsal: true };
+  const first = { id: crypto.randomUUID(), name: 'Pip' };
+  const second = { id: crypto.randomUUID(), name: 'Moss' };
+  const pairing = {
+    matchId: crypto.randomUUID(),
+    player1: first,
+    player2: second,
+    canPick: true,
+    ownPick: null as null | string,
+    ownBoost: false,
+    values: [1, 2],
+    status: 'open',
+    winnerId: null as string | null,
+    market: {
+      ...evenMarket,
+      seedBps: 6600,
+      source: 'forecast',
+      sides: [
+        { ...evenSide, probabilityBps: 6300, picks: 2 },
+        { ...evenSide, probabilityBps: 3700, picks: 6 },
+      ],
+    },
+  };
+  const boosts = {
+    score: 6,
+    starter: 3,
+    played: 2,
+    earned: 1,
+    used: 3,
+    available: 3,
+    untilNext: 2,
+  };
+  const tally = { correct: 5, decided: 7 };
+  const playerId = crypto.randomUUID();
+  fixture.queryResponses.set('eventOps.crowdPicks.view', () => ({
+    featured: [pairing],
+    tally,
+    boosts,
+    wallet: null,
+    points: null,
+    pointsBoard: [{ name: 'Alex', playerId, rank: 1, score: boosts.score, own: true }],
+  }));
+  fixture.mutationResponses.set('eventOps.crowdPicks.pick', () => {
+    pairing.canPick = false;
+    pairing.ownBoost = true;
+    pairing.ownPick = second.id;
+    boosts.used++;
+    boosts.available--;
+    return null;
+  });
+  await page.goto(`/play/${PLAN_ID}#crowd-picks`);
+  const card = page.getByRole('region', { name: 'Crowd Picks' });
+  await card.getByRole('switch', { name: 'Boost ×2' }).press('Space');
+  await card.getByRole('button', { name: 'Forecast and crowd picks' }).click();
+  const forecast = card.getByRole('row').filter({ hasText: 'Moss' });
+  await expect(forecast.getByRole('cell')).toHaveText(['34%', '37%', '6 picks']);
+  await ready(page);
+  await card.screenshot({ path: info.outputPath('upset.png') });
+  await card.getByRole('button', { name: /Moss.*Upset · \+4/ }).click();
+  await expect(card).toContainText('2 boosts left');
+  pairing.winnerId = second.id;
+  pairing.status = 'settled';
+  boosts.score += 4;
+  tally.correct++;
+  tally.decided++;
+  await expect(card.getByRole('status')).toContainText('Moss won · Boosted · +4 points');
+  await expect(card).toContainText('Event score · 10');
+});

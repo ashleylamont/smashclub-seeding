@@ -24,7 +24,7 @@
 .crowd-standings-rules {
   display: grid;
   gap: var(--s2);
-  padding-inline-start: var(--s4);
+  margin-block: var(--s3);
 }
 
 .crowd-standings-table {
@@ -51,4 +51,53 @@
   display: flex;
   min-height: 44px;
   align-items: center;
+}
+
+.crowd-standings-layout,
+.crowd-standings-guide {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: var(--s3);
+}
+.crowd-standings-rules > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: var(--s2);
+}
+.crowd-standings-rules dd {
+  margin: 0;
+  font: 700 var(--fs-md) var(--mono);
+  color: var(--text-h);
+}
+.crowd-standings-rules small {
+  display: block;
+  color: var(--text-soft);
+  font-size: var(--fs-sm);
+}
+.crowd-standings-board > p {
+  max-width: 65ch;
+}
+.crowd-standings-table .num {
+  font-family: var(--mono);
+}
+.crowd-standings-table td:first-child {
+  width: 5ch;
+}
+.crowd-standings-table th[scope='row'] a {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+@media (min-width: 860px) {
+  .crowd-standings-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--s6);
+  }
+}
+
+.crowd-standings-guide .ui-disclosure-content > p + p {
+  margin-top: var(--s2);
 }
