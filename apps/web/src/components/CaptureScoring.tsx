@@ -187,7 +187,8 @@ export function CaptureScoring({
       observers.delete(read);
     };
   }, [observers]);
-  const playing = frame?.phase === 'playing';
+  const phase = frame?.phase;
+  const playing = phase === 'playing';
   const point = skipped?.point;
   const current =
     point &&
@@ -222,12 +223,16 @@ export function CaptureScoring({
       ) : (
         message && !skipped && !editing && <Notice tone="success">{message}</Notice>
       )}
-      {frame?.phase === 'waiting' && (
+      {(phase === 'waiting' || playing) && (
         <ManualStart
+          key={phase}
+          playing={playing}
+          suggested={frame?.stocks ?? analysis.suggested}
           display={display}
           disabled={blocked || editing}
           swap={swap}
           start={(stocks) => {
+            if (playing) return analysis.correctStocks(stocks);
             if (!analysis.startGame(stocks)) return false;
             setConfirmed(undefined);
             setBaseline(undefined);
@@ -246,7 +251,7 @@ export function CaptureScoring({
         {null}
       </MatchScoring>
       <div className="ui-actions">
-        {frame?.phase !== 'waiting' && (
+        {phase !== 'waiting' && (
           <Button disabled={blocked || editing} onClick={swap}>
             Swap sides
           </Button>
@@ -292,6 +297,8 @@ export function CaptureScoring({
 }
 
 function ManualStart({
+  playing,
+  suggested,
   display,
   disabled,
   swap,
@@ -300,15 +307,33 @@ function ManualStart({
   display: Display;
   disabled: boolean;
   swap: () => void;
+  playing: boolean;
+  suggested?: [number, number];
   start: (stocks: [number, number]) => boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [counts, setCounts] = useState<[number, number]>([3, 3]);
   const [failed, setFailed] = useState(false);
+  const [selection, setCounts] = useState<[number, number]>();
+  const counts = selection ?? suggested ?? [0, 0];
+  const show = () => {
+    setFailed(false);
+    setCounts(suggested);
+    setOpen(true);
+  };
+  const submit = () => {
+    if (start(counts)) setOpen(false);
+    else setFailed(true);
+  };
+  if (!open && playing)
+    return (
+      <Button disabled={disabled} onClick={show}>
+        Correct stocks
+      </Button>
+    );
   if (!open)
     return (
       <div className="ui-actions">
-        <Button variant="primary" disabled={disabled} onClick={() => setOpen(true)}>
+        <Button variant="primary" disabled={disabled} onClick={show}>
           Start game manually
         </Button>
         <Button disabled={disabled} onClick={swap}>
@@ -318,7 +343,11 @@ function ManualStart({
     );
   return (
     <>
-      <p>Match the players to the screen, then set their remaining stocks. Game tags can differ.</p>
+      <p>
+        {playing
+          ? 'Set remaining stocks in screen order. This won’t change the game score.'
+          : 'Check the stocks against the game. Game tags can differ.'}
+      </p>
       <div className="capture-start">
         {([0, 1] as const).map((side) => (
           <label key={side} className="ui-field">
@@ -332,6 +361,7 @@ function ManualStart({
                 setCounts(next);
               }}
             >
+              {!counts[side] && <SelectItem value="0">Choose stocks</SelectItem>}
               {[3, 2, 1].map((n) => (
                 <SelectItem key={n} value={String(n)}>
                   {n === 1 ? '1 stock' : `${n} stocks`}
@@ -348,12 +378,14 @@ function ManualStart({
         </Notice>
       )}
       <div className="ui-actions">
-        <Button variant="primary" disabled={disabled} onClick={() => setFailed(!start(counts))}>
-          Start tracking
+        <Button variant="primary" disabled={disabled || counts.includes(0)} onClick={submit}>
+          {playing ? 'Save stocks' : 'Start tracking'}
         </Button>
-        <Button disabled={disabled} onClick={swap}>
-          Swap sides
-        </Button>
+        {!playing && (
+          <Button disabled={disabled} onClick={swap}>
+            Swap sides
+          </Button>
+        )}
         <Button onClick={() => setOpen(false)}>Cancel</Button>
       </div>
     </>

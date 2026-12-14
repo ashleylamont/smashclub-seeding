@@ -40,6 +40,14 @@ class Meter {
 /** Single causal pass over packed HUD samples. Aim for five new frames/s. */
 export class HudReader {
   private tracker = new StockTracker();
+  private pause?: { tracker: StockTracker; matches: number };
+  resumed = false;
+  get paused() {
+    return Boolean(this.pause);
+  }
+  get suggested() {
+    return this.tracker.suggested;
+  }
   private meters = [new Meter(), new Meter()];
   private readonly damage = new DamageReader();
   private last: CaptureReading = { phase: 'waiting' };
@@ -53,6 +61,8 @@ export class HudReader {
   private zoomUntil = -Infinity;
 
   reset() {
+    this.pause = undefined;
+    this.resumed = false;
     this.signal = 'missing';
     this.tracker = new StockTracker();
     this.meters = [new Meter(), new Meter()];
@@ -62,12 +72,41 @@ export class HudReader {
     this.rayPeak = 0;
   }
 
+  correct(stocks: [number, number], now: number) {
+    if (
+      this.last.phase !== 'playing' ||
+      this.signal === 'missing' ||
+      now - this.sampled > 600 ||
+      !this.tracker.start(stocks)
+    )
+      return false;
+    this.meters = [new Meter(), new Meter()];
+    this.last = { phase: 'playing', stocks: [...stocks] };
+    return true;
+  }
+
   start(stocks: [number, number], now: number) {
     if (this.last.phase !== 'waiting' || now - this.sampled > 600 || !this.tracker.start(stocks))
       return false;
+    this.pause = undefined;
     this.last = { phase: 'playing', stocks: [...stocks] };
     this.seen = now;
     return true;
+  }
+
+  private checkPause(data: Uint8ClampedArray, ribbons: boolean, now: number) {
+    this.resumed = false;
+    if (!this.pause) return;
+    const { tracker } = this.pause;
+    if (now - this.sampled > 600) this.pause.matches = 0;
+    if (!(ribbons || tracker.holdsManual(data)) || !tracker.matchesPause(data)) {
+      this.pause.matches = 0;
+      return;
+    }
+    if (++this.pause.matches < 3) return;
+    this.tracker = tracker;
+    this.pause = undefined;
+    this.resumed = true;
   }
 
   read(data: Uint8ClampedArray, now: number): CaptureReading {
@@ -76,17 +115,30 @@ export class HudReader {
     if (now - this.sampled > 600) this.tracker.interrupted();
     this.tracker.sample(data);
     const ribbons = activeHud(data);
+    this.checkPause(data, ribbons, now);
     // Manual tracking can still read the digits and intermediate stocks
     // when the colour strips are obscured. Both leading icons must match,
     // so this fallback can never claim somebody lost their last stock.
     const present = ribbons || this.tracker.holdsManual(data);
     this.signal = ribbons ? 'ribbons' : present ? 'icons' : 'missing';
-    if (!present && now - this.seen >= 3000 && this.last.stocks) this.reset();
+    if (!present && now - this.seen >= 3000 && this.last.stocks) {
+      // Fresh video without a HUD is different from a disconnected input.
+      // Clear stale stats while retaining a possible paused game locally.
+      const paused = this.last.phase === 'playing' ? this.tracker : undefined;
+      this.reset();
+      if (paused) {
+        paused.interrupted();
+        this.pause = { tracker: paused, matches: 0 };
+      }
+    }
     this.sampled = now;
     if (!present) {
       this.tracker.interrupted();
       if (!this.last.stocks && versusScreen(data)) {
-        if (now - this.introAt <= 350) this.introUntil = now + 800;
+        if (now - this.introAt <= 350) {
+          this.introUntil = now + 800;
+          this.pause = undefined;
+        }
         this.introAt = now;
       }
     } else {
@@ -94,7 +146,9 @@ export class HudReader {
     }
     if (this.last.phase === 'finished') return this.last;
     const stocks = present ? this.tracker.read(data) : this.last.stocks;
+    if (!stocks && ribbons) this.tracker.suggest(data);
     if (!stocks) return (this.last = { phase: now < this.introUntil ? 'intro' : 'waiting' });
+    this.pause = undefined;
     const winner = stocks[0] === 0 ? 1 : stocks[1] === 0 ? 0 : undefined;
     const damage: [number | null, number | null] = [null, null];
     const burst: [number, number] = [0, 0];
@@ -133,8 +187,21 @@ export class CaptureReader {
   private readonly hud = new HudReader();
   private packed?: Uint8ClampedArray;
 
+  get suggested() {
+    return this.hud.suggested;
+  }
+  correct(stocks: [number, number]) {
+    return this.hud.correct(stocks, performance.now());
+  }
   start(stocks: [number, number]) {
     return this.hud.start(stocks, performance.now());
+  }
+
+  get paused() {
+    return this.hud.paused;
+  }
+  get resumed() {
+    return this.hud.resumed;
   }
 
   get signal() {

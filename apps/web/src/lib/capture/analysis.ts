@@ -7,6 +7,8 @@ import type { CaptureFrame, Highlight } from './types';
 
 export type Observation = {
   frame?: CaptureFrame;
+  paused?: boolean;
+  suggested?: [number, number];
   signal?: CaptureReader['signal'];
   roundId?: number;
   tagOrder?: 'same' | 'swapped';
@@ -133,7 +135,9 @@ export function useAnalysis(
 ) {
   const [state, setState] = useState<Observation & { source?: MediaStream; pairing?: string }>({});
   const [observers] = useState(() => new Set<(reading: Observation) => void>());
-  const manual = useRef<((stocks: [number, number]) => boolean) | undefined>(undefined);
+  const manual = useRef<((stocks: [number, number], correct: boolean) => boolean) | undefined>(
+    undefined,
+  );
   const identity = useRef<CaptureIdentity>(undefined);
   const context = useRef({ names, liveGame });
   useEffect(() => {
@@ -164,7 +168,12 @@ export function useAnalysis(
     let game = 0;
     let active = false,
       tagOrder: Observation['tagOrder'];
-    manual.current = (stocks) => {
+    manual.current = (stocks, correct) => {
+      if (correct) {
+        if (!reader.correct(stocks)) return false;
+        moments = new Moments();
+        return true;
+      }
       if (!reader.start(stocks)) return false;
       tags.reset();
       tagOrder = undefined;
@@ -198,9 +207,11 @@ export function useAnalysis(
           tagOrder = undefined;
         } else if (!active) {
           active = true;
-          fighters = new FighterReader();
-          lastFighters = undefined;
-          roundId++;
+          if (!reader.resumed) {
+            fighters = new FighterReader();
+            lastFighters = undefined;
+            roundId++;
+          }
         }
         if (reading.phase === 'playing') {
           game = context.current.liveGame ?? roundId;
@@ -222,6 +233,8 @@ export function useAnalysis(
         publish({
           frame,
           signal: reader.signal,
+          paused: reader.paused,
+          suggested: reader.signal === 'ribbons' && !reading.stocks ? reader.suggested : undefined,
           roundId,
           tagOrder,
           ready: tags.ready,
@@ -244,7 +257,8 @@ export function useAnalysis(
     ...result,
     observers,
     sourceId: stream?.id,
-    startGame: (stocks: [number, number]) => manual.current?.(stocks) ?? false,
+    startGame: (stocks: [number, number]) => manual.current?.(stocks, false) ?? false,
+    correctStocks: (stocks: [number, number]) => manual.current?.(stocks, true) ?? false,
     calibrate: () => identity.current?.calibrate(),
   };
 }

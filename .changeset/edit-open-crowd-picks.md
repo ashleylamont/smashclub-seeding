@@ -11,3 +11,5 @@ For smoother local recordings, start a tab or camera input, then open **OBS scen
 Capture desk recognises fighters from remaining stocks as well as fresh games. If you missed confirming sides while counting wins, check the detected winner and confirm the point after the game.
 
 Use **OBS scenes and replays** to start OBS’s Replay Buffer and save wins, extra highlights or manual clips without recording in the browser. **Download timestamps** backs up detected moments even if no clip was saved.
+
+Tracking resumes after a game pause when the same stock icons return. Check the suggested counts when starting mid-game or use **Correct stocks** without restarting video.

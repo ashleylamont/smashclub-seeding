@@ -297,6 +297,7 @@ async function mockGame(page: Page, fighters = false) {
       const paint = () => {
         ctx.fillStyle = '#111';
         ctx.fillRect(0, 0, 1920, 1080);
+        if (document.body.dataset.paused) return;
         for (const side of [0, 1]) {
           const x = 472 + 740 * side;
           ctx.fillStyle = side ? 'blue' : 'red';
@@ -573,8 +574,8 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.locator('.capture-order strong').first()).toHaveText(
       'EastWithALongTournamentAlias',
     );
-    await page.getByRole('combobox', { name: /Right · West/ }).click();
-    await page.getByRole('option', { name: '2 stocks' }).click();
+    await expect(page.getByRole('combobox', { name: /Right · West/ })).toContainText('2 stocks');
+    await expect(page.getByRole('combobox', { name: /Left · East/ })).toContainText('3 stocks');
     await ready(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -591,8 +592,19 @@ for (const theme of ['dark', 'light'] as const) {
     await page.getByRole('button', { name: 'Confirm sides', exact: true }).click();
     await expect(page.getByText('Sides confirmed')).toBeVisible();
     await expect(page.getByText('Fighters · Ness / Peach')).toBeVisible({ timeout: 10000 });
+    await page.evaluate(() => (document.body.dataset.paused = 'true'));
+    await expect(page.getByText('Tracking paused')).toBeVisible({ timeout: 8000 });
+    await page.screenshot({ path: info.outputPath('paused.png'), fullPage: true });
+    await page.evaluate(() => delete document.body.dataset.paused);
+    await expect(page.getByText('3 – 2 stocks')).toBeVisible();
+    await expect(page.getByText('Sides confirmed')).toBeVisible();
+    await expect(page.getByText('Fighters · Ness / Peach')).toBeVisible();
     await page.evaluate(() => (document.body.dataset.remaining = '1'));
     await expect(page.getByText('3 – 1 stocks')).toBeVisible();
+    await page.getByText('Correct stocks').click();
+    await page.screenshot({ path: info.outputPath('correct-stocks.png'), fullPage: true });
+    await page.getByText('Save stocks').click();
+    await expect(page.getByText('Sides confirmed')).toBeVisible();
     expect(commands).toEqual([
       expect.objectContaining({
         command: expect.objectContaining({ kind: 'broadcastSides', swapped: true }),

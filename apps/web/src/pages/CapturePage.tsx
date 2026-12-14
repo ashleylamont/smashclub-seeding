@@ -392,7 +392,9 @@ function Monitor({
       : !frame
         ? 'Connecting'
         : frame.phase === 'waiting'
-          ? 'Waiting for game'
+          ? analysis.paused
+            ? 'Tracking paused'
+            : 'Waiting for game'
           : frame.phase === 'intro'
             ? 'Match intro'
             : frame.winner !== undefined
@@ -432,13 +434,15 @@ function Monitor({
       </div>
       {analysis.signal && frame && ['playing', 'waiting'].includes(frame.phase) && (
         <span className="ui-field-hint">
-          {analysis.signal === 'ribbons'
-            ? frame.stocks
-              ? 'Game HUD detected'
-              : 'Player bars detected · looking for matching stock icons'
-            : analysis.signal === 'icons'
-              ? 'Tracking by stock icons · check the final point manually if player bars stay hidden'
-              : 'Player bars not detected · check that the game fills the 16:9 input'}
+          {analysis.paused
+            ? 'Tracking resumes when the same stock icons return. If the counts changed, start manually.'
+            : analysis.signal === 'ribbons'
+              ? frame.stocks
+                ? 'Game HUD detected'
+                : 'Player bars detected · looking for matching stock icons'
+              : analysis.signal === 'icons'
+                ? 'Tracking by stock icons · check the final point manually if player bars stay hidden'
+                : 'Player bars not detected · check that the game fills the 16:9 input'}
         </span>
       )}
       {error && <Notice tone="warning">{error}</Notice>}

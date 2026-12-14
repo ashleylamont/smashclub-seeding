@@ -77,6 +77,59 @@ describe('capture reader', () => {
     expect(tick(hud(), 2).stocks).toEqual([3, 3]);
     expect(tick(blank(), 15)).toEqual({ phase: 'waiting' });
   });
+  it('resumes the same mid-game stocks after a long pause without counting covered icons', () => {
+    const reader = new HudReader();
+    let now = 0;
+    function tick(data: Uint8ClampedArray, n = 1) {
+      for (let i = 1; i < n; i++) reader.read(data, (now += 200));
+      return reader.read(data, (now += 200));
+    }
+    tick(hud(), 10);
+    tick(hud(2, 3), 3);
+    tick(hud(1, 3), 2);
+    expect(tick(blank(), 300)).toEqual({ phase: 'waiting' });
+    expect(reader.paused).toBe(true);
+    expect(tick(hud(1, 3), 4).stocks).toBeUndefined();
+    expect(tick(hud(2, 3), 2).stocks).toBeUndefined();
+    expect(tick(hud(2, 3)).stocks).toEqual([2, 3]);
+    expect(reader.resumed).toBe(true);
+    expect(tick(hud(1, 3), 2).stocks).toEqual([2, 3]);
+    expect(tick(hud(1, 3)).stocks).toEqual([1, 3]);
+    tick(blank(), 25);
+    expect(tick(hud(), 10).stocks).toEqual([3, 3]);
+    expect(reader.resumed).toBe(false);
+    expect(reader.paused).toBe(false);
+  });
+  it('never carries a paused game through a new intro or a source reset', () => {
+    const tick = run();
+    tick(hud(), 10);
+    tick(hud(2, 3), 3);
+    tick(blank(), 20);
+    const intro = blank();
+    for (const side of sides) {
+      const x = corner * 2 + side * 64;
+      for (let i = 7; i < 19; i++)
+        for (let y = 10; y <= 12; y++) intro[pixel(x + i, y) + side * 2] = 220;
+      for (let i = 10; i < 42; i++) intro.set([235, 250, 255], pixel(x + i, 5));
+    }
+    expect(tick(intro, 2).phase).toBe('intro');
+    expect(tick(hud(2, 3), 15).stocks).toBeUndefined();
+  });
+  it('suggests one against three and can recalibrate a wrong manual start without a phantom loss', () => {
+    const reader = new HudReader();
+    for (let i = 0; i < 6; i++) reader.read(hud(1, 3), i * 200);
+    expect(reader.suggested).toEqual([1, 3]);
+    expect(reader.start([3, 3], 1020)).toBe(true);
+    for (let i = 6; i < 12; i++) reader.read(hud(1, 3), i * 200);
+    expect(reader.correct([0, 3], 2220)).toBe(false);
+    expect(reader.correct([1, 3], 2220)).toBe(true);
+    expect(reader.read(hud(1, 3), 2400).stocks).toEqual([1, 3]);
+    for (let i = 13; i < 16; i++) reader.read(hud(1, 2), i * 200);
+    expect(reader.read(hud(1, 2), 3200).stocks).toEqual([1, 2]);
+    for (let i = 17; i < 20; i++) reader.read(hud(0, 2), i * 200);
+    expect(reader.read(hud(0, 2), 4000).winner).toBe(1);
+    expect(reader.correct([1, 1], 4010)).toBe(false);
+  });
   it('tolerates two transient icon misses but still needs a clean last frame', () => {
     const tick = run();
     tick(hud(), 5);

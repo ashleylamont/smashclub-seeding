@@ -121,29 +121,54 @@ export class StockTracker {
   // Keep just the first icon on each side. A TO can supply the counts even
   // when compression or HUD motion prevents matching all six copies.
   sample(data: Uint8ClampedArray) {
-    if (this.icons) return;
     this.recent.push([icon(data, 0), icon(data, 1)]);
     if (this.recent.length > 4) this.recent.shift();
   }
 
+  private previous?: Pair<number>;
+  suggested?: Pair<number>;
+
+  // Suggest only counts seen on consecutive frames. These are for the
+  // operator to check, never evidence of a stock loss or a win.
+  suggest(data: Uint8ClampedArray) {
+    const counts: Pair<number> = [0, 0];
+    for (const side of sides) {
+      const template = this.recent.length === 4 && medianIcon(this.recent, side);
+      if (!template) break;
+      for (let i = 0; i < 3 && visible(data, template, side, i); i++) counts[side]++;
+    }
+    this.suggested = counts.every((n, i) => n > 0 && n === this.previous?.[i]) ? counts : undefined;
+    this.previous = counts;
+  }
+
   start(counts: Pair<number>) {
-    if (
-      this.icons ||
-      this.recent.length !== 4 ||
-      !counts.every((n) => Number.isInteger(n) && n >= 1 && n <= 3)
-    )
+    if (this.recent.length !== 4 || !counts.every((n) => Number.isInteger(n) && n >= 1 && n <= 3))
       return false;
     const left = medianIcon(this.recent, 0),
       right = medianIcon(this.recent, 1);
     if (!left || !right) return false;
     this.icons = [left, right];
+    this.interrupted();
     this.manual = true;
     for (const side of sides) this.left[side] = counts[side];
     this.verified.fill(false);
     return true;
   }
 
-  // Only a real red/blue HUD may confirm eliminations. Missing both colour
+  // A returning HUD must show the same fighters, in the same order, with
+  // exactly the same number of stocks. Reject a new game or an unseen KO.
+  matchesPause(data: Uint8ClampedArray) {
+    const icons = this.icons;
+    if (!icons || this.left.includes(0)) return false;
+    for (const side of sides) {
+      for (let slot = 0; slot < 3; slot++) {
+        if (visible(data, icons[side], side, slot) !== slot < this.left[side]) return false;
+      }
+    }
+    return true;
+  }
+
+  // Only a real coloured HUD may confirm eliminations. Missing both colour
   // strips can still sustain a manual start when both leading icons remain.
   holdsManual(data: Uint8ClampedArray) {
     const icons = this.icons;
