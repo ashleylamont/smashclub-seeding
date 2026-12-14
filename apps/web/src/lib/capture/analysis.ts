@@ -207,8 +207,13 @@ export function useAnalysis(
           const order = tags.read(reader.pixels);
           tagOrder ??= order;
         }
-        if (reader.pixels && reading.stocks?.every((n) => n === 3))
-          lastFighters = fighters.read(reader.pixels, refs);
+        if (
+          reader.pixels &&
+          reading.phase === 'playing' &&
+          reading.stocks &&
+          reader.signal !== 'missing'
+        )
+          lastFighters = fighters.read(reader.pixels, refs, reading.stocks);
         const frame = {
           ...reading,
           game: active ? game : (context.current.liveGame ?? roundId + 1),

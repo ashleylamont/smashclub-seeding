@@ -7,3 +7,5 @@
 If Capture desk stays on **Waiting for game**, choose **Start game manually**. Check the players, use **Swap sides** if needed, set the remaining stocks and choose **Start tracking**. The game tags can differ from the event names.
 
 For smoother local recordings, start a tab or camera input, then open **OBS scenes and replays** to control OBS while keeping the original video feed.
+
+Capture desk recognises fighters from remaining stocks as well as fresh games. If you missed confirming sides while counting wins, check the detected winner and confirm the point after the game.

@@ -29,7 +29,11 @@ export function CaptureScoring({
   refresh: () => Promise<unknown>;
 }) {
   const [message, setMessage] = useState('');
-  const [skipped, setSkipped] = useState('');
+  const [skipped, setSkipped] = useState<{
+    message: string;
+    point?: ReturnType<typeof gamePoint>;
+    name?: string;
+  }>();
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -54,7 +58,7 @@ export function CaptureScoring({
     setMessage('');
     try {
       await work();
-      if (editing) setSkipped('');
+      if (editing) setSkipped(undefined);
       setMessage(message ?? '');
     } catch (error) {
       setFailure(error instanceof Error ? error.message : 'Check the score before trying again.');
@@ -69,6 +73,7 @@ export function CaptureScoring({
     const request = retry.current!;
     void act(async () => {
       await trpc.eventOps.live.command.mutate({ ...request, planId: match.eventPlanId });
+      if (command.kind === 'progress') setSkipped(undefined);
       retry.current = undefined;
     }, success);
   }
@@ -141,6 +146,10 @@ export function CaptureScoring({
       handled.current = winId;
       if (!automatic || !live) return;
       const command = gamePoint(match, display, frame.winner);
+      const unchanged =
+        basis.current?.round === roundId &&
+        basis.current.source === analysis.sourceId &&
+        basis.current.revision === match.progressRevision;
       const reason = editing
         ? 'The score editor was open.'
         : blocked
@@ -159,9 +168,13 @@ export function CaptureScoring({
       if (!command || reason) {
         const side = frame.winner === 0 ? 'Left' : 'Right';
         setAutomatic(false);
-        setSkipped(
-          `Game ${frame.game} · ${side} side won. ${reason ?? 'The score limit was reached.'} No point added. Counting paused.`,
-        );
+        // Freeze both revisions at detection. A second desk or a side swap
+        // must never silently retarget a late confirmation.
+        setSkipped({
+          message: `Game ${frame.game} · ${side} side won. ${reason ?? 'The score limit was reached.'} No point added. Counting paused.`,
+          point: unchanged && !editing && !blocked && !checked ? command : undefined,
+          name: (frame.winner === 0 ? display.left : display.right).name ?? undefined,
+        });
         return;
       }
       send(command, 'Live score updated. Finish the match when the set is over.');
@@ -175,15 +188,32 @@ export function CaptureScoring({
     };
   }, [observers]);
   const playing = frame?.phase === 'playing';
+  const point = skipped?.point;
+  const current =
+    point &&
+    point.expectedProgressRevision === match.progressRevision &&
+    point.capture.sideRevision === display.revision;
   return (
     <>
       {skipped && (
         <Notice tone="warning">
-          {skipped}
+          {skipped.message}
+          {point && !current && ' The score or sides changed. Check the live score.'}
           {!editing && (
-            <Button size="small" onClick={() => setSkipped('')}>
-              Score is correct
-            </Button>
+            <div className="ui-actions">
+              {current && skipped.name && (
+                <Button
+                  variant="primary"
+                  disabled={blocked}
+                  onClick={() => send(point, 'Live score updated. Counting is still paused.')}
+                >
+                  Confirm win for {skipped.name}
+                </Button>
+              )}
+              <Button size="small" disabled={busy} onClick={() => setSkipped(undefined)}>
+                Score is correct
+              </Button>
+            </div>
           )}
         </Notice>
       )}

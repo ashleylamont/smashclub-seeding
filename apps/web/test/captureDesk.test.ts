@@ -91,6 +91,13 @@ it('requires repeatable distinct stock patterns and rejects a lookalike', async 
   const refs = [{ slug: 'fox', templates: templates(rgba) }];
   for (let i = 0; i < 7; i++) expect(reader.read(data, refs)).toEqual([null, null]);
   expect(reader.read(data, refs)).toEqual(['fox', null]);
+  const late = new FighterReader();
+  const blank = new Uint8ClampedArray(data.length);
+  for (let i = 0; i < 12; i++) late.read(blank, refs, [1, 2]);
+  for (let i = 0; i < 31; i++) late.read(data, refs, [1, 2]);
+  expect(late.read(data, refs, [1, 2])).toEqual(['fox', null]);
+  for (let i = 0; i < 31; i++) late.read(blank, refs, [1, 1]);
+  expect(late.read(blank, refs, [1, 1])).toEqual(['fox', null]);
   const uncertain = new FighterReader();
   const ambiguous = [...refs, { ...refs[0], slug: 'falco' }];
   for (let i = 0; i < 12; i++) expect(uncertain.read(data, ambiguous)).toEqual([null, null]);

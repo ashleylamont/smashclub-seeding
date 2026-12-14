@@ -272,13 +272,24 @@ test('OBS connects only on request and disconnecting restores the browser fallba
   expect(unexpected).toEqual([]);
 });
 
-async function mockGame(page: Page) {
-  await page.addInitScript(() => {
+async function mockGame(page: Page, fighters = false) {
+  await page.addInitScript((fighters) => {
     navigator.mediaDevices.getDisplayMedia = async () => {
       const canvas = document.createElement('canvas');
       canvas.width = 1920;
       canvas.height = 1080;
       const ctx = canvas.getContext('2d')!;
+      const icons = fighters
+        ? await Promise.all(
+            ['ness', 'peach'].map(async (slug) => {
+              const icon = new Image();
+              icon.src = `/characters/${slug}.png`;
+              await icon.decode();
+              return icon;
+            }),
+          )
+        : [];
+      ctx.imageSmoothingQuality = 'high';
       // Synthetic calibration marks at the stock and name positions, no footage.
       const paint = () => {
         ctx.fillStyle = '#111';
@@ -289,6 +300,10 @@ async function mockGame(page: Page) {
           ctx.fillRect(x + 83, 1001, 145, 4);
           const count = side ? Number(document.body.dataset.remaining ?? 3) : 3;
           for (let i = 0; i < count; i++) {
+            if (icons[side]) {
+              ctx.drawImage(icons[side], x + 4 + i * 26, 1038, 24, 24);
+              continue;
+            }
             ctx.fillStyle = '#28b42d';
             ctx.fillRect(x + 9 + i * 26, 1043, 14, 14);
             ctx.fillStyle = '#ff32e1';
@@ -301,76 +316,95 @@ async function mockGame(page: Page) {
       stream.addEventListener('inactive', () => clearInterval(timer));
       return stream;
     };
-  });
+  }, fighters);
 }
 
-test('unverified win explains the missed point and allows a correction in screen order', async ({
-  page,
-}) => {
-  const { overview, mutationResponses, submissions, unexpected } = await mockEvent(page, {
-    role: 'admin',
-  });
-  const match = overview.matches.find((m) => m.status === 'playing')!;
-  Object.assign(match, {
-    score1: 1,
-    score2: 0,
-    progressRevision: 4,
-    player1Name: 'East',
-    player2Name: 'West',
-  });
-  Object.assign(overview, {
-    broadcastSides: {
-      [match.stationId!]: {
-        matchId: match.id,
-        player1Id: match.player1Id,
-        player2Id: match.player2Id,
-        matchRevision: match.revision,
-        swapped: true,
-        revision: 2,
-      },
-    },
-  });
-  const commands: unknown[] = [];
-  mutationResponses.set('eventOps.capture', () => ({ ok: true }));
-  mutationResponses.set('eventOps.live.command', (command) => {
-    commands.push(command);
-    Object.assign(match, { score2: 1, progressRevision: 5 });
-    return {};
-  });
-  await mockGame(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${path}?station=${match.stationId}`);
-  await page.getByText('Share tab or window').click();
-  await expect(page.getByText('3 – 3 stocks')).toBeVisible({ timeout: 10000 });
-  await page.getByRole('switch', { name: 'Send stats to overlay' }).click();
-  await page.getByRole('switch', { name: 'Count game wins' }).click();
-  for (const n of [2, 1, 0]) {
-    await page.evaluate((n) => (document.body.dataset.remaining = String(n)), n);
-    await expect(page.getByText(`3 – ${n} stocks`)).toBeVisible();
-  }
-  await expect(page.getByText(/Player sides were not confirmed/)).toBeVisible();
-  expect(commands).toHaveLength(0);
-  await page.getByRole('button', { name: 'Correct live score' }).press('Enter');
-  const left = page.getByRole('spinbutton').first();
-  await expect(left).toHaveAccessibleName('West');
-  await expect(left).toHaveValue('0');
-  await page.getByRole('button', { name: 'Add a game to West' }).click();
-  await page.getByRole('button', { name: 'Save live score' }).click();
-  await expect(page.getByText(/Live score updated/)).toBeVisible();
-  await expect(page.getByText(/Player sides were not confirmed/)).toHaveCount(0);
-  expect(commands).toHaveLength(1);
-  expect(commands[0]).toMatchObject({
-    command: {
-      kind: 'progress',
-      expectedProgressRevision: 4,
+for (const action of ['correct', 'confirm', 'stale'] as const)
+  test(`unverified win in screen order · ${action}`, async ({ page }, info) => {
+    const { overview, mutationResponses, submissions, unexpected } = await mockEvent(page, {
+      role: 'admin',
+    });
+    const match = overview.matches.find((m) => m.status === 'playing')!;
+    Object.assign(match, {
       score1: 1,
-      score2: 1,
-      capture: { stationId: match.stationId, sideRevision: 2 },
-    },
+      score2: 0,
+      progressRevision: 4,
+      player1Name: 'East',
+      player2Name: 'West',
+    });
+    Object.assign(overview, {
+      broadcastSides: {
+        [match.stationId!]: {
+          matchId: match.id,
+          player1Id: match.player1Id,
+          player2Id: match.player2Id,
+          matchRevision: match.revision,
+          swapped: true,
+          revision: 2,
+        },
+      },
+    });
+    const commands: unknown[] = [];
+    mutationResponses.set('eventOps.capture', () => ({ ok: true }));
+    mutationResponses.set('eventOps.live.command', (command) => {
+      commands.push(command);
+      Object.assign(match, { score2: 1, progressRevision: 5 });
+      return {};
+    });
+    await mockGame(page);
+    const dark = action === 'confirm';
+    await page.addInitScript(
+      (value) => localStorage.setItem('smashclub:theme', value),
+      dark ? 'dark' : 'light',
+    );
+    await page.setViewportSize({ width: dark ? 1440 : 390, height: 900 });
+    await page.goto(`${path}?station=${match.stationId}`);
+    await page.getByText('Share tab or window').click();
+    await expect(page.getByText('3 – 3 stocks')).toBeVisible({ timeout: 10000 });
+    await page.getByRole('switch', { name: 'Send stats to overlay' }).click();
+    await page.getByRole('switch', { name: 'Count game wins' }).click();
+    for (const n of [2, 1, 0]) {
+      await page.evaluate((n) => (document.body.dataset.remaining = String(n)), n);
+      await expect(page.getByText(`3 – ${n} stocks`)).toBeVisible();
+    }
+    await expect(page.getByText(/Player sides were not confirmed/)).toBeVisible();
+    expect(commands).toHaveLength(0);
+    const confirm = page.getByRole('button', { name: 'Confirm win for West' });
+    await expect(confirm).toBeEnabled();
+    await page.screenshot({ path: info.outputPath('pending-win.png'), fullPage: true });
+    if (action === 'stale') {
+      Object.assign(match, { score2: 1, progressRevision: 5 });
+      await expect(confirm).toHaveCount(0, { timeout: 12000 });
+      expect(commands).toHaveLength(0);
+      return;
+    }
+    if (action === 'confirm') {
+      await confirm.press('Enter');
+      await expect(confirm).toHaveCount(0);
+      await expect(page.getByRole('switch', { name: 'Count game wins' })).not.toBeChecked();
+    } else {
+      await page.getByRole('button', { name: 'Correct live score' }).press('Enter');
+      const left = page.getByRole('spinbutton').first();
+      await expect(left).toHaveAccessibleName('West');
+      await expect(left).toHaveValue('0');
+      await page.getByRole('button', { name: 'Add a game to West' }).click();
+      await page.getByRole('button', { name: 'Save live score' }).click();
+    }
+    await expect(page.getByText(/Live score updated/)).toBeVisible();
+    await expect(page.getByText(/Player sides were not confirmed/)).toHaveCount(0);
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatchObject({
+      command: {
+        kind: 'progress',
+        expectedProgressRevision: 4,
+        score1: 1,
+        score2: 1,
+        capture: { stationId: match.stationId, sideRevision: 2 },
+      },
+    });
+    expect(submissions).toHaveLength(0);
+    expect(unexpected).toEqual([]);
   });
-  expect(submissions).toHaveLength(0);
-  expect(unexpected).toEqual([]);
-});
 
 test('switching overlay presentation uses the latest event revision, independent of capture', async ({
   page,
@@ -522,7 +556,7 @@ for (const theme of ['dark', 'light'] as const) {
       });
       return {};
     });
-    await mockGame(page);
+    await mockGame(page, true);
     await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
     await page.setViewportSize({ width: theme === 'dark' ? 1440 : 390, height: 900 });
     await page.goto(`${path}?station=${match.stationId}`);
@@ -553,6 +587,7 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.getByText('3 – 2 stocks')).toBeVisible();
     await page.getByRole('button', { name: 'Confirm sides', exact: true }).click();
     await expect(page.getByText('Sides confirmed')).toBeVisible();
+    await expect(page.getByText('Fighters · Ness / Peach')).toBeVisible({ timeout: 10000 });
     await page.evaluate(() => (document.body.dataset.remaining = '1'));
     await expect(page.getByText('3 – 1 stocks')).toBeVisible();
     expect(commands).toEqual([

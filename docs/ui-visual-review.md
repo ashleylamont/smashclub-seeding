@@ -272,3 +272,5 @@ Reviewed the Event Night edit form at 390 and 1440 pixels in both palettes, incl
 Reviewed the expanded OBS scene controls on a 390px light display capture and a 1440px dark video input. Both browser fixtures switched to a split shot, returned to gameplay and kept tracking after disconnect. Neither requested an OBS screenshot. The tests use a simulated OBS socket and a synthetic local track.
 
 Reviewed the signal readout below the game on both the desktop and mobile Capture desk fixtures. Synthetic reader tests include blue and yellow bars, shifted bars and icon-only tracking without false wins.
+
+Reviewed the pending point on a 390px light and 1440px dark Capture desk. Chromium verified keyboard confirmation in swapped order, the manual correction fallback and a stale score invalidating the shortcut. In both themes a synthetic 3–2 mid-game start identified Ness and Peach from their stock icons. Recorded opening samples still included ambiguous fighters, for which the desk retains the manual override.
