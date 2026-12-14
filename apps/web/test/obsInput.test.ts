@@ -145,6 +145,29 @@ describe('optional OBS reactions', () => {
     expect(shots).toEqual(['Players', 'Gameplay']);
     expect(onError).not.toHaveBeenCalled();
   });
+  it('skips old markers and coalesces close highlights without dropping a win', async () => {
+    const { obs, save, onError } = desk();
+    const director = new ObsDirector(
+      obs,
+      { game: 'Gameplay', replay: true, highlights: true, initialMoment: 'old' },
+      undefined,
+      onError,
+    );
+    director.observe(undefined, 'playing', 'old');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(save).not.toHaveBeenCalled();
+    director.observe(undefined, 'playing', 'hit');
+    await vi.advanceTimersByTimeAsync(500);
+    director.observe(undefined, 'playing', 'stock');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(save).toHaveBeenCalledOnce();
+    director.observe('win', 'finished');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(save).toHaveBeenCalledTimes(2);
+    await director.stop();
+    await director.replay();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
   it('leaves OBS completely read-only with both controls off', async () => {
     const { obs, onError } = desk();
     const viewer = new ObsDirector(obs, { game: 'Gameplay', replay: false }, undefined, onError);

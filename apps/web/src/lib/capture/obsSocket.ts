@@ -10,6 +10,7 @@ type Replies = {
   GetCurrentProgramScene: { currentProgramSceneName: string };
   GetSourceScreenshot: { imageData: string };
   GetReplayBufferStatus: { outputActive: boolean };
+  StartReplayBuffer: void;
   SaveReplayBuffer: void;
   SetCurrentProgramScene: void;
 };

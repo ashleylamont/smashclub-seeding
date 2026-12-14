@@ -9,6 +9,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Select, SelectItem } from '../components/ui/Select';
 import { Switch } from '../components/ui/Switch';
 import { CaptureSource, type Source } from '../components/CaptureSource';
+import { useCaptureTimestamps } from '../lib/capture/useCaptureTimestamps';
 import { CaptureRecording } from '../components/CaptureRecording';
 import { CaptureScoring } from '../components/CaptureScoring';
 import { authClient } from '../lib/auth';
@@ -70,7 +71,15 @@ function Access({ planId, userId }: { planId: string; userId: string }) {
         description="The capture desk requires a native event."
       />
     );
-  return <Desk data={data} interrupted={query.isError} refresh={query.refetch} />;
+  return (
+    <Desk
+      key={planId}
+      userId={userId}
+      data={data}
+      interrupted={query.isError}
+      refresh={query.refetch}
+    />
+  );
 }
 
 function pairingInfo(data: Overview, requested?: string) {
@@ -95,10 +104,12 @@ function pairingInfo(data: Overview, requested?: string) {
 }
 
 function Desk({
+  userId,
   data,
   interrupted,
   refresh,
 }: {
+  userId: string;
   data: Overview;
   interrupted: boolean;
   refresh: () => Promise<unknown>;
@@ -114,6 +125,12 @@ function Desk({
   const local = mode === 'file';
   const analysis = useAnalysis(stream, video, pairing, names, local || !match ? undefined : game);
   const { frame: observed, highlight } = analysis;
+  const times = useCaptureTimestamps(
+    `${userId}.${planId}`,
+    stream,
+    station?.name ?? 'Game',
+    highlight,
+  );
   const { frame, selectFighter } = useFighterOrder(observed, pairing, stream, analysis.roundId);
   const published =
     data.settings.published && !['cancelled', 'complete'].includes(data.plan.status);
@@ -191,7 +208,21 @@ function Desk({
             </strong>
           </header>
           <Monitor stream={stream} video={video} analysis={analysis} names={names} />
-          <CaptureRecording stream={stream} label={station?.name ?? 'Game'} moment={highlight} />
+          <CaptureRecording
+            stream={stream}
+            label={station?.name ?? 'Game'}
+            moment={highlight}
+            mark={times.mark}
+          />
+          {times.download && (
+            <div className="ui-actions">
+              <Button onClick={times.download}>Download timestamps</Button>
+              <span className="muted">
+                All detected moments ·{' '}
+                {times.volatile ? 'download before reloading' : 'kept in this tab'}
+              </span>
+            </div>
+          )}
         </div>
         <div className="capture-controls">
           <section className="card">
@@ -207,6 +238,8 @@ function Desk({
               stream={stream}
               onStream={setStream}
               winId={analysis.winId}
+              highlight={highlight}
+              mark={times.mark}
               phase={
                 data.broadcastPresentation?.mode === 'progress' ? 'intermission' : frame?.phase
               }

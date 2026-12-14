@@ -181,6 +181,7 @@ async function mockObs(page: Page) {
   const calls: string[] = [];
   let jpeg = '';
   let scene = 'Gameplay';
+  let buffering = false;
   await page.routeWebSocket('ws://127.0.0.1:4455/', (ws) => {
     requests++;
     ws.onMessage((payload) => {
@@ -194,7 +195,9 @@ async function mockObs(page: Page) {
       const { requestId, requestType } = d;
       calls.push(requestType);
       if (requestType === 'SetCurrentProgramScene') scene = d.requestData.sceneName;
+      if (requestType === 'StartReplayBuffer') buffering = true;
       const results: Record<string, unknown> = {
+        GetReplayBufferStatus: { outputActive: buffering },
         GetCurrentProgramScene: { currentProgramSceneName: scene },
         GetInputList: { inputs: [{ inputName: 'Clean HDMI' }] },
         GetSceneList: {
@@ -640,13 +643,40 @@ for (const mode of ['display', 'device'] as const) {
         (v) => v.id,
       ),
     ).toEqual([]);
+    await page.getByRole('switch', { name: /Save wins/ }).click();
+    await page.getByText('Start OBS Replay Buffer').click();
+    await expect(page.getByText(/Replay Buffer running/)).toBeVisible();
+    await page.getByRole('switch', { name: 'Include highlights' }).click();
     await page.getByText('Enable OBS controls').click();
+    await page.evaluate(() => (document.body.dataset.remaining = '2'));
+    await expect.poll(() => obs.calls.filter((c) => c === 'SaveReplayBuffer').length).toBe(1);
+    await page.getByText('Save OBS replay now').press('Enter');
+    await expect.poll(() => obs.calls.filter((c) => c === 'SaveReplayBuffer').length).toBe(2);
+    await expect(page.getByText(/2 replay requests accepted/)).toBeVisible();
+    await page.screenshot({ path: info.outputPath('obs-buffer.png'), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    expect(
+      (await new AxeBuilder({ page }).include('.capture-desk').analyze()).violations.map(
+        (v) => v.id,
+      ),
+    ).toEqual([]);
+    const download = page.waitForEvent('download');
+    await page.getByText('Download timestamps').click();
+    const file = await download;
+    const text = await (await file.createReadStream()).toArray();
+    expect(Buffer.concat(text).toString()).toMatch(
+      /From input start[\s\S]*Z  \|  00:00:\d{2}\.\d+.*takes a stock[\s\S]*Manual OBS replay/,
+    );
     await page.getByText('Show split screen for 4s').click();
     await expect.poll(() => obs.scene).toBe('Side by side');
     await page.getByText('Disconnect OBS').click();
     await expect.poll(() => obs.scene).toBe('Gameplay');
-    await page.evaluate(() => (document.body.dataset.remaining = '2'));
-    await expect(page.getByText('3 – 2 stocks')).toBeVisible();
+    await page.evaluate(() => (document.body.dataset.remaining = '1'));
+    await expect(page.getByText('3 – 1 stocks')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Download timestamps')).toBeVisible();
     expect(obs.calls).not.toContain('GetSourceScreenshot');
     expect(obs.calls).not.toContain('GetInputList');
     expect(unexpected).toEqual([]);

@@ -27,6 +27,7 @@ interface Props {
   stream: MediaStream | null;
   label: string;
   moment?: Highlight;
+  mark: (text: string) => void;
 }
 
 function elapsed(seconds: number) {
@@ -44,7 +45,7 @@ function RecordingClock() {
   return <span className="capture-rec-clock">Recording {elapsed(seconds)}</span>;
 }
 
-export function CaptureRecording({ stream, label, moment }: Props) {
+export function CaptureRecording({ stream, label, moment, mark }: Props) {
   const [mode, setMode] = useState<RecordingMode>('clips');
   const [automatic, setAutomatic] = useState(true);
   const [clips, setClips] = useState<Recording[]>([]);
@@ -179,7 +180,10 @@ export function CaptureRecording({ stream, label, moment }: Props) {
                 <Button
                   variant="primary"
                   disabled={status === 'stopping'}
-                  onClick={() => setMessage(session.current?.mark('Manual marker') ?? '')}
+                  onClick={() => {
+                    mark('Manual marker');
+                    setMessage(session.current?.mark('Manual marker') ?? '');
+                  }}
                 >
                   {mode === 'clips' ? 'Keep clip' : 'Add marker'}
                 </Button>

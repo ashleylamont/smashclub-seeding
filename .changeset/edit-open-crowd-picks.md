@@ -9,3 +9,5 @@ If Capture desk stays on **Waiting for game**, choose **Start game manually**. C
 For smoother local recordings, start a tab or camera input, then open **OBS scenes and replays** to control OBS while keeping the original video feed.
 
 Capture desk recognises fighters from remaining stocks as well as fresh games. If you missed confirming sides while counting wins, check the detected winner and confirm the point after the game.
+
+Use **OBS scenes and replays** to start OBS’s Replay Buffer and save wins, extra highlights or manual clips without recording in the browser. **Download timestamps** backs up detected moments even if no clip was saved.

@@ -274,3 +274,5 @@ Reviewed the expanded OBS scene controls on a 390px light display capture and a 
 Reviewed the signal readout below the game on both the desktop and mobile Capture desk fixtures. Synthetic reader tests include blue and yellow bars, shifted bars and icon-only tracking without false wins.
 
 Reviewed the pending point on a 390px light and 1440px dark Capture desk. Chromium verified keyboard confirmation in swapped order, the manual correction fallback and a stale score invalidating the shortcut. In both themes a synthetic 3–2 mid-game start identified Ness and Peach from their stock icons. Recorded opening samples still included ambiguous fighters, for which the desk retains the manual override.
+
+Reviewed the active buffer, manual replay action and timestamp export at 390px light and 1440px dark. The mock OBS socket received a stock-loss request and a keyboard-triggered save, with no source screenshot requests. Verified the downloaded text and reload recovery, disconnect behaviour, long aliases, width and scoped Axe checks. The real OBS encoder, output files and capture hardware need a venue check.
