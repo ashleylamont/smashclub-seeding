@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.33.6
+
+### Patch Changes
+
+- 14 December 2026 · **Fix** · Link errors to the exact Nemesis build and include browser layout, connection state or the failing API operation to help diagnose problems. Verify private source maps against each published release. [#718](https://github.com/ashleylamont/smashclub-seeding/pull/718) · [build 8229165](https://github.com/ashleylamont/smashclub-seeding/commit/8229165f6d55f259b886937331cfcb7255eefb16)
+
 ## 0.33.5
 
 ### Patch Changes
