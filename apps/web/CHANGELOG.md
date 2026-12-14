@@ -2,6 +2,13 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.33.5
+
+### Patch Changes
+
+- 14 December 2026 · **Fix** · Linked players appear on the Crowd Picks leaderboard and get a profile rank after their first settled pick. Rankings still use the latest 12 results and give shorter streaks less weight. [#724](https://github.com/ashleylamont/smashclub-seeding/pull/724) · [build 45a1bae](https://github.com/ashleylamont/smashclub-seeding/commit/45a1baeac2ea231339384725f1ce4218587f8630)
+- 14 December 2026 · **Fix** · TOs can adjust ladder rounds before finals and see provisional ratings by round in Run matches. Automatic Crowd Picks opens all confirmed upcoming matches. Opening odds follow WHR where available, with a smaller influence from free picks than staked picks. [#723](https://github.com/ashleylamont/smashclub-seeding/pull/723) · [build 7519096](https://github.com/ashleylamont/smashclub-seeding/commit/7519096a8f07af732c6b13f1129a6946495caca1)
+
 ## 0.33.4
 
 ### Patch Changes
