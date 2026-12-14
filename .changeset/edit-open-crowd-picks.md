@@ -13,3 +13,5 @@ Capture desk recognises fighters from remaining stocks as well as fresh games. I
 Use **OBS scenes and replays** to start OBS’s Replay Buffer and save wins, extra highlights or manual clips without recording in the browser. **Download timestamps** backs up detected moments even if no clip was saved.
 
 Tracking resumes after a game pause when the same stock icons return. Check the suggested counts when starting mid-game or use **Correct stocks** without restarting video.
+
+The capture overlay shows the official set winner even when another organiser records the result. An enabled OBS reaction still plays after a detected win if the game stays on the results screen.

@@ -516,6 +516,24 @@
   .capture-verdict {
     animation-delay: 0s, 6.65s;
   }
+  .capture-set-winner {
+    animation-delay: 0s, 9.95s;
+  }
+  .capture-scene:has(.capture-win, .capture-set-winner)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      108deg,
+      transparent 30%,
+      var(--event-ink) 30% 40%,
+      var(--event-orange) 40% 44%,
+      transparent 44% 46%,
+      var(--event-bone) 46% 47%,
+      transparent 47%
+    );
+    animation: capture-sweep 0.54s var(--capture-ease) both;
+  }
   .capture-win::after,
   .capture-verdict::after {
     animation: capture-shine 0.96s 0.1s var(--capture-ease) backwards;
@@ -529,6 +547,14 @@
   }
   .capture-voters:last-child {
     animation-delay: 1.14s;
+  }
+}
+@keyframes capture-sweep {
+  from {
+    transform: translateX(-70%);
+  }
+  to {
+    transform: translateX(85%);
   }
 }
 @keyframes capture-punch {

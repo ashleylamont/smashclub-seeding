@@ -273,6 +273,16 @@ function Pickers({ label, names, count }: { label: string; names: string[]; coun
 
 function Verdict({ picks }: { picks: SettledPicks }) {
   const { winner, score, correct, missed, correctCount, missedCount } = picks;
+  if (!correctCount && !missedCount)
+    return (
+      <div className="capture-verdict capture-set-winner">
+        <div>
+          <span>Set winner</span>
+          <span>{score}</span>
+        </div>
+        <div>{winner}</div>
+      </div>
+    );
   const call =
     correctCount === 0
       ? 'Nobody called it!'
@@ -375,6 +385,7 @@ export function CaptureGraphics({ frame, matchId, names, caption, picks }: Props
   const phase = frame?.phase;
   const game = frame?.game;
   const pickId = picks?.id;
+  const setOnly = picks && picks.correctCount + picks.missedCount === 0;
   const [prior, setPrior] = useState({ matchId, phase, game, pickId });
   const [scene, setScene] = useState<'intro' | 'win' | 'picks' | undefined>(
     pickId && !matchId ? 'picks' : undefined,
@@ -404,12 +415,12 @@ export function CaptureGraphics({ frame, matchId, names, caption, picks }: Props
     if (!scene) return;
     const timer = window.setTimeout(
       () => setScene(undefined),
-      scene === 'picks' ? 7200 : scene === 'intro' ? 4500 : 4300,
+      scene === 'picks' ? (setOnly ? 10500 : 7200) : scene === 'intro' ? 4500 : 4300,
     );
     return () => window.clearTimeout(timer);
-  }, [scene, matchId, pickId]);
+  }, [scene, matchId, pickId, setOnly]);
   const intro = scene === 'intro';
-  const showPicks = scene === 'picks' && picks && picks.correctCount + picks.missedCount > 0;
+  const showPicks = scene === 'picks' && picks;
   const winning = scene === 'win' && frame?.winner != null ? names[frame.winner] : null;
   if (!intro && !winning && !showPicks) return null;
   return (

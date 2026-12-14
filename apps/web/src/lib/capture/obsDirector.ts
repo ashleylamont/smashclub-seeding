@@ -16,6 +16,7 @@ export class ObsDirector {
   private lastReplay = -Infinity;
   private lastWin?: string;
   private pendingUntil = 0;
+  private cue?: ReturnType<typeof setTimeout>;
   private timer?: ReturnType<typeof setTimeout>;
   private shot?: string;
   private revision = 0;
@@ -71,6 +72,9 @@ export class ObsDirector {
       this.endReaction();
       return;
     }
+    // Finishing the set on another desk releases the pairing before the
+    // victory screen clears. Let an already detected reaction finish.
+    if (phase === 'between') return;
     if (phase === 'intro' || phase === 'playing' || !winId || winId !== this.lastWin) {
       // Invalidate a scene check still in flight when a new game starts.
       this.revision++;
@@ -89,10 +93,19 @@ export class ObsDirector {
     if (winId && winId !== this.lastWin && phase === 'finished') {
       this.lastWin = winId;
       if (this.options.replay) void this.replay();
-      if (this.options.reaction) this.pendingUntil = performance.now() + 11000;
+      if (this.options.reaction) {
+        clearTimeout(this.cue);
+        this.pendingUntil = performance.now() + 11000;
+        // Give the game-winner graphic a beat even if the results HUD stays up.
+        this.cue = setTimeout(() => this.react(), 3200);
+      }
     }
+    if (phase === 'waiting') this.react();
+  }
+
+  private react() {
     if (
-      phase === 'waiting' &&
+      !this.closed &&
       this.pendingUntil > performance.now() &&
       this.options.reaction &&
       !this.shot
@@ -168,6 +181,7 @@ export class ObsDirector {
 
   async stop() {
     this.closed = true;
+    clearTimeout(this.cue);
     clearTimeout(this.timer);
     await this.cutting;
     if (this.returning) await this.returning;

@@ -98,6 +98,18 @@ test('local preview needs an explicit share and an explicit publish. A win count
   expect(unexpected).toEqual([]);
 });
 
+async function mockCaptureEvents(page: Page) {
+  await page.addInitScript(() => {
+    class Events {
+      addEventListener(name: string, fn: EventListener) {
+        window.addEventListener(name, fn);
+      }
+      close() {}
+    }
+    Object.assign(window, { EventSource: Events });
+  });
+}
+
 async function receive(page: Page, packet: unknown) {
   await page.evaluate(
     (data) => window.dispatchEvent(new MessageEvent('capture', { data: JSON.stringify(data) })),
@@ -120,15 +132,7 @@ test('public source ignores stale readings, reacts once, clears lost signal and 
     sideRevision: 0,
     frame: { phase: 'playing', stocks: [2, 1], game: 1, damage: [123, 40] },
   };
-  await page.addInitScript(() => {
-    class Events {
-      addEventListener(name: string, fn: EventListener) {
-        window.addEventListener(name, fn);
-      }
-      close() {}
-    }
-    Object.assign(window, { EventSource: Events });
-  });
+  await mockCaptureEvents(page);
   await page.clock.install();
   await page.goto(`${overlay}?station=${station}&camera=1&compact=1&capture=1&controls=0`);
   await expect(page.getByLabel('Current match')).toBeVisible();
@@ -173,6 +177,44 @@ test('public source ignores stale readings, reacts once, clears lost signal and 
   await expect(page.locator('.capture-verdict')).toContainText('Sol');
   await page.clock.fastForward(7500);
   await expect(page.locator('.capture-verdict')).toHaveCount(0);
+  expect(unexpected).toEqual([]);
+});
+
+test('remote set completion keeps the winner on air without crowd picks or a final capture packet', async ({
+  page,
+}, info) => {
+  const { snapshot, unexpected } = await mockEvent(page);
+  const match = snapshot.matches.find((m) => m.status === 'playing')!;
+  const station = match.stationId;
+  Object.assign(snapshot, { crowdPickMatchIds: undefined });
+  Object.assign(match, { player1Name: 'Left', player2Name: 'West', score1: 1, score2: 1 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await mockCaptureEvents(page);
+  await page.clock.install();
+  await page.goto(`${overlay}?station=${station}&capture=1&presentation=event&controls=0`);
+  await expect(page.getByLabel('Current match')).toBeVisible();
+  await ready(page);
+  Object.assign(match, {
+    stationId: null,
+    status: 'complete',
+    winnerId: match.player2Id,
+    score1: 1,
+    score2: 2,
+    outcome: 'played',
+  });
+  await page.clock.fastForward(2600);
+  const result = page.locator('.capture-set-winner');
+  await expect(result).toContainText('West');
+  await expect(result).toContainText('2–1');
+  await expect(result).toContainText('Set winner');
+  await page.screenshot({ path: info.outputPath('remote-win.png') });
+  await page.clock.fastForward(7500);
+  await expect(result).toBeVisible();
+  await page.clock.fastForward(3200);
+  await expect(result).toHaveCount(0);
+  await page.reload();
+  await ready(page);
+  await expect(result).toHaveCount(0);
   expect(unexpected).toEqual([]);
 });
 

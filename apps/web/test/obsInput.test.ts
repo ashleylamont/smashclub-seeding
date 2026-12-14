@@ -200,9 +200,38 @@ describe('optional OBS reactions', () => {
     await director.stop();
     expect(shots).toEqual(['Players', 'Gameplay', 'Players', 'Gameplay']);
   });
+  it.each(['finished', 'between'])(
+    'shows a single reaction even when phase stays %s',
+    async (phase) => {
+      const { director, shots } = desk();
+      director.observe('one', 'finished');
+      director.observe(phase === 'between' ? undefined : 'one', phase);
+      await vi.advanceTimersByTimeAsync(3250);
+      expect(shots).toEqual(['Players']);
+      await vi.advanceTimersByTimeAsync(4000);
+      director.observe('one', 'waiting');
+      await vi.advanceTimersByTimeAsync(500);
+      expect(shots).toEqual(['Players', 'Gameplay']);
+    },
+  );
+  it('cancels a pending camera cut on disconnect, manual takeover or new play', async () => {
+    for (const cancel of ['disconnect', 'takeover', 'playing']) {
+      const { director, shots, setScene } = desk();
+      director.observe('one', 'finished');
+      await vi.advanceTimersByTimeAsync(1000);
+      if (cancel === 'disconnect') await director.stop();
+      else if (cancel === 'takeover') {
+        setScene('Break');
+        setScene('Gameplay');
+      } else director.observe('one', 'playing');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(shots).toEqual([]);
+    }
+  });
   it('ignores stale wins, other scenes and a changed match', async () => {
     const { director, shots, setScene } = desk();
     director.observe('one', 'finished');
+    director.observe('one', 'intermission');
     await vi.advanceTimersByTimeAsync(12000);
     director.observe('one', 'waiting');
     await vi.advanceTimersByTimeAsync(100);

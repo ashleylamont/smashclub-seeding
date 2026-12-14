@@ -103,6 +103,18 @@ function pairingInfo(data: Overview, requested?: string) {
   return { station, match, display, pairing, names, game };
 }
 
+function directorPhase(
+  data: Overview,
+  paired: boolean,
+  stream: MediaStream | null,
+  analysis: ReturnType<typeof useAnalysis>,
+) {
+  if (data.broadcastPresentation?.mode === 'progress') return 'intermission';
+  const phase = analysis.frame?.phase;
+  if (!paired && stream && !analysis.error && (!phase || phase === 'waiting')) return 'between';
+  return phase;
+}
+
 function Desk({
   userId,
   data,
@@ -240,9 +252,7 @@ function Desk({
               winId={analysis.winId}
               highlight={highlight}
               mark={times.mark}
-              phase={
-                data.broadcastPresentation?.mode === 'progress' ? 'intermission' : frame?.phase
-              }
+              phase={directorPhase(data, Boolean(match), stream, analysis)}
             />
             {local ? (
               <p className="muted">
