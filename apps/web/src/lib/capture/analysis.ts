@@ -7,6 +7,9 @@ import type { CaptureFrame, Highlight } from './types';
 
 export type Observation = {
   frame?: CaptureFrame;
+  paused?: boolean;
+  suggested?: [number, number];
+  signal?: CaptureReader['signal'];
   roundId?: number;
   tagOrder?: 'same' | 'swapped';
   ready?: boolean;
@@ -132,6 +135,9 @@ export function useAnalysis(
 ) {
   const [state, setState] = useState<Observation & { source?: MediaStream; pairing?: string }>({});
   const [observers] = useState(() => new Set<(reading: Observation) => void>());
+  const manual = useRef<((stocks: [number, number], correct: boolean) => boolean) | undefined>(
+    undefined,
+  );
   const identity = useRef<CaptureIdentity>(undefined);
   const context = useRef({ names, liveGame });
   useEffect(() => {
@@ -162,6 +168,18 @@ export function useAnalysis(
     let game = 0;
     let active = false,
       tagOrder: Observation['tagOrder'];
+    manual.current = (stocks, correct) => {
+      if (correct) {
+        if (!reader.correct(stocks)) return false;
+        moments = new Moments();
+        return true;
+      }
+      if (!reader.start(stocks)) return false;
+      tags.reset();
+      tagOrder = undefined;
+      moments = new Moments();
+      return true;
+    };
     let last = performance.now();
     function clear(error: string) {
       reader.reset();
@@ -189,17 +207,24 @@ export function useAnalysis(
           tagOrder = undefined;
         } else if (!active) {
           active = true;
-          fighters = new FighterReader();
-          lastFighters = undefined;
-          roundId++;
+          if (!reader.resumed) {
+            fighters = new FighterReader();
+            lastFighters = undefined;
+            roundId++;
+          }
         }
         if (reading.phase === 'playing') {
           game = context.current.liveGame ?? roundId;
           const order = tags.read(reader.pixels);
           tagOrder ??= order;
         }
-        if (reader.pixels && reading.stocks?.every((n) => n === 3))
-          lastFighters = fighters.read(reader.pixels, refs);
+        if (
+          reader.pixels &&
+          reading.phase === 'playing' &&
+          reading.stocks &&
+          reader.signal !== 'missing'
+        )
+          lastFighters = fighters.read(reader.pixels, refs, reading.stocks);
         const frame = {
           ...reading,
           game: active ? game : (context.current.liveGame ?? roundId + 1),
@@ -207,6 +232,9 @@ export function useAnalysis(
         };
         publish({
           frame,
+          signal: reader.signal,
+          paused: reader.paused,
+          suggested: reader.signal === 'ribbons' && !reading.stocks ? reader.suggested : undefined,
           roundId,
           tagOrder,
           ready: tags.ready,
@@ -221,6 +249,7 @@ export function useAnalysis(
       stop();
       clearInterval(watchdog);
       identity.current = undefined;
+      manual.current = undefined;
     };
   }, [stream, video, pairing, observers]);
   const result: Observation = state.source === stream && state.pairing === pairing ? state : {};
@@ -228,6 +257,8 @@ export function useAnalysis(
     ...result,
     observers,
     sourceId: stream?.id,
+    startGame: (stocks: [number, number]) => manual.current?.(stocks, false) ?? false,
+    correctStocks: (stocks: [number, number]) => manual.current?.(stocks, true) ?? false,
     calibrate: () => identity.current?.calibrate(),
   };
 }

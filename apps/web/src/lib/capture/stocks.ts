@@ -109,13 +109,75 @@ function medianIcon(opening: Pair<Uint8Array>[], side: Side) {
 
 export class StockTracker {
   private readonly opening: Pair<Uint8Array>[] = [];
+  private misses = 0;
   private readonly pending: Pair<number> = [0, 0];
   private readonly left: Pair<number> = [3, 3];
   private icons?: Pair<Uint8Array>;
 
+  private readonly recent: Pair<Uint8Array>[] = [];
+  private manual = false;
+  private readonly verified: Pair<boolean> = [true, true];
+
+  // Keep just the first icon on each side. A TO can supply the counts even
+  // when compression or HUD motion prevents matching all six copies.
+  sample(data: Uint8ClampedArray) {
+    this.recent.push([icon(data, 0), icon(data, 1)]);
+    if (this.recent.length > 4) this.recent.shift();
+  }
+
+  private previous?: Pair<number>;
+  suggested?: Pair<number>;
+
+  // Suggest only counts seen on consecutive frames. These are for the
+  // operator to check, never evidence of a stock loss or a win.
+  suggest(data: Uint8ClampedArray) {
+    const counts: Pair<number> = [0, 0];
+    for (const side of sides) {
+      const template = this.recent.length === 4 && medianIcon(this.recent, side);
+      if (!template) break;
+      for (let i = 0; i < 3 && visible(data, template, side, i); i++) counts[side]++;
+    }
+    this.suggested = counts.every((n, i) => n > 0 && n === this.previous?.[i]) ? counts : undefined;
+    this.previous = counts;
+  }
+
+  start(counts: Pair<number>) {
+    if (this.recent.length !== 4 || !counts.every((n) => Number.isInteger(n) && n >= 1 && n <= 3))
+      return false;
+    const left = medianIcon(this.recent, 0),
+      right = medianIcon(this.recent, 1);
+    if (!left || !right) return false;
+    this.icons = [left, right];
+    this.interrupted();
+    this.manual = true;
+    for (const side of sides) this.left[side] = counts[side];
+    this.verified.fill(false);
+    return true;
+  }
+
+  // A returning HUD must show the same fighters, in the same order, with
+  // exactly the same number of stocks. Reject a new game or an unseen KO.
+  matchesPause(data: Uint8ClampedArray) {
+    const icons = this.icons;
+    if (!icons || this.left.includes(0)) return false;
+    for (const side of sides) {
+      for (let slot = 0; slot < 3; slot++) {
+        if (visible(data, icons[side], side, slot) !== slot < this.left[side]) return false;
+      }
+    }
+    return true;
+  }
+
+  // Only a real coloured HUD may confirm eliminations. Missing both colour
+  // strips can still sustain a manual start when both leading icons remain.
+  holdsManual(data: Uint8ClampedArray) {
+    const icons = this.icons;
+    return this.manual && icons && sides.every((side) => visible(data, icons[side], side, 0));
+  }
+
   interrupted() {
     this.pending.fill(0);
-    this.opening.length = 0;
+    this.opening.length = this.misses = 0;
   }
   private calibrate(data: Uint8ClampedArray) {
     const frame: Pair<Uint8Array> = [icon(data, 0), icon(data, 1)];
@@ -124,14 +186,16 @@ export class StockTracker {
         (side) => visible(data, frame[side], side, 1) && visible(data, frame[side], side, 2),
       )
     ) {
-      this.opening.length = 0;
+      // An occasional hit flash should not discard a good opening. Require
+      // ten positive samples with at most two misses and a positive last frame.
+      if (++this.misses > 2) this.interrupted();
       return;
     }
     this.opening.push(frame);
     if (this.opening.length === 10) {
       const left = medianIcon(this.opening, 0),
         right = medianIcon(this.opening, 1);
-      this.opening.length = 0;
+      this.opening.length = this.misses = 0;
       if (left && right) this.icons = [left, right];
     }
   }
@@ -148,6 +212,11 @@ export class StockTracker {
       const missing =
         !visible(data, icons[side], side, slot, 48) &&
         (slot > 0 || !stillShaped(data, icons[side], side));
+      // After a manual start a mismatched icon cannot immediately become a KO.
+      if (!this.verified[side]) {
+        if (!missing) this.verified[side] = true;
+        continue;
+      }
       let corroborated = false;
       if (missing) {
         // Another icon on the same player must remain legible, or for

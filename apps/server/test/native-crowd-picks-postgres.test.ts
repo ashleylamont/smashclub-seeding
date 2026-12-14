@@ -109,6 +109,18 @@ it('serializes submissions and play across independent Act runtimes', async () =
       { picks: 0, stakedTenths: 0 },
     ],
   });
+  const owner = spectators[a.status === 'fulfilled' ? 0 : 1]!;
+  const edit = {
+    ...attempt,
+    expectedPickRevision: 0,
+    wager: { ...stake, stake: 3 as const, grossTenths: 53 },
+  };
+  const edits = await Promise.allSettled(
+    [0, 1].map(() => owner.pick({ ...edit, requestId: crypto.randomUUID() })),
+  );
+  expect(edits.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+  expect((await owner.view({ planId })).wallet).toEqual({ availableTenths: 270 });
+  expect((await second.replay(planId)).crowdPicks).toHaveLength(1);
   await command({
     kind: 'dispatch',
     matchId: match.id,

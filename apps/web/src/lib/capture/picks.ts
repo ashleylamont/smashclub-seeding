@@ -40,26 +40,29 @@ export function settledPicks(match: LiveMatch, results: PublicMatch) {
 
 // Only the pairing we actually showed can take a curtain call. No backfill
 // on load, no other station's result, no names from operator-only responses.
-export function useSettledPicks(data: PublicEventSnapshot | undefined, stationId?: string) {
+export function useStationResult(
+  data: PublicEventSnapshot | undefined,
+  stationId?: string,
+  includeUnpicked = false,
+) {
   const scope = stationId && data ? `${data.plan.id}/${stationId}` : undefined;
   const current =
     scope && data?.matches.find((m) => m.status === 'playing' && m.stationId === stationId)?.id;
-  const featured = current && data?.crowdPickMatchIds?.includes(current) ? current : undefined;
+  const eligible = Boolean(current && data?.crowdPickMatchIds?.includes(current));
   const [seen, setSeen] = useState({
     scope,
     current,
-    featured,
-    candidate: undefined as string | undefined,
+    eligible,
+    candidate: undefined as { id: string; eligible: boolean } | undefined,
   });
-  if (seen.scope !== scope || seen.current !== current || seen.featured !== featured) {
-    // The feature can disappear from the public list the moment voting settles.
+  if (seen.scope !== scope || seen.current !== current) {
     const candidate =
-      scope === seen.scope &&
-      !current &&
-      data?.matches.some((m) => m.id === seen.featured && m.status === 'complete')
-        ? seen.featured
+      scope === seen.scope && !current && seen.current
+        ? { id: seen.current, eligible: seen.eligible }
         : undefined;
-    setSeen({ scope, current, featured, candidate });
+    setSeen({ scope, current, eligible, candidate });
+  } else if (eligible && !seen.eligible) {
+    setSeen({ ...seen, eligible: true });
   }
   useEffect(() => {
     if (!seen.candidate) return;
@@ -70,9 +73,44 @@ export function useSettledPicks(data: PublicEventSnapshot | undefined, stationId
     return () => clearTimeout(timer);
   }, [seen.candidate]);
   const completed =
-    seen.candidate && data?.matches.find((m) => m.id === seen.candidate && m.status === 'complete');
-  const picks = useCrowdMatchPicks(data?.plan.id ?? '', completed ? completed.id : undefined);
-  return completed && picks.data && !picks.isError
-    ? settledPicks(completed, picks.data)
-    : undefined;
+    seen.candidate &&
+    data?.matches.find(
+      (m) =>
+        m.id === seen.candidate?.id &&
+        m.status === 'complete' &&
+        m.outcome === 'played' &&
+        !m.scoreReviewPending,
+    );
+  const picks = useCrowdMatchPicks(
+    data?.plan.id ?? '',
+    seen.candidate?.eligible ? completed?.id : undefined,
+  );
+  if (!completed) return;
+  const settled =
+    seen.candidate?.eligible && picks.data && !picks.isError
+      ? settledPicks(completed, picks.data)
+      : undefined;
+  if (settled || !includeUnpicked) return settled;
+
+  // The authoritative set result is independent of whether anybody picked.
+  const { winnerId, player1Id, player2Id, score1, score2 } = completed;
+  if (
+    !winnerId ||
+    score1 == null ||
+    score2 == null ||
+    (winnerId !== player1Id && winnerId !== player2Id)
+  )
+    return;
+  const first = winnerId === player1Id;
+  const winner = first ? completed.player1Name : completed.player2Name;
+  if (!winner) return;
+  return {
+    id: completed.id,
+    winner,
+    score: first ? `${score1}–${score2}` : `${score2}–${score1}`,
+    correct: [],
+    missed: [],
+    correctCount: 0,
+    missedCount: 0,
+  };
 }

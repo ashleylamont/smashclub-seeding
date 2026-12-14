@@ -264,3 +264,19 @@ Checked Event Night with 21 upcoming sets and the TO Run matches and Event setup
 ### December 14 capture folder
 
 Reviewed the capture desk with a saved highlight at 390 and 1440 pixels in both themes. The dark theme contrast check caught a low-contrast tab-only action. Switched it to the shared default button and reran the capture suite. The keyboard test uses a synthetic game feed and substitutes the native picker with a browser file system directory. It verifies local playback, file retention after removing the entry from the tab and a fallback download on denied writes. Native permission prompts remain a manual check.
+
+### December 14 open pick edits and manual capture
+
+Reviewed the Event Night edit form at 390 and 1440 pixels in both palettes, including keyboard access, long names, the revised payout, cancel and returning to a free pick. Checked the Capture desk with a synthetic game at 390 pixels in light and 1440 in dark. Swapped the two players, started with three stocks against two and tracked the next loss without a score command. The dark theme contrast check caught the Cancel control. Using the shared default button fixed it. Both suites passed including the scoped Axe checks. Real OBS hardware and compressed venue feeds remain unverified.
+
+Reviewed the expanded OBS scene controls on a 390px light display capture and a 1440px dark video input. Both browser fixtures switched to a split shot, returned to gameplay and kept tracking after disconnect. Neither requested an OBS screenshot. The tests use a simulated OBS socket and a synthetic local track.
+
+Reviewed the signal readout below the game on both the desktop and mobile Capture desk fixtures. Synthetic reader tests include blue and yellow bars, shifted bars and icon-only tracking without false wins.
+
+Reviewed the pending point on a 390px light and 1440px dark Capture desk. Chromium verified keyboard confirmation in swapped order, the manual correction fallback and a stale score invalidating the shortcut. In both themes a synthetic 3–2 mid-game start identified Ness and Peach from their stock icons. Recorded opening samples still included ambiguous fighters, for which the desk retains the manual override.
+
+Reviewed the active buffer, manual replay action and timestamp export at 390px light and 1440px dark. The mock OBS socket received a stock-loss request and a keyboard-triggered save, with no source screenshot requests. Verified the downloaded text and reload recovery, disconnect behaviour, long aliases, width and scoped Axe checks. The real OBS encoder, output files and capture hardware need a venue check.
+
+Checked the paused and expanded stock editor states at 390px light and 1440px dark. A simulated pause hid both HUDs for over three seconds after a 3–2 start. The same fighters and confirmed order returned, and the next loss moved to 3–1. Saving stocks sent no scoring request. A separate reader test covers the photographed 1–3 restart.
+
+Inspected the 1920 × 1080 remote-finish fixture. The winning second player and 2–1 score remain readable over the dimmed results grid with the QR clear. The test confirms the card stays on air past the camera shot, expires and does not replay on refresh. The capture suite passed all 19 browser cases including the separate settled-picks presentation.

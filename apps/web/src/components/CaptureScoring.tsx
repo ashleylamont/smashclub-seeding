@@ -7,6 +7,7 @@ import type { Command, Overview } from '../pages/admin/dispatchTypes';
 import { MatchScoring } from '../pages/admin/OpsMatchScoring';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Feedback';
+import { Select, SelectItem } from './ui/Select';
 import { Switch } from './ui/Switch';
 
 type Display = NonNullable<ReturnType<typeof broadcastPlayers>>;
@@ -28,7 +29,11 @@ export function CaptureScoring({
   refresh: () => Promise<unknown>;
 }) {
   const [message, setMessage] = useState('');
-  const [skipped, setSkipped] = useState('');
+  const [skipped, setSkipped] = useState<{
+    message: string;
+    point?: ReturnType<typeof gamePoint>;
+    name?: string;
+  }>();
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -53,7 +58,7 @@ export function CaptureScoring({
     setMessage('');
     try {
       await work();
-      if (editing) setSkipped('');
+      if (editing) setSkipped(undefined);
       setMessage(message ?? '');
     } catch (error) {
       setFailure(error instanceof Error ? error.message : 'Check the score before trying again.');
@@ -68,6 +73,7 @@ export function CaptureScoring({
     const request = retry.current!;
     void act(async () => {
       await trpc.eventOps.live.command.mutate({ ...request, planId: match.eventPlanId });
+      if (command.kind === 'progress') setSkipped(undefined);
       retry.current = undefined;
     }, success);
   }
@@ -140,6 +146,10 @@ export function CaptureScoring({
       handled.current = winId;
       if (!automatic || !live) return;
       const command = gamePoint(match, display, frame.winner);
+      const unchanged =
+        basis.current?.round === roundId &&
+        basis.current.source === analysis.sourceId &&
+        basis.current.revision === match.progressRevision;
       const reason = editing
         ? 'The score editor was open.'
         : blocked
@@ -158,9 +168,13 @@ export function CaptureScoring({
       if (!command || reason) {
         const side = frame.winner === 0 ? 'Left' : 'Right';
         setAutomatic(false);
-        setSkipped(
-          `Game ${frame.game} · ${side} side won. ${reason ?? 'The score limit was reached.'} No point added. Counting paused.`,
-        );
+        // Freeze both revisions at detection. A second desk or a side swap
+        // must never silently retarget a late confirmation.
+        setSkipped({
+          message: `Game ${frame.game} · ${side} side won. ${reason ?? 'The score limit was reached.'} No point added. Counting paused.`,
+          point: unchanged && !editing && !blocked && !checked ? command : undefined,
+          name: (frame.winner === 0 ? display.left : display.right).name ?? undefined,
+        });
         return;
       }
       send(command, 'Live score updated. Finish the match when the set is over.');
@@ -173,16 +187,34 @@ export function CaptureScoring({
       observers.delete(read);
     };
   }, [observers]);
-  const playing = frame?.phase === 'playing';
+  const phase = frame?.phase;
+  const playing = phase === 'playing';
+  const point = skipped?.point;
+  const current =
+    point &&
+    point.expectedProgressRevision === match.progressRevision &&
+    point.capture.sideRevision === display.revision;
   return (
     <>
       {skipped && (
         <Notice tone="warning">
-          {skipped}
+          {skipped.message}
+          {point && !current && ' The score or sides changed. Check the live score.'}
           {!editing && (
-            <Button size="small" onClick={() => setSkipped('')}>
-              Score is correct
-            </Button>
+            <div className="ui-actions">
+              {current && skipped.name && (
+                <Button
+                  variant="primary"
+                  disabled={blocked}
+                  onClick={() => send(point, 'Live score updated. Counting is still paused.')}
+                >
+                  Confirm win for {skipped.name}
+                </Button>
+              )}
+              <Button size="small" disabled={busy} onClick={() => setSkipped(undefined)}>
+                Score is correct
+              </Button>
+            </div>
           )}
         </Notice>
       )}
@@ -190,6 +222,24 @@ export function CaptureScoring({
         <Notice tone="danger">{failure}</Notice>
       ) : (
         message && !skipped && !editing && <Notice tone="success">{message}</Notice>
+      )}
+      {(phase === 'waiting' || playing) && (
+        <ManualStart
+          key={phase}
+          playing={playing}
+          suggested={frame?.stocks ?? analysis.suggested}
+          display={display}
+          disabled={blocked || editing}
+          swap={swap}
+          start={(stocks) => {
+            if (playing) return analysis.correctStocks(stocks);
+            if (!analysis.startGame(stocks)) return false;
+            setConfirmed(undefined);
+            setBaseline(undefined);
+            setFailure('');
+            return true;
+          }}
+        />
       )}
       <MatchScoring
         match={match}
@@ -201,9 +251,11 @@ export function CaptureScoring({
         {null}
       </MatchScoring>
       <div className="ui-actions">
-        <Button disabled={blocked || editing} onClick={swap}>
-          Swap sides
-        </Button>
+        {phase !== 'waiting' && (
+          <Button disabled={blocked || editing} onClick={swap}>
+            Swap sides
+          </Button>
+        )}
         {playing && live && (
           <Button
             variant={checked ? 'default' : 'primary'}
@@ -240,6 +292,102 @@ export function CaptureScoring({
           </p>
         </>
       )}
+    </>
+  );
+}
+
+function ManualStart({
+  playing,
+  suggested,
+  display,
+  disabled,
+  swap,
+  start,
+}: {
+  display: Display;
+  disabled: boolean;
+  swap: () => void;
+  playing: boolean;
+  suggested?: [number, number];
+  start: (stocks: [number, number]) => boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [selection, setCounts] = useState<[number, number]>();
+  const counts = selection ?? suggested ?? [0, 0];
+  const show = () => {
+    setFailed(false);
+    setCounts(suggested);
+    setOpen(true);
+  };
+  const submit = () => {
+    if (start(counts)) setOpen(false);
+    else setFailed(true);
+  };
+  if (!open && playing)
+    return (
+      <Button disabled={disabled} onClick={show}>
+        Correct stocks
+      </Button>
+    );
+  if (!open)
+    return (
+      <div className="ui-actions">
+        <Button variant="primary" disabled={disabled} onClick={show}>
+          Start game manually
+        </Button>
+        <Button disabled={disabled} onClick={swap}>
+          Swap sides
+        </Button>
+      </div>
+    );
+  return (
+    <>
+      <p>
+        {playing
+          ? 'Set remaining stocks in screen order. This won’t change the game score.'
+          : 'Check the stocks against the game. Game tags can differ.'}
+      </p>
+      <div className="capture-start">
+        {([0, 1] as const).map((side) => (
+          <label key={side} className="ui-field">
+            {side === 0 ? 'Left' : 'Right'} · {side === 0 ? display.left.name : display.right.name}
+            <Select
+              disabled={disabled}
+              value={String(counts[side])}
+              onValueChange={(value) => {
+                const next: [number, number] = [...counts];
+                next[side] = Number(value);
+                setCounts(next);
+              }}
+            >
+              {!counts[side] && <SelectItem value="0">Choose stocks</SelectItem>}
+              {[3, 2, 1].map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {n === 1 ? '1 stock' : `${n} stocks`}
+                </SelectItem>
+              ))}
+            </Select>
+          </label>
+        ))}
+      </div>
+      {failed && (
+        <Notice tone="warning">
+          Can’t read both stock icons. Check the clean game feed and try again with both icons
+          visible.
+        </Notice>
+      )}
+      <div className="ui-actions">
+        <Button variant="primary" disabled={disabled || counts.includes(0)} onClick={submit}>
+          {playing ? 'Save stocks' : 'Start tracking'}
+        </Button>
+        {!playing && (
+          <Button disabled={disabled} onClick={swap}>
+            Swap sides
+          </Button>
+        )}
+        <Button onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
     </>
   );
 }

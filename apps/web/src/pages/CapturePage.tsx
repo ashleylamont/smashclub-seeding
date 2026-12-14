@@ -9,6 +9,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Select, SelectItem } from '../components/ui/Select';
 import { Switch } from '../components/ui/Switch';
 import { CaptureSource, type Source } from '../components/CaptureSource';
+import { useCaptureTimestamps } from '../lib/capture/useCaptureTimestamps';
 import { CaptureRecording } from '../components/CaptureRecording';
 import { CaptureScoring } from '../components/CaptureScoring';
 import { authClient } from '../lib/auth';
@@ -70,7 +71,15 @@ function Access({ planId, userId }: { planId: string; userId: string }) {
         description="The capture desk requires a native event."
       />
     );
-  return <Desk data={data} interrupted={query.isError} refresh={query.refetch} />;
+  return (
+    <Desk
+      key={planId}
+      userId={userId}
+      data={data}
+      interrupted={query.isError}
+      refresh={query.refetch}
+    />
+  );
 }
 
 function pairingInfo(data: Overview, requested?: string) {
@@ -94,11 +103,25 @@ function pairingInfo(data: Overview, requested?: string) {
   return { station, match, display, pairing, names, game };
 }
 
+function directorPhase(
+  data: Overview,
+  paired: boolean,
+  stream: MediaStream | null,
+  analysis: ReturnType<typeof useAnalysis>,
+) {
+  if (data.broadcastPresentation?.mode === 'progress') return 'intermission';
+  const phase = analysis.frame?.phase;
+  if (!paired && stream && !analysis.error && (!phase || phase === 'waiting')) return 'between';
+  return phase;
+}
+
 function Desk({
+  userId,
   data,
   interrupted,
   refresh,
 }: {
+  userId: string;
   data: Overview;
   interrupted: boolean;
   refresh: () => Promise<unknown>;
@@ -114,6 +137,12 @@ function Desk({
   const local = mode === 'file';
   const analysis = useAnalysis(stream, video, pairing, names, local || !match ? undefined : game);
   const { frame: observed, highlight } = analysis;
+  const times = useCaptureTimestamps(
+    `${userId}.${planId}`,
+    stream,
+    station?.name ?? 'Game',
+    highlight,
+  );
   const { frame, selectFighter } = useFighterOrder(observed, pairing, stream, analysis.roundId);
   const published =
     data.settings.published && !['cancelled', 'complete'].includes(data.plan.status);
@@ -191,7 +220,21 @@ function Desk({
             </strong>
           </header>
           <Monitor stream={stream} video={video} analysis={analysis} names={names} />
-          <CaptureRecording stream={stream} label={station?.name ?? 'Game'} moment={highlight} />
+          <CaptureRecording
+            stream={stream}
+            label={station?.name ?? 'Game'}
+            moment={highlight}
+            mark={times.mark}
+          />
+          {times.download && (
+            <div className="ui-actions">
+              <Button onClick={times.download}>Download timestamps</Button>
+              <span className="muted">
+                All detected moments ·{' '}
+                {times.volatile ? 'download before reloading' : 'kept in this tab'}
+              </span>
+            </div>
+          )}
         </div>
         <div className="capture-controls">
           <section className="card">
@@ -207,9 +250,9 @@ function Desk({
               stream={stream}
               onStream={setStream}
               winId={analysis.winId}
-              phase={
-                data.broadcastPresentation?.mode === 'progress' ? 'intermission' : frame?.phase
-              }
+              highlight={highlight}
+              mark={times.mark}
+              phase={directorPhase(data, Boolean(match), stream, analysis)}
             />
             {local ? (
               <p className="muted">
@@ -359,7 +402,9 @@ function Monitor({
       : !frame
         ? 'Connecting'
         : frame.phase === 'waiting'
-          ? 'Waiting for game'
+          ? analysis.paused
+            ? 'Tracking paused'
+            : 'Waiting for game'
           : frame.phase === 'intro'
             ? 'Match intro'
             : frame.winner !== undefined
@@ -397,6 +442,19 @@ function Monitor({
         <span>{signal}</span>
         <span>{frame?.stocks ? `${frame.stocks.join(' – ')} stocks` : highlight?.text}</span>
       </div>
+      {analysis.signal && frame && ['playing', 'waiting'].includes(frame.phase) && (
+        <span className="ui-field-hint">
+          {analysis.paused
+            ? 'Tracking resumes when the same stock icons return. If the counts changed, start manually.'
+            : analysis.signal === 'ribbons'
+              ? frame.stocks
+                ? 'Game HUD detected'
+                : 'Player bars detected · looking for matching stock icons'
+              : analysis.signal === 'icons'
+                ? 'Tracking by stock icons · check the final point manually if player bars stay hidden'
+                : 'Player bars not detected · check that the game fills the 16:9 input'}
+        </span>
+      )}
       {error && <Notice tone="warning">{error}</Notice>}
     </>
   );

@@ -1,7 +1,7 @@
 import { CaptureCall, CaptureGraphics, CaptureMeter } from '../components/CaptureGraphics';
 import { useStationFrame } from '../lib/capture/feed';
 import type { CaptureFrame, CapturePacket } from '../lib/capture/types';
-import { useSettledPicks } from '../lib/capture/picks';
+import { useStationResult } from '../lib/capture/picks';
 import { seasonalMode, useSmashmas, type SeasonalMode } from '../lib/smashmas';
 import { SeasonSelect } from '../components/Smashmas';
 import { BroadcastIntermission } from '../components/BroadcastIntermission';
@@ -257,7 +257,7 @@ function EventDisplay({ planId, overlay = false }: { planId: string; overlay?: b
 
   const connectedStation = online && !query.isError ? broadcastStation?.id : undefined;
   const packet = useStationFrame(planId, capture ? connectedStation : undefined);
-  const picks = useSettledPicks(query.data, connectedStation);
+  const picks = useStationResult(query.data, connectedStation, capture && overlay);
   const publicationUnavailable = eventUnavailable(query.error);
   if (!query.data || publicationUnavailable)
     return (

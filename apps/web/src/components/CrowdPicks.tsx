@@ -174,7 +174,7 @@ function SignedInCrowdPicks({
 }) {
   const heading = useId();
   const stakeId = useId();
-  const attempt = useRef<Pick | null>(null);
+  const save = usePickRequest(planId);
   const [stakedMatch, setStakedMatch] = useState<string>();
   const [refreshingQuote, setRefreshingQuote] = useState(false);
   const picks = useQuery({
@@ -233,6 +233,7 @@ function SignedInCrowdPicks({
     .reverse();
   const stake = stakedMatch === current.matchId && (balance ?? 0) >= 10 ? 1 : 0;
   const canPick = !closed && current.status === 'open' && current.canPick;
+  const edit = closed ? null : current.edit;
   const showMarket = current.status === 'open' || current.status === 'locked';
   const submittedHere = pick.variables?.matchId === current.matchId;
   const status = interrupted
@@ -248,23 +249,7 @@ function SignedInCrowdPicks({
       stake && grossTenths !== null
         ? { stake, grossTenths, quoteRevision: current.market.revision }
         : undefined;
-    const prior = attempt.current;
-    if (
-      !prior ||
-      prior.matchId !== current.matchId ||
-      prior.entrantId !== entrantId ||
-      prior.wager?.stake !== wager?.stake ||
-      prior.wager?.quoteRevision !== wager?.quoteRevision
-    )
-      attempt.current = {
-        planId,
-        matchId: current.matchId,
-        entrantId,
-        requestId: crypto.randomUUID(),
-        publicChoice: true,
-        ...(wager && { wager }),
-      };
-    pick.mutate(attempt.current!);
+    save(current.matchId, entrantId, wager, pick.mutate);
   }
 
   return (
@@ -282,7 +267,19 @@ function SignedInCrowdPicks({
           </p>
         </>
       )}
-      {showMarket ? (
+      {edit ? (
+        <EditablePick
+          key={`${current.matchId}:${edit.revision}`}
+          current={current}
+          edit={edit}
+          interrupted={interrupted}
+          pending={pick.isPending}
+          reset={pick.reset}
+          save={(entrantId, wager, revision) =>
+            save(current.matchId, entrantId, wager, pick.mutate, revision)
+          }
+        />
+      ) : showMarket ? (
         <div className="crowd-picks-market">
           {[current.player1, current.player2].map(({ id, name }, side) => {
             const market = current.market.sides[side]!;
@@ -318,7 +315,7 @@ function SignedInCrowdPicks({
           {current.player1.name} vs {current.player2.name}
         </p>
       )}
-      {balance !== undefined && (
+      {!edit && balance !== undefined && (
         <div className="crowd-picks-stake">
           <p>{balance / 10} points available</p>
           {canPick && (
@@ -340,19 +337,12 @@ function SignedInCrowdPicks({
       {canPick && stake > 0 && (
         <p className="muted">An upset can pay more. Your return includes the point you stake.</p>
       )}
-      {showMarket && current.ownWager && (
-        <p>
-          {current.ownWager.stake} {current.ownWager.stake === 1 ? 'point' : 'points'} staked ·{' '}
-          {current.ownWager.grossTenths / 10} points if correct
-        </p>
-      )}
+      {!edit && <WagerLine wager={showMarket ? current.ownWager : null} />}
       <p role="status">
         {status}
         {decided > 0 && ` · ${correct} of ${decided} correct`}
       </p>
-      {pick.error && submittedHere && current.canPick && (
-        <Notice tone="danger">{pick.error.message}</Notice>
-      )}
+      {pick.error && submittedHere && <Notice tone="danger">{pick.error.message}</Notice>}
       {showMarket && (
         <CrowdPicksOdds
           open={current.status === 'open'}
@@ -416,4 +406,170 @@ function MatchSupporters({
       <CrowdMatchPicksLink planId={planId} matchId={matchId} />
     </div>
   );
+}
+
+function usePickRequest(planId: string) {
+  const attempt = useRef<Pick | null>(null);
+  return (
+    matchId: string,
+    entrantId: string,
+    wager: Pick['wager'],
+    send: (input: Pick) => void,
+    expectedPickRevision?: number,
+  ) => {
+    const prior = attempt.current;
+    if (
+      !prior ||
+      prior.matchId !== matchId ||
+      prior.entrantId !== entrantId ||
+      prior.expectedPickRevision !== expectedPickRevision ||
+      prior.wager?.stake !== wager?.stake ||
+      prior.wager?.grossTenths !== wager?.grossTenths ||
+      prior.wager?.quoteRevision !== wager?.quoteRevision
+    )
+      attempt.current = {
+        planId,
+        matchId,
+        entrantId,
+        requestId: crypto.randomUUID(),
+        publicChoice: true,
+        ...(expectedPickRevision !== undefined && { expectedPickRevision }),
+        ...(wager && { wager }),
+      };
+
+    send(attempt.current!);
+  };
+}
+
+function EditablePick({
+  current,
+  edit,
+  interrupted,
+  pending,
+  save,
+  reset,
+}: {
+  current: FeaturedSet;
+  edit: NonNullable<FeaturedSet['edit']>;
+  interrupted: boolean;
+  pending: boolean;
+  save: (entrantId: string, wager: Pick['wager'], revision: number) => void;
+  reset: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [entrantId, setEntrantId] = useState(current.ownPick!);
+  const originalStake = current.ownWager?.stake ?? 0;
+  const [stake, setStake] = useState<0 | 1 | 3>(originalStake);
+  const spendable = edit.availableTenths;
+  function cancel() {
+    setEditing(false);
+    setEntrantId(current.ownPick!);
+    setStake(originalStake);
+    reset();
+  }
+  if (!editing)
+    return (
+      <>
+        <p>
+          {current.player1.name} vs {current.player2.name}
+        </p>
+        <WagerLine wager={current.ownWager} />
+        <div className="crowd-picks-stake">
+          <Button
+            disabled={interrupted || pending}
+            onClick={() => {
+              reset();
+              setEditing(true);
+            }}
+          >
+            Change pick
+          </Button>
+          {spendable !== null && (
+            <p>{Math.max(0, spendable - originalStake * 10) / 10} points available</p>
+          )}
+        </div>
+      </>
+    );
+  const changed = entrantId !== current.ownPick || stake !== originalStake;
+  const selectedQuote = stake
+    ? edit.quote.sides[entrantId === current.player1.id ? 0 : 1].returnsTenths[stake]
+    : null;
+  const wager =
+    stake && selectedQuote !== null
+      ? { stake, grossTenths: selectedQuote, quoteRevision: edit.quote.revision }
+      : undefined;
+  return (
+    <>
+      <strong>Change your pick</strong>
+      <div className="crowd-picks-market">
+        {[current.player1, current.player2].map(({ id, name }) => (
+          <div key={id} className="crowd-picks-side">
+            <Button
+              aria-pressed={entrantId === id}
+              variant={entrantId === id ? 'primary' : 'default'}
+              disabled={interrupted || pending}
+              onClick={() => setEntrantId(id)}
+            >
+              {name}
+            </Button>
+          </div>
+        ))}
+      </div>
+      {spendable != null && (
+        <>
+          <div className="ui-actions" role="group" aria-label="Play points">
+            {([0, 1, 3] as const).map((amount) => (
+              <Button
+                key={amount}
+                aria-pressed={stake === amount}
+                variant={stake === amount ? 'primary' : 'default'}
+                disabled={interrupted || pending || amount * 10 > spendable}
+                onClick={() => setStake(amount)}
+              >
+                {amount === 0 ? 'Free' : amount === 1 ? '1 point' : '3 points'}
+              </Button>
+            ))}
+          </div>
+          {changed && (
+            <p>
+              {stake
+                ? selectedQuote === null
+                  ? 'No return available. Choose Free or change your pick.'
+                  : `Get ${selectedQuote / 10} points if correct.`
+                : 'Free pick.'}{' '}
+              {(!stake || selectedQuote !== null) &&
+                spendable >= stake * 10 &&
+                `${(spendable - stake * 10) / 10} points available after saving.`}
+            </p>
+          )}
+        </>
+      )}
+      <div className="ui-actions">
+        <Button
+          variant="primary"
+          pending={pending}
+          disabled={
+            interrupted ||
+            !changed ||
+            (stake > 0 && (selectedQuote === null || (spendable ?? 0) < stake * 10))
+          }
+          onClick={() => save(entrantId, wager, edit.revision)}
+        >
+          Save changes
+        </Button>
+        <Button disabled={pending} onClick={cancel}>
+          Cancel
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function WagerLine({ wager }: { wager: FeaturedSet['ownWager'] }) {
+  return wager ? (
+    <p>
+      {wager.stake} {wager.stake === 1 ? 'point' : 'points'} staked · {wager.grossTenths / 10}{' '}
+      points if correct
+    </p>
+  ) : null;
 }

@@ -4,13 +4,19 @@ interface Options {
   game: string;
   reaction?: string;
   replay: boolean;
+  highlights?: boolean;
+  initialMoment?: string;
+  requested?: () => void;
 }
 
 // Lifecycle is scoped to one explicitly started source. Scene changes from
 // outside the desk cancel the pending shot, including its automatic return.
 export class ObsDirector {
+  private lastHighlight?: string;
+  private lastReplay = -Infinity;
   private lastWin?: string;
   private pendingUntil = 0;
+  private cue?: ReturnType<typeof setTimeout>;
   private timer?: ReturnType<typeof setTimeout>;
   private shot?: string;
   private revision = 0;
@@ -38,6 +44,7 @@ export class ObsDirector {
   ) {
     this.obs = obs;
     this.options = options;
+    this.lastHighlight = options.initialMoment;
     this.lastWin = winId;
     this.failed = failed;
     obs.onSceneChange = this.sceneChanged;
@@ -56,26 +63,49 @@ export class ObsDirector {
     if (this.shot) this.returning = this.restore();
   }
 
-  observe(winId?: string, phase?: string) {
+  observe(winId?: string, phase?: string, highlightId?: string) {
+    const fresh = highlightId && highlightId !== this.lastHighlight;
+    this.lastHighlight = highlightId;
     if (this.closed) return;
     if (phase === 'intermission') {
       this.lastWin = winId;
       this.endReaction();
       return;
     }
+    // Finishing the set on another desk releases the pairing before the
+    // victory screen clears. Let an already detected reaction finish.
+    if (phase === 'between') return;
     if (phase === 'intro' || phase === 'playing' || !winId || winId !== this.lastWin) {
       // Invalidate a scene check still in flight when a new game starts.
       this.revision++;
       this.pendingUntil = 0;
       if (this.shot) this.returning = this.restore();
     }
+    // Coalesce nearby hits and stock changes. Never suppress a win.
+    if (
+      this.options.replay &&
+      this.options.highlights &&
+      fresh &&
+      phase === 'playing' &&
+      performance.now() - this.lastReplay >= 10000
+    )
+      void this.replay();
     if (winId && winId !== this.lastWin && phase === 'finished') {
       this.lastWin = winId;
       if (this.options.replay) void this.replay();
-      if (this.options.reaction) this.pendingUntil = performance.now() + 11000;
+      if (this.options.reaction) {
+        clearTimeout(this.cue);
+        this.pendingUntil = performance.now() + 11000;
+        // Give the game-winner graphic a beat even if the results HUD stays up.
+        this.cue = setTimeout(() => this.react(), 3200);
+      }
     }
+    if (phase === 'waiting') this.react();
+  }
+
+  private react() {
     if (
-      phase === 'waiting' &&
+      !this.closed &&
       this.pendingUntil > performance.now() &&
       this.options.reaction &&
       !this.shot
@@ -85,7 +115,9 @@ export class ObsDirector {
     }
   }
 
-  private async replay() {
+  async replay() {
+    if (this.closed || !this.options.replay) return;
+    this.lastReplay = performance.now();
     const rev = this.revision;
     try {
       const status = await this.obs.request('GetReplayBufferStatus');
@@ -93,7 +125,11 @@ export class ObsDirector {
         this.failed('Start the Replay Buffer in OBS to save the next win.');
         return;
       }
-      if (await this.ownsGame(rev)) await this.obs.request('SaveReplayBuffer');
+      if (await this.ownsGame(rev)) {
+        await this.obs.request('SaveReplayBuffer');
+        if (!this.closed) this.options.requested?.();
+      } else if (!this.closed && this.revision === rev)
+        this.failed('Replay skipped. The gameplay scene is not on air.');
     } catch {
       this.failed('Could not save the OBS replay. Check the Replay Buffer in OBS.');
     }
@@ -145,6 +181,7 @@ export class ObsDirector {
 
   async stop() {
     this.closed = true;
+    clearTimeout(this.cue);
     clearTimeout(this.timer);
     await this.cutting;
     if (this.returning) await this.returning;

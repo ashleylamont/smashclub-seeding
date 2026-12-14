@@ -284,7 +284,18 @@ export function settledPublicCrowdPicks(state: TournamentState) {
   );
 }
 
-function availableTenths(state: TournamentState, playerIds: ReadonlySet<string>) {
+type Pick = NonNullable<TournamentState['crowdPicks']>[number];
+
+function canEditPick(picks: Pick[], own: Pick, pickerIds: ReadonlySet<string>) {
+  // Never transfer a pick between accounts or reveal a previously private choice.
+  return (
+    own.publicChoice &&
+    (own.playerId ? pickerIds.has(own.playerId) : !pickerIds.size) &&
+    !picks.some((other) => other !== own && other.playerId && pickerIds.has(other.playerId))
+  );
+}
+
+function availableTenths(state: TournamentState, playerIds: ReadonlySet<string>, replacing?: Pick) {
   const participated = [
     ...state.matches,
     ...(state.supersededPlayedSets ?? []).map(({ match }) => match),
@@ -295,7 +306,8 @@ function availableTenths(state: TournamentState, playerIds: ReadonlySet<string>)
   );
   let balance = 300 + (participated ? 30 : 0);
   for (const pick of state.crowdPicks ?? []) {
-    if (!pick.wager || !pick.playerId || !playerIds.has(pick.playerId)) continue;
+    if (pick === replacing || !pick.wager || !pick.playerId || !playerIds.has(pick.playerId))
+      continue;
     const feature = state.crowdFeatures?.find((row) => row.matchId === pick.matchId);
     if (!feature) continue;
     const match = state.matches.find((row) => row.id === pick.matchId);
@@ -376,18 +388,32 @@ export function decideCrowdPicks(state: TournamentState, envelope: CommandEnvelo
     entrants.every((id) => !pickerIds.has(id)),
     'You cannot pick your own set.',
   );
-  requireFact(
-    !state.crowdPicks?.some(
-      (pick) =>
-        pick.matchId === match.id &&
-        (pick.actorId === envelope.actorId || (pick.playerId && pickerIds.has(pick.playerId))),
-    ),
-    'You already have a pick for this set.',
-  );
+  const picks = state.crowdPicks?.filter((pick) => pick.matchId === feature.matchId) ?? [];
+  const own = picks.find((pick) => pick.actorId === envelope.actorId);
+  if (command.expectedPickRevision !== undefined) {
+    requireFact(
+      own &&
+        command.publicChoice &&
+        canEditPick(picks, own, pickerIds) &&
+        (own.revision ?? 0) === command.expectedPickRevision,
+      'Your pick changed. Review your saved pick and try again.',
+    );
+    requireFact(
+      own.entrantId !== command.entrantId || own.wager?.stake !== command.wager?.stake,
+      'Choose a different winner or stake.',
+    );
+  } else {
+    requireFact(
+      !own && !picks.some((pick) => pick.playerId && pickerIds.has(pick.playerId)),
+      'You already have a pick for this set.',
+    );
+  }
   if (command.wager) {
     const { wager } = command;
-    const picks = state.crowdPicks?.filter((pick) => pick.matchId === feature.matchId) ?? [];
-    const market = marketFor(feature, picks);
+    const market = marketFor(
+      feature,
+      picks.filter((pick) => pick !== own),
+    );
     const quote =
       market.sides[command.entrantId === feature.player1Id ? 0 : 1].returnsTenths[wager.stake];
     requireFact(
@@ -395,7 +421,7 @@ export function decideCrowdPicks(state: TournamentState, envelope: CommandEnvelo
       'Odds changed. Review the new return and pick again.',
     );
     requireFact(
-      availableTenths(state, pickerIds) >= wager.stake * 10,
+      availableTenths(state, pickerIds, own) >= wager.stake * 10,
       'You do not have enough points for that stake.',
     );
   }
@@ -449,6 +475,18 @@ export function crowdPicksView(
           : open
             ? 'open'
             : 'paused';
+    const edit =
+      status === 'open' && !isEntrant && own && canEditPick(picks, own, pickerIds)
+        ? {
+            revision: own.revision ?? 0,
+            availableTenths: pickerIds.size ? availableTenths(state, pickerIds, own) : null,
+            // Price the replacement as if the old choice were withdrawn first.
+            quote: marketFor(
+              feature,
+              picks.filter((pick) => pick !== own),
+            ),
+          }
+        : null;
     if (winnerId && ownPick) {
       tally.decided++;
       if (winnerId === ownPick) tally.correct++;
@@ -464,6 +502,7 @@ export function crowdPicksView(
       matchRevision: winnerId ? match!.revision : null,
       resultRevision: winnerId ? (state.result?.revision ?? null) : null,
       ownPick,
+      edit,
       isEntrant,
       ownWager: own?.wager ? { stake: own.wager.stake, grossTenths: own.wager.grossTenths } : null,
       market: { ...market, source: feature.forecast?.source ?? 'even' },

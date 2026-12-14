@@ -1,4 +1,6 @@
+import type { Highlight } from '../lib/capture/types';
 import { useEffect, useRef, useState } from 'react';
+import { Disclosure } from './ui/Disclosure';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Feedback';
 import { Select, SelectItem } from './ui/Select';
@@ -17,6 +19,8 @@ export function CaptureSource({
   onStream,
   phase,
   winId,
+  highlight,
+  mark,
 }: {
   mode: Source;
   change: (mode: Source) => void;
@@ -24,6 +28,8 @@ export function CaptureSource({
   onStream: (s: MediaStream | null) => void;
   phase?: string;
   winId?: string;
+  highlight?: Highlight;
+  mark: (text: string) => void;
 }) {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [device, setDevice] = useState('');
@@ -84,6 +90,7 @@ export function CaptureSource({
             deviceId: device ? { exact: device } : undefined,
             width: { ideal: 1920 },
             height: { ideal: 1080 },
+            frameRate: { ideal: 30 },
           },
           audio: false,
         });
@@ -129,7 +136,13 @@ export function CaptureSource({
         </Select>
       </label>
       {mode === 'obs' ? (
-        <ObsInput onStream={onStream} phase={phase} winId={winId} />
+        <ObsInput
+          onStream={onStream}
+          phase={phase}
+          winId={winId}
+          highlight={highlight}
+          mark={mark}
+        />
       ) : (
         <>
           {mode === 'device' && !stream && (
@@ -169,6 +182,11 @@ export function CaptureSource({
             <Button pending={busy} variant="primary" onClick={() => void start()}>
               {mode === 'device' ? 'Start video input' : 'Share tab or window'}
             </Button>
+          )}
+          {stream && mode !== 'file' && (
+            <Disclosure key={stream.id} title="OBS scenes and replays">
+              <ObsInput phase={phase} winId={winId} highlight={highlight} mark={mark} />
+            </Disclosure>
           )}
           {error && <Notice tone="danger">{error}</Notice>}
         </>

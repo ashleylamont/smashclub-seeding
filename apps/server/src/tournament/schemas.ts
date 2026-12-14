@@ -307,6 +307,7 @@ const CrowdFeature = z.object({
   voidedFor: z.enum(['withdrawn', 'pairing_changed', 'event_ended']).optional(),
 });
 const CrowdPick = z.object({
+  revision: revision.optional(),
   matchId: id,
   entrantId: id,
   playerId: id.nullable(),
@@ -463,6 +464,7 @@ export const Command = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('submitCrowdPick'),
+    expectedPickRevision: revision.optional(),
     matchId: id,
     entrantId: id,
     playerId: id.nullable(),
