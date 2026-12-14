@@ -43,6 +43,7 @@ export class HudReader {
   private meters = [new Meter(), new Meter()];
   private readonly damage = new DamageReader();
   private last: CaptureReading = { phase: 'waiting' };
+  signal: 'ribbons' | 'icons' | 'missing' = 'missing';
   private sampled = -Infinity;
   private seen = -Infinity;
   private introAt = -Infinity;
@@ -52,6 +53,7 @@ export class HudReader {
   private zoomUntil = -Infinity;
 
   reset() {
+    this.signal = 'missing';
     this.tracker = new StockTracker();
     this.meters = [new Meter(), new Meter()];
     this.last = { phase: 'waiting' };
@@ -73,8 +75,12 @@ export class HudReader {
     if (now - this.sampled < 140) return this.last;
     if (now - this.sampled > 600) this.tracker.interrupted();
     this.tracker.sample(data);
-    const present = activeHud(data);
-    if (!present && this.tracker.holdsManual(data)) this.seen = now;
+    const ribbons = activeHud(data);
+    // Manual tracking can still read the digits and intermediate stocks
+    // when the colour strips are obscured. Both leading icons must match,
+    // so this fallback can never claim somebody lost their last stock.
+    const present = ribbons || this.tracker.holdsManual(data);
+    this.signal = ribbons ? 'ribbons' : present ? 'icons' : 'missing';
     if (!present && now - this.seen >= 3000 && this.last.stocks) this.reset();
     this.sampled = now;
     if (!present) {
@@ -129,6 +135,10 @@ export class CaptureReader {
 
   start(stocks: [number, number]) {
     return this.hud.start(stocks, performance.now());
+  }
+
+  get signal() {
+    return this.hud.signal;
   }
 
   /** Current frame for local name matching. Never send pixels to the overlay. */

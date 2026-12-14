@@ -37,16 +37,33 @@ export function captureFrame(ctx: CanvasRenderingContext2D, source: CanvasImageS
   return ctx.getImageData(0, 0, width, height).data;
 }
 
+// Controller ports determine ribbon colours independently of the player tags.
+// Keep the original red/blue test and accept distinct saturated port colours.
+// A shared vertical offset accommodates slight cropping or capture scaling.
+function ribbon(data: Uint8ClampedArray, side: Side, top: number) {
+  let red = 0,
+    green = 0,
+    blue = 0;
+  for (let y = top; y < top + 4; y++)
+    for (let x = 83; x < 228; x++) {
+      const p = pixel(side * corner + x, y);
+      red += data[p];
+      green += data[p + 1];
+      blue += data[p + 2];
+    }
+  const min = 40 * 145 * 4;
+  if (green - Math.max(red, blue) > min) return 'green';
+  if (Math.min(red, green) - blue > min) return 'yellow';
+  if (red - blue > min) return 'red';
+  if (blue - red > min) return 'blue';
+}
 export function activeHud(data: Uint8ClampedArray) {
-  return sides.every((side) => {
-    let margin = 0;
-    for (let y = 91; y < 95; y++)
-      for (let x = 83; x < 228; x++) {
-        const p = pixel(side * corner + x, y);
-        margin += data[p] - data[p + 2];
-      }
-    return (side ? -margin : margin) > 40 * 145 * 4;
-  });
+  for (const y of [91, 89, 93, 87, 95]) {
+    const left = ribbon(data, 0, y);
+    const right = ribbon(data, 1, y);
+    if (left && right && left !== right) return true;
+  }
+  return false;
 }
 
 // Look for the paired red / blue name ribbons below bright character titles.

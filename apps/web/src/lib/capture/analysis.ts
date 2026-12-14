@@ -7,6 +7,7 @@ import type { CaptureFrame, Highlight } from './types';
 
 export type Observation = {
   frame?: CaptureFrame;
+  signal?: CaptureReader['signal'];
   roundId?: number;
   tagOrder?: 'same' | 'swapped';
   ready?: boolean;
@@ -215,6 +216,7 @@ export function useAnalysis(
         };
         publish({
           frame,
+          signal: reader.signal,
           roundId,
           tagOrder,
           ready: tags.ready,

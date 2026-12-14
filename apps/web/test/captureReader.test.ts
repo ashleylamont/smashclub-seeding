@@ -102,6 +102,42 @@ describe('capture reader', () => {
     expect(reader.start([3, 3], 810)).toBe(true);
     for (let i = 5; i < 20; i++) expect(reader.read(hud(3, 1), i * 200).stocks).toEqual([3, 3]);
   });
+  it('tracks two humans on blue and yellow controller ports, with a slight vertical offset', () => {
+    const tick = run();
+    function ports(left: number) {
+      const frame = hud(left, 3);
+      for (const side of sides)
+        for (let y = 87; y < 95; y++)
+          for (let x = 83; x < 228; x++)
+            frame.set(
+              y >= 91 ? [0, 0, 0] : side ? [220, 175, 10] : [15, 20, 240],
+              pixel(side * corner + x, y),
+            );
+      return frame;
+    }
+    expect(tick(ports(3), 10).stocks).toEqual([3, 3]);
+    expect(tick(ports(2), 3).stocks).toEqual([2, 3]);
+    tick(ports(1), 3);
+    expect(tick(ports(0), 3).winner).toBe(1);
+  });
+  it('reads damage and losses after a manual start without colour ribbons but cannot award a win on icons alone', () => {
+    const reader = new HudReader();
+    function noBars(n: number) {
+      const frame = hud(n, 3);
+      frame.fill(0, pixel(0, 91), pixel(0, 95));
+      digit(frame, 0, false, [245, 245, 245]);
+      return frame;
+    }
+    for (let i = 0; i < 6; i++) reader.read(noBars(3), i * 200);
+    expect(reader.start([3, 3], 1010)).toBe(true);
+    expect(reader.read(noBars(3), 1200).damage).toEqual([0, null]);
+    expect(reader.signal).toBe('icons');
+    for (let i = 7; i < 10; i++) reader.read(noBars(2), i * 200);
+    expect(reader.read(noBars(2), 2000).stocks).toEqual([2, 3]);
+    for (let i = 11; i < 14; i++) reader.read(noBars(1), i * 200);
+    for (let i = 14; i < 20; i++) expect(reader.read(noBars(0), i * 200).winner).toBeUndefined();
+    expect(reader.signal).toBe('missing');
+  });
   it('holds through obscured digits, registers a burst and resets damage on loss', () => {
     const tick = run();
     const frame = hud();

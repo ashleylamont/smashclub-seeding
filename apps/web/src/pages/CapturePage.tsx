@@ -397,6 +397,17 @@ function Monitor({
         <span>{signal}</span>
         <span>{frame?.stocks ? `${frame.stocks.join(' – ')} stocks` : highlight?.text}</span>
       </div>
+      {analysis.signal && frame && ['playing', 'waiting'].includes(frame.phase) && (
+        <span className="ui-field-hint">
+          {analysis.signal === 'ribbons'
+            ? frame.stocks
+              ? 'Game HUD detected'
+              : 'Player bars detected · looking for matching stock icons'
+            : analysis.signal === 'icons'
+              ? 'Tracking by stock icons · check the final point manually if player bars stay hidden'
+              : 'Player bars not detected · check that the game fills the 16:9 input'}
+        </span>
+      )}
       {error && <Notice tone="warning">{error}</Notice>}
     </>
   );
