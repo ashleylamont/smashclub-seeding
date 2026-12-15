@@ -2,6 +2,14 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.34.1
+
+### Patch Changes
+
+- 15 December 2026 · **Fix** · Sign in to pick a winner and return to the same event’s Crowd Picks tab. [#733](https://github.com/ashleylamont/smashclub-seeding/pull/733) · [build 1fc64d2](https://github.com/ashleylamont/smashclub-seeding/commit/1fc64d26afed069fa9a2a8857d551d06dea4093f)
+
+  **Fix** · Newly generated single-elimination brackets with placement matches now pair the semi-final losers to decide third and fourth. Existing draws keep their original matches.
+
 ## 0.34.0
 
 ### Minor Changes
