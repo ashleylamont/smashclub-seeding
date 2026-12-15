@@ -282,6 +282,15 @@ describe('custom tournament pipelines through shipped APIs', () => {
       .select()
       .from(tournaments)
       .where(inArray(tournaments.id, publication.tournamentIds));
+    const recap = await caller(null).public.recap({ slug: archiveRows[0]!.challongeSlug });
+    const playoff = recap?.facts.find(
+      ({ fact }) =>
+        fact.kind === 'grand_finals' && fact.tournamentId === publication.tournamentIds[1],
+    );
+    expect(playoff?.fact).toMatchObject({
+      bracketReset: false,
+      winner: { playerId: board.nativeBrackets[1]!.standings[0]!.playerId },
+    });
     const archive = (await caller(null).public.eventOverview({
       slug: archiveRows[0]!.challongeSlug,
     }))!;
