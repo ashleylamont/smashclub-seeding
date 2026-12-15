@@ -92,7 +92,7 @@ export function LoginPage() {
             : claim
               ? 'Continue to your account to request a claim or edit your linked player profile.'
               : crowdPicks
-                ? 'Sign in with the account linked to your player profile to make Crowd Picks.'
+                ? 'Sign in to pick a winner. You can link your player profile in Crowd Picks or keep picking as a spectator.'
                 : play
                   ? 'Sign in to report a score. You’ll return to the event.'
                   : 'Claim your player profile and edit your public alias and main characters.'}

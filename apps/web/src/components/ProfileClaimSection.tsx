@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
 import { CharacterPicker } from './CharacterPicker';
 import { Button } from './ui/Button';
@@ -8,10 +8,11 @@ import { LoadingState, Notice } from './ui/Feedback';
 import { Field } from './ui/Field';
 import { Input } from './ui/Input';
 import type { MyClaim } from '../lib/apiTypes';
-import { useMyClaims } from '../lib/auth';
+import { useMyClaims, useRefreshPlayerIdentity } from '../lib/auth';
 import { formatDate } from '../lib/format';
 import { mainCharactersAnchor } from '../lib/profileClaim';
 import { trpc } from '../lib/trpc';
+import '../pages/Auth.css';
 
 export function ProfileClaimSection({
   userId,
@@ -22,15 +23,9 @@ export function ProfileClaimSection({
   targetId?: string;
   claimReviewMode?: 'off' | 'triage' | 'auto';
 }) {
-  const queryClient = useQueryClient();
+  const invalidate = useRefreshPlayerIdentity(userId);
   const claims = useMyClaims(userId);
   const hash = useLocation({ select: (location) => location.hash });
-
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['me', 'claims'] });
-    void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
-    void queryClient.invalidateQueries({ queryKey: ['player'] });
-  };
 
   if (claims.isPending) return <LoadingState>Loading player profile…</LoadingState>;
   if (claims.isError)
@@ -259,7 +254,7 @@ function ProfileEditor({
   );
 }
 
-function ClaimSearch({
+export function ClaimSearch({
   targetId,
   claimReviewMode,
   onChanged,

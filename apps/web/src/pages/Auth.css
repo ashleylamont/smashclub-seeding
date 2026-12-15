@@ -139,6 +139,10 @@
   border-bottom: 1px solid var(--border);
 }
 
+.claim-search-results li > .ui-button {
+  flex-shrink: 0;
+}
+
 .claim-form-row {
   display: flex;
   gap: var(--s2);
@@ -186,6 +190,7 @@
 
 .player-claim,
 .claim-flow {
+  overflow-wrap: anywhere;
   display: grid;
   gap: var(--s3);
 }
@@ -204,8 +209,4 @@
 
 #main-characters {
   scroll-margin-top: calc(var(--nav-h, 0px) + var(--s3));
-}
-
-.player-claim {
-  overflow-wrap: anywhere;
 }
