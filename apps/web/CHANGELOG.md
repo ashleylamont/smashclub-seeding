@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.34.2
+
+### Patch Changes
+
+- 15 December 2026 · **Fix** · **Improved** · Signed-in spectators can find their player profile and request a link directly from Crowd Picks. Pending requests stay visible while you keep picking. [#735](https://github.com/ashleylamont/smashclub-seeding/pull/735) · [build cf3be1c](https://github.com/ashleylamont/smashclub-seeding/commit/cf3be1c3460eb790359d1342489de1efe88eca68)
+
 ## 0.34.1
 
 ### Patch Changes
