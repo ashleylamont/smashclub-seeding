@@ -808,6 +808,18 @@ describe('custom tournament pipelines through shipped APIs', () => {
     const ladder = (await caller(null).eventOps.snapshot({ planId })).qualification![0]!;
     expect(ladder.complete).toBe(true);
     expect(ladder.ladderHistory?.map(({ round }) => round)).toEqual([0, 1, 2, 3, 4]);
+    const ratings = qualificationView(qualified, true)[0]!.ladderRatings!;
+    expect(ratings.through).toBe(4);
+    for (const { round, order } of ladder.ladderHistory!) {
+      const byPlayer = new Map(
+        ratings.ratings.map(({ playerId, rating, previous }) => [
+          playerId,
+          round === ratings.through ? rating : previous[ratings.through - round - 1]!,
+        ]),
+      );
+      const ranked = order.map((id) => byPlayer.get(id)!);
+      expect(ranked).toEqual([...ranked].sort((a, b) => b - a));
+    }
     const order = ladder.standings.map(({ id }) => id);
     const preview = await caller().eventOps.native.preview({ planId });
     expect(preview.allowed, preview.issues.join(' ')).toBe(true);
