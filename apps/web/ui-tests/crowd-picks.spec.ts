@@ -222,7 +222,7 @@ test('keeps picks free by default and pays more for the less likely winner on a 
   ]);
 });
 
-test('shows signed-out spectators the crowd choices before they join', async ({ page }) => {
+test('shows signed-out spectators the crowd choices before they join', async ({ page }, info) => {
   const fixture = await mockEvent(page);
   const matchId = fixture.snapshot.matches[0]!.id;
   fixture.responses['eventOps.crowdPicks.match'] = {
@@ -280,6 +280,9 @@ test('shows signed-out spectators the crowd choices before they join', async ({ 
   );
   const destination = `${new URL(page.url()).origin}/play/${PLAN_ID}#crowd-picks`;
   await card.getByRole('link', { name: 'Sign in to pick' }).click();
+  await expect(page.getByText(/keep picking as a spectator/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Continue with Discord/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('crowd-login.png') });
   const request = page.waitForRequest('**/api/auth/sign-in/social');
   await page.getByRole('button', { name: /Continue with Discord/ }).click();
   expect((await request).postDataJSON().callbackURL).toBe(destination);
@@ -347,6 +350,7 @@ test('a spectator can pick for free and follow the result after the next window 
   await expect(card.getByRole('switch')).toHaveCount(0);
   await card.getByRole('button', { name: 'Moss' }).click();
   await expect(card).toContainText('Pick saved for Moss');
+  await expect(card.getByRole('button', { name: 'Find my profile' })).toBeVisible();
   expect(attempts).toEqual([
     {
       planId: PLAN_ID,
@@ -706,4 +710,93 @@ test('a boosted upset scores four even when the live forecast passes 35%', async
   tally.decided++;
   await expect(card.getByRole('status')).toContainText('Moss won · Boosted · +4 points');
   await expect(card).toContainText('Event score · 10');
+});
+
+for (const theme of ['dark', 'light'] as const) {
+  for (const width of [390, 1440]) {
+    test(`link a player from Crowd Picks in ${theme} at ${width}px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((value) => localStorage.setItem('smashclub:theme', value), theme);
+      const fixture = await mockEvent(page, { role: 'player' });
+      fixture.responses['eventOps.snapshot'] = { ...fixture.snapshot, crowdPicksRehearsal: true };
+      const pairing = {
+        matchId: crypto.randomUUID(),
+        player1: { id: crypto.randomUUID(), name: names[0] },
+        player2: { id: crypto.randomUUID(), name: names[1] },
+        canPick: true,
+        status: 'open',
+        market: evenMarket,
+        values: [1, 1],
+        ownPick: null,
+        ownBoost: false,
+        winnerId: null,
+        closedAt: null,
+      };
+      const player = { id: crypto.randomUUID(), name: names[0], verified: false };
+      fixture.responses['public.searchPlayers'] = [player];
+      fixture.responses['eventOps.crowdPicks.view'] = {
+        featured: [pairing],
+        tally: { decided: 0, correct: 0 },
+        boosts: { available: null, score: 0, starter: 3 },
+        wallet: null,
+      };
+      const requests: unknown[] = [];
+      fixture.mutationResponses.set('me.requestClaim', (input) => {
+        requests.push(input);
+        fixture.responses['me.claims'] = [
+          { status: 'pending', playerId: player.id, playerName: player.name },
+        ];
+        return null;
+      });
+      await page.goto(`/play/${PLAN_ID}#crowd-picks`);
+      const card = page.getByRole('region', { name: 'Crowd Picks' });
+      const find = card.getByRole('button', { name: 'Find my profile' });
+      await expect(find).toBeVisible();
+      await ready(page);
+      await page.screenshot({ path: info.outputPath('link-page.png') });
+      await card.screenshot({ path: info.outputPath('link-prompt.png') });
+      await find.press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'Link your player profile' });
+      await dialog.getByLabel('Search players').fill('Dragon');
+      const claim = dialog.getByRole('button', { name: /This is me/ });
+      await expect(claim).toBeEnabled();
+      await page.screenshot({ path: info.outputPath('link-search.png') });
+      expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('[role="dialog"]')
+            .withTags(['wcag2a', 'wcag2aa'])
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      await claim.press('Enter');
+      await expect(card.getByRole('link', { name: 'View request' })).toBeVisible();
+      await expect(find).toHaveCount(0);
+      await expect(card.getByRole('button', { name: /Dragon/ })).toBeEnabled();
+      expect(requests).toEqual([{ playerId: player.id }]);
+      await card.screenshot({ path: info.outputPath('link-pending.png') });
+      expect(fixture.unexpected).toEqual([]);
+    });
+  }
+}
+
+test('only offers to link an unclaimed profile on the club leaderboard', async ({ page }, info) => {
+  const fixture = await mockEvent(page, { role: 'player' });
+  fixture.responses['crowdStandings.leaderboard'] = { enabled: true, entries: [], window: 20 };
+  fixture.responses['eventOps.publicEvents'] = [];
+  await page.goto('/crowd-picks');
+  const find = page.getByRole('button', { name: 'Find my profile' });
+  await expect(find).toBeVisible();
+  await page.screenshot({ path: info.outputPath('link-board.png') });
+  await find.click();
+  await page.keyboard.press('Escape');
+  await expect(find).toBeFocused();
+  fixture.responses['me.claims'] = [
+    { status: 'approved', playerId: crypto.randomUUID(), playerName: 'Moss' },
+  ];
+  await page.reload();
+  await expect(page.getByText('No ranked spectators yet')).toBeVisible();
+  await expect(find).toHaveCount(0);
+  expect(fixture.unexpected).toEqual([]);
 });

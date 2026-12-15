@@ -1,5 +1,5 @@
 import { createAuthClient } from 'better-auth/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { trpc } from './trpc';
 
 export const authClient = createAuthClient({ basePath: '/api/auth' });
@@ -22,6 +22,16 @@ export function useMyClaims(userId: string | undefined) {
     queryFn: () => trpc.me.claims.query(),
     enabled: Boolean(userId),
   });
+}
+
+export function useRefreshPlayerIdentity(userId: string) {
+  const client = useQueryClient();
+  return () => {
+    void client.invalidateQueries({ queryKey: ['leaderboard'] });
+    void client.invalidateQueries({ queryKey: ['player'] });
+    void client.invalidateQueries({ queryKey: ['crowdPicks'] });
+    return client.invalidateQueries({ queryKey: ['me', 'claims', userId] });
+  };
 }
 
 export function useSignInOptions() {

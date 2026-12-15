@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { authClient } from '../lib/auth';
+import { CrowdPlayerLink } from '../components/CrowdPlayerLink';
 import { InfoTip } from '../components/InfoTip';
 import { Button } from '../components/ui/Button';
 import { Disclosure } from '../components/ui/Disclosure';
@@ -12,6 +14,7 @@ import './CrowdPicksPage.css';
 const standingsKey = ['crowd-standings'];
 
 export function CrowdPicksPage() {
+  const { data: session } = authClient.useSession();
   const board = useQuery({
     queryKey: standingsKey,
     queryFn: () => trpc.crowdStandings.leaderboard.query(),
@@ -61,6 +64,9 @@ export function CrowdPicksPage() {
                   </p>
                 )}
                 <Link to="/play">Find an event</Link>
+                {session && (
+                  <CrowdPlayerLink key={session.user.id} session={session} rules="club" />
+                )}
               </section>
               <Disclosure title="How to play">
                 <p>

@@ -1,3 +1,4 @@
+import { CrowdPlayerLink } from './CrowdPlayerLink';
 import { BoostPick } from './BoostPick';
 import { LegacyPick } from './LegacyPick';
 import { EventPoints } from './CrowdEventPoints';
@@ -259,6 +260,11 @@ function SignedInCrowdPicks({
   const current = selectedSet(featured, selectedMatchId);
   const match = useCrowdMatchPicks(planId, current?.matchId);
   const interrupted = !connected || picks.isError;
+  const data = picks.data;
+  const spectator = data?.boosts ? data.boosts.available === null : data?.wallet === null;
+  const playerLink = !closed && spectator && (
+    <CrowdPlayerLink session={session} rules={data?.boosts ? 'boosts' : 'points'} />
+  );
   if (!current) {
     return (
       <section className="crowd-picks crowd-picks-idle" aria-labelledby={heading}>
@@ -274,6 +280,7 @@ function SignedInCrowdPicks({
                 : 'No picks open right now. Check back between sets.'}
           </p>
         )}
+        {playerLink}
         {connected && picks.isError && (
           <div>
             <Button pending={picks.isFetching} onClick={() => void picks.refetch()}>
@@ -287,7 +294,6 @@ function SignedInCrowdPicks({
   const { correct, decided } = picks.data!.tally;
   const balance = picks.data?.wallet?.availableTenths;
   const boosts = picks.data?.boosts;
-  const spectator = boosts ? boosts.available === null : picks.data?.wallet === null;
   const previousPicks = featured?.filter((set) => set !== current && set.ownPick).reverse();
   const canPick = !closed && current.status === 'open' && current.canPick;
   const edit = closed ? null : current.edit;
@@ -354,6 +360,7 @@ function SignedInCrowdPicks({
         />
       )}
       {pick.error && submittedHere && <Notice tone="danger">{pick.error.message}</Notice>}
+      {playerLink}
       {boosts && !picks.isError && <EventPoints data={picks.data!} />}
       {showMarket && (
         <CrowdForecast
@@ -365,13 +372,6 @@ function SignedInCrowdPicks({
             name: index === 0 ? current.player1.name : current.player2.name,
           }))}
         />
-      )}
-      {canPick && spectator && (
-        <p className="muted">
-          Spectator picks count toward your event record.{' '}
-          <Link to="/me">Link a player profile</Link> for the leaderboard and{' '}
-          {boosts ? 'boosts' : 'play points'}.
-        </p>
       )}
       <MatchSupporters planId={planId} matchId={current.matchId} data={match.data} />
       {previousPicks && previousPicks.length > 0 && (

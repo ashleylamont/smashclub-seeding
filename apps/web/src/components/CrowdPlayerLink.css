@@ -1,0 +1,14 @@
+.crowd-player-link {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  padding-block: var(--s2);
+  border-block-start: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.crowd-player-link > span {
+  flex: 1 1 32ch;
+}
