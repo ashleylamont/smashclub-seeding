@@ -121,7 +121,7 @@ function bracketStories(draw: NightDraw, runs: Map<string, Run>, add: Add) {
       );
       if (
         ordered.some((s) => !s.scoreKnown || !s.set.round || s.set.round < 0) ||
-        new Set(ordered.map((s) => `${s.set.resultStage  }:${  s.set.round}`)).size !== ordered.length
+        new Set(ordered.map((s) => `${s.set.resultStage}:${s.set.round}`)).size !== ordered.length
       )
         continue;
       const losses = ordered.findIndex((s) => s.winner.playerId === id);
@@ -164,7 +164,7 @@ function cutStories(draw: NightDraw, runs: Map<string, Run>, add: Add) {
         before,
         cut,
         opponent: { playerId, name, companyCode, characters },
-        score: `${win.winnerGames  }–${  win.loserGames}`,
+        score: `${win.winnerGames}–${win.loserGames}`,
       },
       id,
       0.92,
@@ -179,7 +179,7 @@ export function nightStories(
 ) {
   const facts: RankedRecapFact[] = [];
   const add: Add = (fact, id, notability) =>
-    facts.push({ id: `${fact.kind  }:${  id}`, notability, fact });
+    facts.push({ id: `${fact.kind}:${id}`, notability, fact });
   const runs = playerRuns(played);
   marathon(runs, history, add);
   if (!draw) return facts;
