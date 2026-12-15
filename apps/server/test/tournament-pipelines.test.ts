@@ -246,7 +246,7 @@ describe('custom tournament pipelines through shipped APIs', () => {
     expect(board.nativeBrackets.map((b) => b.title)).toEqual(live.brackets.map((b) => b.title));
     expect(board.nativeBrackets[1]!.standings.map((s) => s.place)).toEqual([5, 6, 7, 8]);
     expect(board.matches.find(({ placement }) => placement)).toMatchObject({
-      label: 'Placement · Placement set 1',
+      label: 'Placement · 7th / 8th place',
       placement: true,
       parent1Outcome: 'loser',
       parent2Outcome: 'loser',
@@ -276,10 +276,9 @@ describe('custom tournament pipelines through shipped APIs', () => {
     expect(archive.brackets.find((b) => b.title === 'Placement 2')?.bracketGraphic?.scope).toBe(
       'Placement 2',
     );
-    // The five-player draw has only one contested opener, so its two
-    // semifinal losers share third in that bracket (11th overall).
+    // The five-player draw still has a playoff despite opening byes.
     expect(archive.divisions[0]!.players.map((row) => row.place)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11, 13,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
     ]);
     expect(await runtime.replay(planId)).toEqual(await runtime.state(planId));
     expect(
@@ -747,6 +746,15 @@ describe('custom tournament pipelines through shipped APIs', () => {
     ]);
     await scoreReady(planId);
     await caller().eventOps.native.finalize({ planId });
+    const completed = await caller(null).eventOps.snapshot({ planId });
+    const first = completed.nativeBrackets[0]!;
+    const playoff = completed.matches.find(
+      (m) => m.nativeBracketId === first.id && m.placement && m.nativeRound === 3,
+    )!;
+    expect(playoff.label).toContain('3rd / 4th place');
+    expect(first.standings.map((s) => s.place)).toEqual([1, 2, 3, 4, 5, 5, 7, 7]);
+    expect(first.standings[2]!.playerId).toBe(playoff.winnerId);
+    expect([playoff.player1Id, playoff.player2Id]).toContain(first.standings[3]!.playerId);
     const final = await runtime.state(planId);
     expect(final.lifecycle).toBe('finalized');
     expect(await runtime.replay(planId)).toEqual(final);

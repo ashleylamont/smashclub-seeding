@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { placementStakes } from '@smashclub/tournament-formats';
 import type { TournamentPipeline } from '@smashclub/shared';
 import type { LiveMatch } from '../src/lib/eventDisplay';
 import {
-  placementStakes,
   ladderFinalGroups,
   ladderGroupBoundaries,
   ladderRoundColumns,

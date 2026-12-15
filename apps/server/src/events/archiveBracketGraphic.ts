@@ -178,13 +178,18 @@ function verifiedPublishedTopology(bracket: DrawBracket, matches: Match[], doubl
   if (size < 1 || size > 512) return false;
   const slots = Array.from({ length: size }, (): TournamentSlot => ({ kind: 'bye' }));
   const build = double ? buildDoubleEliminationTree : buildEliminationTree;
-  const expected = bracket.format
+  const tree = bracket.format
     ? buildPipelineBracket(
         bracket.id,
         bracket.entrantIds.map((entrantId) => ({ kind: 'entrant', entrantId })),
         bracket.format,
       )
     : build(bracket.id, slots);
+  // Draws generated before the third-place playoff only have round-two placements.
+  const expected =
+    bracket.format === 'placement' && !matches.some((m) => m.placement && m.round > 2)
+      ? tree.filter((m) => !m.placement || m.round === 2)
+      : tree;
   const byPosition = new Map(matches.map((m) => [`${m.round}:${m.slot}`, m]));
   const byTemplate = new Map(expected.map((m) => [m.id, byPosition.get(`${m.round}:${m.slot}`)]));
   return (

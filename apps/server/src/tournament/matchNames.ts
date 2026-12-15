@@ -1,4 +1,4 @@
-import { knockoutMatchName } from '@smashclub/tournament-formats';
+import { knockoutMatchName, playoffName } from '@smashclub/tournament-formats';
 import type { Match, TournamentState } from './schemas';
 
 type DrawMatch = Pick<
@@ -17,7 +17,7 @@ type Draw = {
   matches: readonly DrawMatch[];
   brackets: readonly Pick<
     TournamentState['brackets'][number],
-    'id' | 'entrantIds' | 'division' | 'stage' | 'title'
+    'id' | 'entrantIds' | 'division' | 'stage' | 'title' | 'rankStart'
   >[];
 };
 type ProjectedMatchLabel = { label: string; labelFromStructure?: true };
@@ -72,8 +72,10 @@ export function projectMatchLabels(draw: Draw): Map<string, ProjectedMatchLabel>
       .filter((match) => match.placement)
       .toSorted((a, b) => a.round - b.round || a.slot - b.slot);
     for (const [index, match] of placementMatches.entries()) {
+      const name =
+        playoffName(entrants, match.round, bracket.rankStart) ?? `Placement set ${index + 1}`;
       labels.set(match.id, {
-        label: `${context ? `${context} · ` : ''}Placement set ${index + 1}`,
+        label: `${context ? `${context} · ` : ''}${name}`,
         labelFromStructure: true,
       });
     }

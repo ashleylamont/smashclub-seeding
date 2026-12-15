@@ -2,6 +2,7 @@ import type { TournamentPipeline } from '@smashclub/shared';
 import {
   buildPipelineBracket,
   knockoutMatchName,
+  playoffName,
   pipelineFinals,
   type TournamentSlot,
 } from '@smashclub/tournament-formats';
@@ -258,7 +259,8 @@ export function previewLadderBracket(group: LadderFinalGroup) {
     tree.map((m) => [
       m.id,
       m.placement
-        ? `Placement set ${placementOrder.indexOf(m.id) + 1}`
+        ? (playoffName(size, m.round, group.start) ??
+          `Placement set ${placementOrder.indexOf(m.id) + 1}`)
         : (knockoutMatchName(m, size) ?? `Round ${m.round} · Set ${m.slot + 1}`),
     ]),
   );
@@ -310,22 +312,4 @@ export function previewLadderBracket(group: LadderFinalGroup) {
     labels,
     sideLabels: new Map(tree.map((m) => [m.id, m.sides.map(sideLabel) as [string, string]])),
   };
-}
-
-const ordinals = new Intl.PluralRules('en', { type: 'ordinal' });
-function ordinal(rank: number) {
-  const suffix = { one: 'st', two: 'nd', few: 'rd', other: 'th', many: 'th', zero: 'th' }[
-    ordinals.select(rank)
-  ];
-  return rank + suffix;
-}
-
-// eliminationStandings awards every placement winner the opening losers' rank.
-// The other half share the rank immediately following that tied group.
-export function placementStakes(entrants: number, sets: number, start = 1) {
-  if (!sets || entrants !== 4 * sets) return;
-  const first = start + entrants / 2;
-  return sets > 1
-    ? `Winners tie for ${ordinal(first)} · Losers tie for ${ordinal(first + sets)}`
-    : `${ordinal(first)} / ${ordinal(first + sets)} place`;
 }

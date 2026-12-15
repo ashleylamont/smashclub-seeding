@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import {
   buildPipelineBracket,
   knockoutMatchName,
+  playoffName,
   type TournamentSlot,
 } from '@smashclub/tournament-formats';
 import { chooseOption } from '../test-support/controls';
@@ -156,7 +157,9 @@ function publishedFinals(template: Match, ids: string[]) {
     ).map((m): Match => ({
       ...template,
       id: m.id,
-      label: m.placement ? `Placement set ${m.slot - 1}` : knockoutMatchName(m, 8)!,
+      label: m.placement
+        ? (playoffName(8, m.round, bracket.rankStart) ?? `Placement set ${m.slot - 1}`)
+        : knockoutMatchName(m, 8)!,
       ...(m.placement && { placement: true as const }),
       division: bracket.division,
       stage: bracket.stage,
@@ -431,7 +434,8 @@ for (const theme of ['light', 'dark'])
       await expect(draw.locator('.event-bracket-feed')).toHaveCount(6);
       await expect(
         draw.getByRole('region', { name: 'Placement matches' }).getByRole('article'),
-      ).toHaveCount(2);
+      ).toHaveCount(3);
+      await expect(draw.getByText(/3rd \/ 4th place/).first()).toBeVisible();
       await expect(
         draw.getByRole('heading', { name: 'Quarter-finals', exact: true }),
       ).toBeVisible();
@@ -489,7 +493,9 @@ for (const theme of ['light', 'dark'])
       await expect(draw.locator('[data-selected-entrant=true]')).toContainText(name(selected));
       await expect(draw.locator('[data-selected-entrant=true]')).toContainText('Seed 1');
       const placement = draw.getByRole('region', { name: 'Placement matches' });
-      await expect(placement.getByRole('article')).toHaveCount(2);
+      await expect(placement.getByRole('article')).toHaveCount(3);
+      await expect(placement.getByText(/19th \/ 20th place/).first()).toBeVisible();
+      await expect(placement.getByText('Loser of Semi-final 1', { exact: true })).toBeVisible();
       await expect(
         placement.getByText('Winners tie for 21st · Losers tie for 23rd', { exact: true }),
       ).toBeVisible();

@@ -2,6 +2,7 @@ import { Button } from '../components/ui/Button';
 import { useState } from 'react';
 import { Link, Navigate, useSearch } from '@tanstack/react-router';
 import { authClient, useSignInOptions } from '../lib/auth';
+import { onCaughtError } from '../lib/diagnostics';
 import { LocalSignIn } from './LocalSignIn';
 import { profileAccountPath } from '../lib/profileClaim';
 import { operatorDestination, operatorPath } from '../lib/operatorDestination';
@@ -17,7 +18,8 @@ export function LoginPage() {
     : crowdPicks === 'home'
       ? '/crowd-picks'
       : crowdPicks
-        ? `/play/${crowdPicks}#crowd-picks`
+        ? // Better Auth only accepts fragments on absolute, trusted-origin callbacks.
+          new URL(`/play/${crowdPicks}#crowd-picks`, window.location.origin).href
         : play
           ? `/play/${play}${player ? `?player=${player}` : ''}`
           : profileAccountPath(claim);
@@ -67,7 +69,14 @@ export function LoginPage() {
     setError(null);
     try {
       const res = await authClient.signIn.social({ provider, callbackURL });
-      if (res.error) setError(res.error.message ?? 'Sign-in failed');
+      if (res.error) {
+        if (res.error.code === 'INVALID_CALLBACK_URL') {
+          const failure = new Error('Sign-in callback rejected');
+          failure.name = 'InvalidSignInCallback';
+          onCaughtError(failure);
+        }
+        setError(res.error.message ?? 'Sign-in failed');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed');
     }

@@ -195,9 +195,11 @@ export function BroadcastIntermission({
             <EventPlacementMatches
               entrants={page.bracket.entrantIds.length}
               rankStart={page.bracket.rankStart}
-              totalSets={
-                data.matches.filter((m) => m.nativeBracketId === page.bracket.id && m.placement)
-                  .length
+              openingSets={
+                data.matches.filter(
+                  (m) =>
+                    m.nativeBracketId === page.bracket.id && m.placement && m.nativeRound === 2,
+                ).length
               }
               matches={page.matches}
               labels={labels}

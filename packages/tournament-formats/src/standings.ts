@@ -55,12 +55,16 @@ export function eliminationStandings(
       (match) => match.placement && match.winnerId && match.player1Id && match.player2Id,
     );
     if (placement.length) {
-      const openingPlace = 2 ** ((final?.round ?? 1) - 1) + 1;
+      // Placement matches rank the losers of their own feeder round. A bronze
+      // playoff must not change the tied groups from the opening round.
+      const openingSets = placement.filter((match) => match.round === 2).length;
       for (const match of placement) {
-        places.set(match.winnerId!, openingPlace);
+        const bronze = match.round === final?.round;
+        const place = bronze ? 3 : 2 ** ((final?.round ?? 1) - 1) + 1;
+        places.set(match.winnerId!, place);
         places.set(
           match.winnerId === match.player1Id ? match.player2Id! : match.player1Id!,
-          openingPlace + placement.length,
+          place + (bronze ? 1 : openingSets),
         );
       }
     }

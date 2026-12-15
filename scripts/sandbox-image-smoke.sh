@@ -152,11 +152,30 @@ state = await rpc('eventOps.snapshot', { planId: underway.id });
 const placements = state.matches.filter((match) =>
   match.nativeBracketId === championship.id &&
   match.parent1Outcome === 'loser' && match.parent2Outcome === 'loser');
-assert.equal(placements.length, 4);
-for (const match of placements) {
+assert.equal(placements.length, 5);
+const openingPlacements = placements.filter((match) => match.nativeRound === 2);
+assert.equal(openingPlacements.length, 4);
+for (const match of openingPlacements) {
   assert.equal(match.status, 'ready');
   assert.equal(match.player1Id, opening.find(({ id }) => id === match.parent1MatchId).player2Id);
   assert.equal(match.player2Id, opening.find(({ id }) => id === match.parent2MatchId).player2Id);
+}
+const bronze = placements.find((match) => match.nativeRound === 4);
+assert.ok(bronze);
+assert.notEqual(bronze.status, 'ready');
+for (const round of [2, 3]) {
+  const winners = state.matches.filter((match) =>
+    match.nativeBracketId === championship.id && match.nativeRound === round &&
+    match.parent1Outcome !== 'loser');
+  assert.equal(winners.length, round === 2 ? 4 : 2);
+  for (const match of winners) await report(match);
+  state = await rpc('eventOps.snapshot', { planId: underway.id });
+  if (round === 3) {
+    const ready = state.matches.find(({ id }) => id === bronze.id);
+    assert.equal(ready.status, 'ready');
+    assert.deepEqual(new Set([ready.player1Id, ready.player2Id]),
+      new Set(winners.map(({ player2Id }) => player2Id)));
+  }
 }
 console.log('Sandbox login, fresh practice ladder, seeded round three and Championship placement feeds verified.');
 JS
