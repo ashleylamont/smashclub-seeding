@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.34.3
+
+### Patch Changes
+
+- 15 December 2026 · **Fix** · Use updated event ratings for Live Ladder standings, bracket allocation and finals seeding. Swiss standings still use match results. [#737](https://github.com/ashleylamont/smashclub-seeding/pull/737) · [build 53b6c7a](https://github.com/ashleylamont/smashclub-seeding/commit/53b6c7a84fdb6f5ffc81d0475194cb0788914477)
+
 ## 0.34.2
 
 ### Patch Changes
