@@ -2,6 +2,16 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.35.0
+
+### Minor Changes
+
+- 16 December 2026 · **Feature** · New Live Ladders start with half the rating gaps and a shared step of 150. Change Starting gap retained and Rating step in Draft settings. Existing draws keep their original settings, including Tech in Place 14. [#739](https://github.com/ashleylamont/smashclub-seeding/pull/739) · [build 8084974](https://github.com/ashleylamont/smashclub-seeding/commit/80849749e132b1e0cc861845d3176141de75ac3a)
+
+  Profiles with no chosen main show the most frequently reported fighter when one leads outright. Recent singles also show the characters reported for each set.
+
+  Recaps distinguish placement playoffs from title matches, even when both finish in the same round.
+
 ## 0.34.3
 
 ### Patch Changes
