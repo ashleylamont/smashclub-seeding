@@ -1,6 +1,7 @@
 import {
   buildPipelineBracket,
   pipelineFinals,
+  playoffName,
   rankPipelinePools,
   buildFormatFinals,
   buildEliminationTree,
@@ -279,6 +280,7 @@ export function drawFinals(state: TournamentState, envelope: CommandEnvelope) {
           rankStart,
           format: bracket.kind,
         });
+        const firstPlace = rankStart;
         rankStart += entrantIds.length;
         const tree = buildPipelineBracket(
           id,
@@ -291,7 +293,8 @@ export function drawFinals(state: TournamentState, envelope: CommandEnvelope) {
             sourceKey: match.id,
             label: `${title} · ${
               match.placement
-                ? `Placement set ${match.slot + 1}`
+                ? (playoffName(entrantIds.length, match.round, firstPlace) ??
+                  `Placement set ${match.slot + 1}`)
                 : match.label.replace(/^(upper|lower) (main|consolation) · /, '')
             }`,
           })),

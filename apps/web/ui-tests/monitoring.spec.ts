@@ -1,11 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mockEvent, PLAN_ID, PLAYER_NAME } from './fixtures';
 
-test('diagnostics omit player, input, URL and log contents and never send replay', async ({
-  page,
-}) => {
+async function captureDiagnostics(page: Page) {
   const bodies: string[] = [];
-  await mockEvent(page, { role: 'player', realTime: true });
   await page.route('**/monitoring.json', (route) =>
     route.fulfill({
       json: {
@@ -18,6 +15,36 @@ test('diagnostics omit player, input, URL and log contents and never send replay
     bodies.push(route.request().postDataBuffer()?.toString() ?? '');
     return route.fulfill({ json: {}, headers: { 'Access-Control-Allow-Origin': '*' } });
   });
+  return bodies;
+}
+
+test('reports rejected sign-in callbacks without sending the destination or response', async ({
+  page,
+}) => {
+  await mockEvent(page, { realTime: true });
+  const bodies = await captureDiagnostics(page);
+  await page.route('**/api/auth-options', (route) =>
+    route.fulfill({ json: { credentials: false, providers: ['google'] } }),
+  );
+  await page.route('**/api/auth/sign-in/social', (route) =>
+    route.fulfill({
+      status: 403,
+      json: { code: 'INVALID_CALLBACK_URL', message: 'private-response' },
+    }),
+  );
+  await page.goto(`/login?crowdPicks=${PLAN_ID}`);
+  await page.getByRole('button', { name: /Continue with Google/ }).click();
+  await expect(page.getByText('private-response')).toBeVisible();
+  await expect.poll(() => bodies.join('')).toContain('InvalidSignInCallback');
+  expect(bodies.join('')).not.toContain(PLAN_ID);
+  expect(bodies.join('')).not.toContain('private-response');
+});
+
+test('diagnostics omit player, input, URL and log contents and never send replay', async ({
+  page,
+}) => {
+  await mockEvent(page, { role: 'player', realTime: true });
+  const bodies = await captureDiagnostics(page);
   await page.goto(`/play/${PLAN_ID}?redact=private-query#private-fragment`);
   await expect(page.getByRole('region', { name: 'Your next match' })).toBeVisible();
   await expect

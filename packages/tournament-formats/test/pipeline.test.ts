@@ -88,7 +88,7 @@ describe('tournament pipeline', () => {
         .filter((m) => m.adaptive && m.round === 2)
         .every((m) => m.dependsOn.length === 20),
     ).toBe(true);
-    expect(graph.matches).toHaveLength(105);
+    expect(graph.matches).toHaveLength(110);
     expect(graph.guaranteedSets.every((entry) => entry.count === 5)).toBe(true);
   });
 

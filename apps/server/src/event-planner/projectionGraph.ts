@@ -7,6 +7,7 @@ import {
 import {
   compileTournament,
   knockoutMatchName,
+  playoffName,
   poolLabel,
   type StructureMatch,
   type TournamentSlot,
@@ -140,7 +141,7 @@ export function projectionGraph(
       view.stage === 'group'
         ? undefined
         : match.placement
-          ? 'Placement set'
+          ? (playoffName(view.entrants, match.round) ?? 'Placement set')
           : knockoutMatchName(match, view.entrants);
     const poolPlaceNames = match.sides.map((source) =>
       source.kind === 'pool_place'

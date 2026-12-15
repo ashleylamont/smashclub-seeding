@@ -272,6 +272,22 @@ test('shows signed-out spectators the crowd choices before they join', async ({ 
     'href',
     `/crowd-picks/matches/${PLAN_ID}/${matchId}`,
   );
+  await page.route('**/api/auth-options', (route) =>
+    route.fulfill({ json: { credentials: false, providers: ['discord'] } }),
+  );
+  await page.route('**/api/auth/sign-in/social', (route) =>
+    route.fulfill({ json: { redirect: true, url: route.request().postDataJSON().callbackURL } }),
+  );
+  const destination = `${new URL(page.url()).origin}/play/${PLAN_ID}#crowd-picks`;
+  await card.getByRole('link', { name: 'Sign in to pick' }).click();
+  const request = page.waitForRequest('**/api/auth/sign-in/social');
+  await page.getByRole('button', { name: /Continue with Discord/ }).click();
+  expect((await request).postDataJSON().callbackURL).toBe(destination);
+  await expect(page).toHaveURL(destination);
+  await expect(page.getByRole('tab', { name: 'Crowd Picks', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   expect(fixture.unexpected).toEqual([]);
 });
 

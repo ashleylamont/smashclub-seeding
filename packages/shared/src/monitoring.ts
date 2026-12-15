@@ -33,6 +33,7 @@ const safeErrorTypes = new Set([
   'URIError',
   'AbortError',
   'ChunkLoadError',
+  'InvalidSignInCallback',
 ]);
 
 type DiagnosticSource =

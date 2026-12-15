@@ -11,7 +11,7 @@ import {
   liveBracketStatus,
   liveBracketWinner,
 } from '../lib/eventBracket';
-import { placementStakes } from '../lib/ladderProgress';
+import { placementStakes } from '@smashclub/tournament-formats';
 import { CharacterIcons } from './CharacterIcons';
 import { EventEntrantName } from './PlayerProfilePreview';
 import './EventBracketLane.css';
@@ -244,26 +244,30 @@ export function EventPlacementMatches({
   matches,
   entrants,
   rankStart,
-  totalSets = matches.length,
+  openingSets = matches.filter((m) => m.nativeRound === 2).length,
   ...card
 }: MatchCardProps & {
   matches: LiveMatch[];
   entrants: number;
   rankStart?: number;
-  totalSets?: number;
+  openingSets?: number;
 }) {
   if (!matches.length) return null;
-  const stakes = placementStakes(entrants, totalSets, rankStart);
+  const stakes = placementStakes(entrants, openingSets, rankStart);
   return (
     <section className="event-placement-matches" aria-label="Placement matches">
       <h4>Placement matches</h4>
-      <p>{stakes && totalSets > 1 ? stakes : 'First-round losers play one more set.'}</p>
+      {stakes && openingSets > 1 && matches.some((m) => m.nativeRound === 2) && (
+        <p>
+          Opening round · <span>{stakes}</span>
+        </p>
+      )}
       <div className="event-placement-grid">
         {matches.map((match) => (
           <BracketMatch
             key={match.id}
             match={match}
-            stakes={totalSets === 1 ? stakes : undefined}
+
             {...card}
           />
         ))}
@@ -274,7 +278,6 @@ export function EventPlacementMatches({
 
 function BracketMatch({
   match,
-  stakes,
   style,
   labels,
   recordedOnly,
@@ -283,7 +286,7 @@ function BracketMatch({
   sideLabels,
   seedByEntrant,
   highlightEntrants,
-}: MatchCardProps & { match: LiveMatch; stakes?: string; style?: CSSProperties }) {
+}: MatchCardProps & { match: LiveMatch; style?: CSSProperties }) {
   const status = sideLabels ? 'Projected draw' : liveBracketStatus(match, recordedOnly);
   const { showScores } = matchPresentation(match, recordedOnly);
   const scores = showScores ? [match.score1, match.score2] : [null, null];
@@ -306,7 +309,6 @@ function BracketMatch({
           </>
         )}
       </small>
-      {stakes && <strong className="placement-stakes">{stakes}</strong>}
       {([0, 1] as const).map((side) => {
         const id = side === 0 ? match.player1Id : match.player2Id;
         const memberIds = side === 0 ? match.player1MemberIds : match.player2MemberIds;

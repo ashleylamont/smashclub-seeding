@@ -154,6 +154,7 @@ export function buildPipelineBracket(
     return buildDoubleEliminationTree(id, entrants);
   const matches = buildEliminationTree(id, entrants);
   if (kind !== 'placement') return matches;
+  const final = matches.at(-1);
   const opening = matches.filter((m) => m.round === 1 && m.sides.every((s) => s.kind !== 'bye'));
   for (let i = 1; i < opening.length; i += 2) {
     const sources = [opening[i - 1]!, opening[i]!] as const;
@@ -168,6 +169,22 @@ export function buildPipelineBracket(
         TournamentSlot,
       ],
       dependsOn: sources.map((m) => m.id),
+    });
+  }
+  // Four-player draws already pair the semi-final losers in the opening placement set.
+  if (final && final.round > 2) {
+    const [left, right] = final.dependsOn;
+    matches.push({
+      id: `${id}:placement:third`,
+      stageId: id,
+      round: final.round,
+      slot: 1,
+      placement: true,
+      sides: [
+        { kind: 'loser', matchId: left! },
+        { kind: 'loser', matchId: right! },
+      ],
+      dependsOn: [...final.dependsOn],
     });
   }
   return matches.sort((a, b) => a.round - b.round || a.slot - b.slot);

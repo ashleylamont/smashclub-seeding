@@ -1100,13 +1100,6 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--s3);
 }
-.placement-stakes {
-  display: block;
-  margin-block: var(--s2);
-  font-family: var(--display);
-  font-size: var(--fs-lg);
-  color: var(--text-h);
-}
 .event-placement-grid .event-bracket-match {
   position: static;
   min-width: 0;

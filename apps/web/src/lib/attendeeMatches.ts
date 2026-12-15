@@ -1,6 +1,6 @@
 import { linkedFinalCaption } from './linkedFinalCaption';
 import { scoreReportDraftKey } from './useScoreReportDrafts';
-import { placementStakes } from './ladderProgress';
+import { placementStakes, playoffName } from '@smashclub/tournament-formats';
 import { displayEventMatchLabel } from '@smashclub/shared';
 import { matchPresentation } from './matchPresentation';
 import { scoreApprovalPolicy, type PoolFlowMatch } from './poolFlow';
@@ -51,8 +51,13 @@ export function attendeeCaption(match: PoolFlowMatch, data?: PublicEventSnapshot
   if (match.placement && data) {
     const bracket = data.nativeBrackets.find(({ id }) => id === match.nativeBracketId);
     if (bracket) {
-      const sets = data.matches.filter((m) => m.nativeBracketId === bracket.id && m.placement);
-      const stakes = placementStakes(bracket.entrantIds.length, sets.length, bracket.rankStart);
+      const sets = data.matches.filter(
+        (m) =>
+          m.nativeBracketId === bracket.id && m.placement && m.nativeRound === match.nativeRound,
+      );
+      const stakes =
+        playoffName(bracket.entrantIds.length, match.nativeRound ?? 0, bracket.rankStart) ??
+        placementStakes(bracket.entrantIds.length, sets.length, bracket.rankStart);
       if (stakes) return stakes;
     }
   }
