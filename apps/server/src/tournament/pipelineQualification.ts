@@ -17,18 +17,25 @@ const FLAT_LADDER_STEP = 150;
 
 function qualificationInputs(state: TournamentState, pool: Pool) {
   const qualifier = state.baseline?.structureOptions?.pipeline?.qualification;
-  const flat = qualifier?.kind === 'ladder' && qualifier.ratingResponse === 'flat';
+  const ladder = qualifier?.kind === 'ladder' ? qualifier : undefined;
+  // TiP14 ran with a one-off production override before gaps were persisted.
+  // Preserve its published history. All other legacy draws used full gaps.
+  const legacyGap = state.baseline!.planId === '46a25173-0c23-42a1-b313-bdb37dd75e6f' ? 50 : 100;
+  const gap = ladder ? (ladder.startingGapPercent ?? legacyGap) / 100 : 1;
   const rated = new Set(state.baseline!.ratingContext.inputs.map((row) => row.playerId));
   const members = new Set(pool.entrantIds);
   const entries = state.entrants.filter((entry) => members.has(entry.playerId));
   const entrants = entries.map((entry) => {
     const unrated = (entry.memberPlayerIds ?? [entry.playerId]).every((id) => !rated.has(id));
+    const initial = unrated ? 1300 : (entry.snapshotMean ?? 1500);
     return {
       id: entry.playerId,
       seed: entry.seed,
-      rating: unrated ? 1300 : (entry.snapshotMean ?? 1500),
+      rating: gap === 1 ? initial : 1300 + (initial - 1300) * gap,
       unrated,
-      ...(flat && { ratingStep: FLAT_LADDER_STEP }),
+      ...(ladder?.ratingResponse === 'flat' && {
+        ratingStep: ladder.ratingStep ?? FLAT_LADDER_STEP,
+      }),
     };
   });
   const matches = state.matches

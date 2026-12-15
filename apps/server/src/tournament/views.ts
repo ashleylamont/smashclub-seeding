@@ -37,8 +37,10 @@ import {
   memberIds,
   publicEntrantNames,
 } from './entrants';
-import { asc, inArray } from 'drizzle-orm';
-import { players, playerCharacters, tournaments, type Db, type eventMatches } from '@smashclub/db';
+import { eventCharacterRows } from '../players/displayCharacters';
+import type { NativeRuntime } from './runtime';
+import { inArray } from 'drizzle-orm';
+import { players, tournaments, type Db, type eventMatches } from '@smashclub/db';
 import { eventEntrantViews } from './entrantViews';
 import { buildStationQueues } from '../event-operations/queue';
 import { matchAvailability, stationAvailability } from '../event-operations/availability';
@@ -228,22 +230,17 @@ export async function eventView(
   db: Db,
   state: TournamentState,
   privateView = false,
+  runtime?: NativeRuntime,
 ): Promise<EventSnapshot> {
   const baseline = state.baseline!;
   const planId = baseline.planId;
   const { profiles, companyCodes } = await loadEventPlayerIdentity(db);
   const names = publicEntrantNames(profiles, state.entrants);
   const ids = state.entrants.flatMap(memberIds);
-  const characters = ids.length
-    ? await db
-        .select()
-        .from(playerCharacters)
-        .where(inArray(playerCharacters.playerId, ids))
-        .orderBy(asc(playerCharacters.position))
-    : [];
   const rows = matchRows(state);
   const picks = await nativeCharacterEvidence(db, state);
   const eventCharacters = leadingCharacters(picks.values());
+  const characters = await eventCharacterRows(db, ids, runtime, eventCharacters);
   const poolMatchViews = privateView ? operatorPoolMatchViews(state) : undefined;
   const dispatch = sharedDispatch(state) ? dispatchContext(state) : undefined;
   const pendingReviewIds =

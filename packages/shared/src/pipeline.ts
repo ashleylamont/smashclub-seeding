@@ -16,6 +16,9 @@ export const pipelineSchema = z
       z.object({
         kind: z.literal('ladder'),
         rounds: z.number().int().min(1).max(12),
+        // Keep optional so replay never adds settings to a previously frozen draw.
+        startingGapPercent: z.number().int().min(0).max(100).optional(),
+        ratingStep: z.number().int().min(1).max(400).optional(),
         ratingResponse: z.enum(['history', 'flat']).optional(),
         roundScheduling: z.enum(['together', 'rolling']).optional(),
       }),

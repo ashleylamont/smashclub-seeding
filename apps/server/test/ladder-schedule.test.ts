@@ -120,3 +120,33 @@ it.each(['together', 'rolling'] as const)(
     expect(() => apply(finals, resize(finals, 3))).toThrow(/before drawing finals/);
   },
 );
+
+it('preserves the TiP14 exception and freezes new ladder settings across rounds', () => {
+  const state = ladder('together');
+  const baseline = state.baseline!;
+  const first = state.entrants[0]!;
+  first.snapshotMean = 1700;
+  Object.assign(baseline.ratingContext, { inputs: [{ playerId: first.playerId }] });
+  const rating = () =>
+    qualificationView(state, true)[0]!.ladderRatings!.ratings.find(
+      (row) => row.playerId === first.playerId,
+    )!.rating;
+  expect(rating()).toBe(1700);
+  baseline.planId = '46a25173-0c23-42a1-b313-bdb37dd75e6f';
+  expect(rating()).toBe(1500);
+  Object.assign(baseline.structureOptions!.pipeline!.qualification, { startingGapPercent: 25 });
+  expect(rating()).toBe(1400);
+  const flat = ladder('together');
+  Object.assign(flat.baseline!.structureOptions!.pipeline!.qualification, {
+    startingGapPercent: 50,
+    ratingResponse: 'flat',
+    ratingStep: 100,
+  });
+  const expanded = apply(flat, resize(flat, 2));
+  const finished = score(score(score(expanded)));
+  expect(
+    qualificationView(finished, true)[0]!
+      .ladderRatings!.ratings.map((x) => x.rating)
+      .sort(),
+  ).toEqual([1250, 1250, 1250, 1300, 1350, 1350, 1350]);
+});

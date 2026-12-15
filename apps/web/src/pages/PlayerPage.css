@@ -71,6 +71,11 @@
   margin: 0;
 }
 .profile-characters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  font-size: var(--fs-label);
   min-width: 0;
 }
 

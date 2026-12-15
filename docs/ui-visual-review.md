@@ -286,3 +286,7 @@ Inspected the 1920 × 1080 remote-finish fixture. The winning second player and 
 Reviewed Event Night with 21 open matches at 390 and 1440 pixels in both themes. Checked expanded standings and forecast, long aliases, per-side standard and boosted scores, progress towards the next boost and the signed-in player’s rank. The Impeccable pass moved the matchup ahead of the boost meter, aligned opening and live chances in a table, and separated the event score from the club leaderboard. Checked the expanded how-to guide, linked profile history and public match sides. On desktop the open list sits beside the picker. On phones the picker comes first.
 
 The browser fixtures check keyboard selection, switching matches with a boost selected, removing the last saved boost, interruption and retry, overflow and Axe. The older event fixture still covers point edits. The club leaderboard uses rolling accuracy across events.
+
+### 16 December · Ladder settings and profile fighters
+
+Checked the planner at 390 and 1440 pixels in both themes. Changed the gap and step, switched response modes by keyboard, reloaded the saved draft and switched to Swiss. Verified profile layouts at 320, 390 and 1440 pixels with long aliases, an automatic main, reported fighters and the expanded match log. The profile fixtures cover keyboard navigation and overflow. No baseline changes.

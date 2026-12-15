@@ -2,9 +2,15 @@ import { playerRatings, players, type Db } from '@smashclub/db';
 import { publicPlayerName } from '@smashclub/shared';
 import { and, eq } from 'drizzle-orm';
 import { latestRecomputeId } from '../recompute/recompute';
-import { charactersForPlayer } from './characters';
+import { displayCharacters } from './displayCharacters';
+import type { NativeRuntime } from '../tournament/runtime';
 
-export function readPublicPlayerPreview(database: Db, playerId: string) {
+export async function readPublicPlayerPreview(
+  database: Db,
+  playerId: string,
+  runtime?: NativeRuntime,
+) {
+  const { choices } = await displayCharacters(database, [playerId], runtime);
   return database.transaction(
     async (db) => {
       const [player] = await db
@@ -38,7 +44,7 @@ export function readPublicPlayerPreview(database: Db, playerId: string) {
       return {
         profile: {
           name: publicPlayerName(player),
-          characters: await charactersForPlayer(db, playerId),
+          characters: choices.get(playerId) ?? [],
           rating: ratings.at(0) ?? null,
         },
         redirectTo: null,

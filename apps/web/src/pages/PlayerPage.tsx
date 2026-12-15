@@ -9,6 +9,7 @@ import { RankingDetail, playerQuery, useProfileName, useRankingsReturn } from '.
 import { authClient, useMyClaims } from '../lib/auth';
 import { mainCharactersAnchor } from '../lib/profileClaim';
 import type { PlayerData, PlayerEventView, PlayerMatchLogEntry } from '../lib/apiTypes';
+import { characterName } from '@smashclub/shared';
 import { CharacterIcons } from '../components/CharacterIcons';
 import { ProfileProgression } from '../components/ProfileProgression';
 import { PlayerMatchLog } from '../components/PlayerMatchLog';
@@ -98,6 +99,7 @@ function PlayerHeader({
           {player.characters.length > 0 && (
             <div className="profile-characters">
               <CharacterIcons slugs={player.characters} size="lg" />
+              {player.autoMain && <span className="muted">Most reported</span>}
             </div>
           )}
           <SmashmasGift key={player.id} playerId={player.id} />
@@ -318,10 +320,21 @@ function PlayerProfile({ data }: { data: PlayerData }) {
             <ol>
               {recentSingles.map((event) => {
                 const won = event.currentWon ?? event.won;
+                const report = event.setId ? data.characterSets?.[event.setId] : undefined;
                 return (
                   <li key={event.seq}>
                     <span className="profile-recent-date">{formatDate(event.tournamentDate)}</span>
-                    <strong>{event.opponentName ?? 'Unknown opponent'}</strong>
+                    <div>
+                      <strong>{event.opponentName ?? 'Unknown opponent'}</strong>
+                      {report?.picks.map(({ playerId, characters }) => (
+                        <div key={playerId} className="profile-recent-date">
+                          {playerId === player.id
+                            ? player.name
+                            : (event.opponentName ?? 'Opponent')}{' '}
+                          · {characters.map(characterName).join(', ')}
+                        </div>
+                      ))}
+                    </div>
                     <span className={won == null ? 'muted' : won ? 'result-win' : 'result-loss'}>
                       {won == null ? '—' : won ? 'W' : 'L'}
                       {event.forfeit ? ' · Forfeit' : event.score ? ` · ${event.score}` : ''}

@@ -1,3 +1,4 @@
+import { displayCharacters } from '../src/players/displayCharacters';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import {
@@ -194,6 +195,13 @@ it('allows a verified archive participant to add and revise picks, with conflict
   await reportPlayedCharacters(db, player, runtime, revised);
   expect(await graphic()).toMatchObject({ character: 'falco' });
   expect(await charactersForPlayer(db, a!.id)).toEqual(['kirby', 'jigglypuff', 'ness']);
+  await setPlayerCharacters(db, a!.id, []);
+  const inferred = await displayCharacters(db, [a!.id], runtime);
+  expect(inferred.choices.get(a!.id)).toEqual(['falco']);
+  expect(inferred.automatic.has(a!.id)).toBe(true);
+  expect(await charactersForPlayer(db, a!.id)).toEqual([]);
+  await setPlayerCharacters(db, a!.id, ['kirby']);
+  expect((await displayCharacters(db, [a!.id], runtime)).choices.get(a!.id)).toEqual(['kirby']);
   expect((await db.select().from(sets).where(eq(sets.id, played!.id)))[0]).toEqual(played);
 });
 
