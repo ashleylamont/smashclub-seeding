@@ -68,6 +68,8 @@ export interface RecapParticipant {
 }
 
 export interface RecapSet {
+  placement?: boolean;
+  ladder?: boolean;
   id: string;
   tournamentId: string;
   /** Positive = winners bracket, negative = losers. */
@@ -605,14 +607,14 @@ export function deriveBracketOutcome(
 
   /** Deepest round still waiting to be played, if any. */
   const unplayedRound = sets.reduce<number | null>((deepest, set) => {
-    if (isGroupSet(set)) return deepest;
+    if (isGroupSet(set) || set.placement) return deepest;
     if (set.state === 'complete' && set.winner != null) return deepest;
     const round = set.round ?? 0;
     return deepest === null || round > deepest ? round : deepest;
   }, null);
 
   sets.forEach((set, index) => {
-    if (isGroupSet(set)) return;
+    if (isGroupSet(set) || set.placement) return;
     // Structural bracket advancement still includes a completed walkover: it
     // tells us who advanced, even though it must not count as a played set or
     // create a grand-finals story.
@@ -882,7 +884,7 @@ export function buildRecap(input: RecapInput): RecapResult {
     orderedTournaments.map((tournament) => [tournament.id, tournament.tournamentType ?? null]),
   );
   for (const set of sets) {
-    if (isGroupSet(set)) continue;
+    if (isGroupSet(set) || set.placement) continue;
     const round = set.round ?? 0;
     const extent = roundsByTournament.get(set.tournamentId) ?? { maxRound: 0, minRound: 0 };
     extent.maxRound = Math.max(extent.maxRound, round);
@@ -890,13 +892,17 @@ export function buildRecap(input: RecapInput): RecapResult {
     roundsByTournament.set(set.tournamentId, extent);
   }
   const stageOf = (playedSet: PlayedSet): string | null =>
-    isGroupSet(playedSet.set)
-      ? 'the group stage'
-      : stageName(
-          playedSet.set.round,
-          roundsByTournament.get(playedSet.set.tournamentId) ?? { maxRound: 0, minRound: 0 },
-          tournamentTypeById.get(playedSet.set.tournamentId),
-        );
+    playedSet.set.placement
+      ? 'a placement playoff'
+      : playedSet.set.ladder
+        ? 'the ladder'
+        : isGroupSet(playedSet.set)
+          ? 'the group stage'
+          : stageName(
+              playedSet.set.round,
+              roundsByTournament.get(playedSet.set.tournamentId) ?? { maxRound: 0, minRound: 0 },
+              tournamentTypeById.get(playedSet.set.tournamentId),
+            );
   const weightOf = (playedSet: PlayedSet): number => {
     const extent = roundsByTournament.get(playedSet.set.tournamentId);
     const depth = extent ? Math.max(extent.maxRound, -extent.minRound) : 0;

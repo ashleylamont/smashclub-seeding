@@ -251,7 +251,7 @@ export class NativeEventApi {
           readBroadcastPresentation(this.ctx.db, this.planId),
         ]);
     const state = privateView ? await this.state() : await this.publishedState();
-    const snapshot = await eventView(this.ctx.db, state, privateView);
+    const snapshot = await eventView(this.ctx.db, state, privateView, this.runtime);
     if (!privateView && sharedDispatch(state)) {
       const calls = new Map(state.matches.map((match) => [match.id, publicCallFact(state, match)]));
       snapshot.callSnapshotVersion = state.sequence;

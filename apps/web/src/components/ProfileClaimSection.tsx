@@ -248,6 +248,10 @@ function ProfileEditor({
             <span className="error-text">{updateCharacters.error.message}</span>
           )}
         </div>
+        <p className="muted">
+          Leave this empty to show your most reported fighter automatically. Ties leave your main
+          blank.
+        </p>
         <CharacterPicker value={characters} onChange={setCharacters} />
       </div>
     </section>

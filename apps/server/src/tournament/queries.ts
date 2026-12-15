@@ -82,7 +82,7 @@ export async function nativeOverview(api: NativeEventApi) {
       details: a.command,
       createdAt: new Date(a.at),
     }));
-  const snapshot = await eventView(ctx.db, state, true);
+  const snapshot = await eventView(ctx.db, state, true, api.runtime);
   return {
     ...snapshot,
     missingMains: await missingMainsByMatch(

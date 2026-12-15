@@ -201,6 +201,7 @@ for (const theme of ['dark', 'light'] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: theme });
       const { profile } = await mockProfile(page);
+      Object.assign(profile.player, { autoMain: true, characters: ['fox'] });
       Object.assign(profile.events[1]!, {
         opponentName: longAlias,
         opponentPlayerId: longOpponentId,
@@ -224,6 +225,8 @@ for (const theme of ['dark', 'light'] as const) {
         weight: null,
       });
       await page.goto(`/players/${playerId}`);
+      await expect(page.getByText('Most reported')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Recent play' })).toContainText('Fox, Falco');
       const comparisons = page.locator('.profile-opponents').getByRole('link');
       await expect(comparisons).toHaveCount(2);
       await expect(comparisons.first()).toContainText(longAlias);

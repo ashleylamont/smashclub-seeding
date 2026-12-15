@@ -49,9 +49,17 @@ export function PipelineFields({ pipeline, onChange, disabled }: Props) {
             onChange({
               ...pipeline,
               qualification:
-                kind === 'ladder' || kind === 'swiss'
-                  ? { kind, rounds: adaptive?.rounds ?? 3 }
-                  : { kind },
+                kind === 'ladder'
+                  ? {
+                      kind,
+                      rounds: adaptive?.rounds ?? 3,
+                      startingGapPercent: 50,
+                      ratingResponse: 'flat',
+                      ratingStep: 150,
+                    }
+                  : kind === 'swiss'
+                    ? { kind, rounds: adaptive?.rounds ?? 3 }
+                    : { kind },
             });
           }}
         >
@@ -86,6 +94,33 @@ export function PipelineFields({ pipeline, onChange, disabled }: Props) {
       )}
       {adaptive?.kind === 'ladder' && (
         <div className="form-field">
+          <label className="form-field">
+            <span className="form-label">Starting gap retained</span>
+            <Select
+              aria-label="Starting gap retained"
+              disabled={disabled}
+              value={String(adaptive.startingGapPercent ?? 100)}
+              onValueChange={(value) =>
+                onChange({
+                  ...pipeline,
+                  qualification: { ...adaptive, startingGapPercent: Number(value) },
+                })
+              }
+            >
+              {[...new Set([0, 25, 50, 75, 100, adaptive.startingGapPercent ?? 100])]
+                .sort((a, b) => a - b)
+                .map((percent) => (
+                  <SelectItem key={percent} value={String(percent)}>
+                    {percent}%
+                    {percent === 0 ? ' · Equal starts' : percent === 100 ? ' · Full gaps' : ''}
+                  </SelectItem>
+                ))}
+            </Select>
+            <span className="form-hint">
+              At 50%, a 200-point lead starts at 100. Unrated players start at 1300. Club ratings
+              stay unchanged.
+            </span>
+          </label>
           <span className="form-label">Ladder rating updates</span>
           <Select
             value={adaptive.ratingResponse ?? 'history'}
@@ -109,6 +144,31 @@ export function PipelineFields({ pipeline, onChange, disabled }: Props) {
             {adaptive.ratingResponse === 'flat'
               ? 'Everyone uses the same update rate for played sets.'
               : 'Estimates for unrated entrants respond faster to played sets.'}
+          </span>
+        </div>
+      )}
+      {adaptive?.kind === 'ladder' && adaptive.ratingResponse === 'flat' && (
+        <div className="form-field">
+          <span className="form-label">Rating step</span>
+          <Select
+            aria-label="Rating step"
+            value={String(adaptive.ratingStep ?? 150)}
+            disabled={disabled}
+            onValueChange={(value) =>
+              onChange({ ...pipeline, qualification: { ...adaptive, ratingStep: Number(value) } })
+            }
+          >
+            {[...new Set([65, 100, 150, 200, 240, adaptive.ratingStep ?? 150])]
+              .sort((a, b) => a - b)
+              .map((step) => (
+                <SelectItem key={step} value={String(step)}>
+                  {step}
+                </SelectItem>
+              ))}
+          </Select>
+          <span className="form-hint">
+            Larger steps give tonight’s results more weight. A 2–0 win between equals moves each
+            rating by {(adaptive.ratingStep ?? 150) / 2} points.
           </span>
         </div>
       )}

@@ -294,6 +294,15 @@ test('plans and runs a Swiss pipeline with public qualification and named bracke
   const rounds = page.getByRole('spinbutton', { name: 'Qualifying rounds' });
   await expect(pairing).toBeEnabled();
   await chooseOption(pairing, 'ladder');
+  await expect(response).toContainText('Same pace for everyone');
+  const gap = page.getByRole('combobox', { name: 'Starting gap retained' });
+  const step = page.getByRole('combobox', { name: 'Rating step' });
+  await expect(gap).toContainText('50%');
+  await expect(step).toContainText('150');
+  await chooseOption(gap, '75');
+  await chooseOption(step, '100');
+  await chooseOption(response, 'history');
+  await expect(step).toHaveCount(0);
   await expect(response).toContainText('Faster for unrated players');
   await response.press('Enter');
   await expect(page.getByRole('option', { name: 'Faster for unrated players' })).toBeFocused();
@@ -316,9 +325,14 @@ test('plans and runs a Swiss pipeline with public qualification and named bracke
         { planId },
       )
     ).plan.structureOptions.pipeline.qualification;
-  await expect
-    .poll(qualification)
-    .toEqual({ kind: 'ladder', rounds: 4, ratingResponse: 'flat', roundScheduling: 'rolling' });
+  await expect.poll(qualification).toEqual({
+    kind: 'ladder',
+    rounds: 4,
+    ratingResponse: 'flat',
+    startingGapPercent: 75,
+    ratingStep: 100,
+    roundScheduling: 'rolling',
+  });
   await page.reload();
   await page.getByRole('button', { name: 'Draft settings', exact: true }).click();
   await expect(response).toContainText('Same pace for everyone');
@@ -336,9 +350,14 @@ test('plans and runs a Swiss pipeline with public qualification and named bracke
     }
   }
   await rounds.fill('3');
-  await expect
-    .poll(qualification)
-    .toEqual({ kind: 'ladder', rounds: 3, ratingResponse: 'flat', roundScheduling: 'rolling' });
+  await expect.poll(qualification).toEqual({
+    kind: 'ladder',
+    rounds: 3,
+    ratingResponse: 'flat',
+    startingGapPercent: 75,
+    ratingStep: 100,
+    roundScheduling: 'rolling',
+  });
   await chooseOption(pairing, 'swiss');
   await expect(response).toHaveCount(0);
   await expect(scheduling).toHaveCount(0);

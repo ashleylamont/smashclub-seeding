@@ -32,7 +32,7 @@ import { readRatingNightHistory } from '../../recompute/ratingNightHistory';
 import { readWhrResultImpact } from '../../recompute/whrResultImpact';
 import { verifiedRankMovementNight } from '../../recompute/whrProvenance';
 import { getRatingSettings } from '../../settings';
-import { charactersByPlayer, charactersForPlayer } from '../../players/characters';
+import { displayCharacters } from '../../players/displayCharacters';
 import { readPlayerRating } from '../../players/playerRating';
 import { readPublicPlayerPreview } from '../../players/publicPreview';
 import { rankRecapHighlights } from '../../recap/highlightRanking';
@@ -132,9 +132,10 @@ export const publicRouter = router({
     const eventCount = new Set(eventDates.map((row) => eventKeyOf(row.eventDate!.toISOString())))
       .size;
 
-    const characters = await charactersByPlayer(
+    const { choices: characters } = await displayCharacters(
       ctx.db,
       rows.map((row) => row.playerId),
+      ctx.nativeRuntime,
     );
 
     /*
@@ -218,6 +219,11 @@ export const publicRouter = router({
       setIds.length ? await ctx.db.select().from(sets).where(inArray(sets.id, setIds)) : [],
       ctx.nativeRuntime,
     );
+    const { choices, automatic } = await displayCharacters(
+      ctx.db,
+      [input.playerId],
+      ctx.nativeRuntime,
+    );
     return {
       player: {
         id: player.id,
@@ -225,7 +231,8 @@ export const publicRouter = router({
         companyCode: player.companyCode,
         companyName: player.companyName,
         verified: verified.length > 0,
-        characters: await charactersForPlayer(ctx.db, input.playerId),
+        characters: choices.get(input.playerId) ?? [],
+        ...(automatic.has(input.playerId) && { autoMain: true }),
       },
       rating: ratingRow,
       recomputeId,
@@ -245,7 +252,7 @@ export const publicRouter = router({
 
   playerPreview: publicProcedure
     .input(z.object({ playerId: z.uuid() }))
-    .query(({ ctx, input }) => readPublicPlayerPreview(ctx.db, input.playerId)),
+    .query(({ ctx, input }) => readPublicPlayerPreview(ctx.db, input.playerId, ctx.nativeRuntime)),
 
   headToHead: publicProcedure
     .input(headToHeadInput)

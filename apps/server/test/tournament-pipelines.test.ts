@@ -1,3 +1,4 @@
+import type { LoadedRecap } from '../src/recap/recap';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryStore } from '@rotorsoft/act';
 import { inArray } from 'drizzle-orm';
@@ -14,6 +15,13 @@ import { publishNativeResult } from '../src/tournament/publication';
 import { hash } from '../src/tournament/facts';
 import { advanceQualification, qualificationView } from '../src/tournament/pipelineQualification';
 import type { SessionUser } from '../src/auth';
+
+function expectPlayoffChampion(recap: LoadedRecap | null, tournamentId: string, playerId: string) {
+  const title = recap?.facts.find(
+    ({ fact }) => fact.kind === 'grand_finals' && fact.tournamentId === tournamentId,
+  );
+  expect(title?.fact).toMatchObject({ bracketReset: false, winner: { playerId } });
+}
 
 function attendanceLadder(rolling = true): StructureOptions['pipeline'] {
   return {
@@ -282,6 +290,9 @@ describe('custom tournament pipelines through shipped APIs', () => {
       .select()
       .from(tournaments)
       .where(inArray(tournaments.id, publication.tournamentIds));
+    const recap = await caller(null).public.recap({ slug: archiveRows[0]!.challongeSlug });
+    const champion = board.nativeBrackets[1]!.standings[0]!.playerId;
+    expectPlayoffChampion(recap, publication.tournamentIds[1]!, champion);
     const archive = (await caller(null).public.eventOverview({
       slug: archiveRows[0]!.challongeSlug,
     }))!;
