@@ -318,6 +318,19 @@ function Podium({
  */
 function statOf(fact: RecapFact): { value: string; label: string } | null {
   switch (fact.kind) {
+    case 'marathon':
+      return { value: String(fact.count), label: 'Game threes' };
+    case 'last_ticket':
+      return { value: `#${fact.cut}`, label: 'Ladder finish' };
+    case 'warm_up':
+      return { value: String(fact.wins), label: 'Straight wins' };
+    case 'countdown':
+    case 'giant_killer':
+      return { value: `#${fact.seed}`, label: 'Starting seed' };
+    case 'everyone_won':
+      return { value: String(fact.finishers), label: 'Set winners' };
+    case 'debut_winners':
+      return { value: String(fact.winners.length), label: 'Debut wins' };
     case 'pool_tie':
       return { value: String(fact.teams.length), label: 'pairs tied' };
     case 'pool_sweep':
@@ -487,6 +500,16 @@ function playersOf(fact: RecapFact): RecapPlayer[] {
   switch (fact.kind) {
     case 'pool_tie':
       return fact.teams;
+    case 'everyone_won':
+      return [];
+    case 'debut_winners':
+      return fact.winners;
+    case 'last_ticket':
+      return [fact.player, fact.opponent];
+    case 'countdown':
+    case 'giant_killer':
+    case 'warm_up':
+    case 'marathon':
     case 'pool_sweep':
       return [fact.player];
     case 'pool_deciders':
@@ -520,6 +543,13 @@ function playersOf(fact: RecapFact): RecapPlayer[] {
 
 const KIND_LABELS: Record<RecapFact['kind'], string> = {
   podium: 'Podium',
+  marathon: 'Going the distance',
+  everyone_won: 'Around the room',
+  warm_up: 'Comeback',
+  countdown: 'The countdown',
+  giant_killer: 'Giant killer',
+  last_ticket: 'The great escape',
+  debut_winners: 'First appearances',
   pool_tie: 'Pool tie',
   pool_sweep: 'Unbeaten pool',
   pool_deciders: 'Close pool',

@@ -29,6 +29,7 @@ import {
   isBracketOver,
   scoresIndicateUnplayed,
 } from '@smashclub/shared';
+import { nightStories, type NightStory, type NightDraw } from './recapStories';
 import { eventKeyOf } from './events';
 import { DISPLAY_CENTRE, NATURAL_TO_DISPLAY, probabilityFromRatings } from './whr';
 import { whrForecastUnavailable, type WhrPriorEvidence } from './whrForecast';
@@ -105,6 +106,7 @@ export interface RecapRatingEvent {
  * simply omits rivalry, debut and milestone facts.
  */
 export interface RecapHistory {
+  mostDeciders?: number;
   /** Rated sets played before tonight, per player. */
   priorSetCounts: ReadonlyMap<string, number>;
   /** Nights attended before tonight, per player. */
@@ -126,6 +128,7 @@ export interface RecapRankMovement {
 }
 
 export interface RecapInput {
+  draw?: NightDraw;
   tournaments: readonly RecapTournament[];
   participants: readonly RecapParticipant[];
   sets: readonly RecapSet[];
@@ -167,6 +170,7 @@ export interface RecapPlayerRef {
 }
 
 export type RecapFact =
+  | NightStory
   | {
       kind: 'pool_tie';
       tournamentId: null;
@@ -296,6 +300,7 @@ export type RecapFact =
     }
   | {
       kind: 'runback';
+      earlierScore?: string | null;
       tournamentId: string;
       winner: RecapPlayerRef;
       loser: RecapPlayerRef;
@@ -424,7 +429,7 @@ function wasPlayed(set: RecapSet): boolean {
 const isGroupSet = (set: RecapSet): boolean => set.resultStage === 'group';
 
 /** A completed, rateable set with both sides resolved to participants. */
-interface PlayedSet {
+export interface PlayedSet {
   set: RecapSet;
   winner: RecapParticipant;
   loser: RecapParticipant;
@@ -711,6 +716,13 @@ const FACT_LIMITS: Record<RecapFactKind, number> = {
   pool_sweep: 2,
   pool_deciders: 1,
   runback: 2,
+  marathon: 1,
+  everyone_won: 1,
+  countdown: 1,
+  giant_killer: 2,
+  warm_up: 2,
+  last_ticket: 1,
+  debut_winners: 1,
   biggest_climb: 1,
   debut: 1,
   seed_upset: 3,
@@ -914,6 +926,8 @@ export function buildRecap(input: RecapInput): RecapResult {
     facts.push({ id, notability: Math.max(0, Math.min(1, notability)), fact });
   };
 
+  if (orderedTournaments.length && orderedTournaments.every((t) => isBracketFinalised(t)))
+    facts.push(...nightStories(played, input.history, input.draw));
   collectPodiums(orderedTournaments, participants, placement, derivedFor, push);
   collectGrandFinals(played, outcomes, push);
   const deciderSetIds = new Set([...outcomes.values()].map((o) => o.decider.id));
@@ -932,7 +946,12 @@ export function buildRecap(input: RecapInput): RecapResult {
     participants,
     push,
   );
-  collectCleanSweeps(played, participants, placement, push);
+  collectCleanSweeps(
+    input.draw ? played.filter((p) => !isGroupSet(p.set)) : played,
+    participants,
+    placement,
+    push,
+  );
   collectClimbs(played, ratingEvents, participants, push);
   collectMovers(input.rankMovement ?? [], participants, push);
   collectRivalries(played, input.history, push);
@@ -1216,6 +1235,8 @@ function collectLosersRuns(
 /** A player lost to this opponent earlier tonight, then got the runback. */
 function collectRunbacks(played: readonly PlayedSet[], push: Push): void {
   const orderOf = (a: PlayedSet, b: PlayedSet): number => {
+    if (a.set.ladder !== b.set.ladder && (a.set.ladder || b.set.ladder))
+      return a.set.ladder ? -1 : 1;
     if (a.set.tournamentId === b.set.tournamentId) {
       return compareOrderKeys(setOrderKey(a.set, 0), setOrderKey(b.set, 0));
     }
@@ -1242,6 +1263,7 @@ function collectRunbacks(played: readonly PlayedSet[], push: Push): void {
       seen.add(key);
       push(`runback:${key}:${later.set.id}`, 0.55, {
         kind: 'runback',
+        earlierScore: scoreText(earlier),
         tournamentId: later.set.tournamentId,
         winner: refOf(later.winner),
         loser: refOf(later.loser),

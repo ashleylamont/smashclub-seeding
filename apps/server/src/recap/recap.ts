@@ -18,6 +18,7 @@ import {
   eventKeyOf,
   formatFact,
   pairKey,
+  parseScoresCsv,
   recapRatingUpsetBrackets,
   type RankedRecapFact,
   type RecapHistory,
@@ -45,7 +46,7 @@ import {
 import { publicParticipantPresentation } from '../events/participantNames';
 import { charactersByPlayer } from '../players/characters';
 import { loadRecapRankMovement } from './rankMovement';
-import { readRecapResult, nativeRecapPoolFacts } from './nativeRecap';
+import { recapDraw, readRecapResult, nativeRecapPoolFacts } from './nativeRecap';
 import { historicalPlayerIds } from '../identity/playerIds';
 
 /**
@@ -324,6 +325,7 @@ export async function loadRecap(
     tournaments: nightTournaments,
     participants,
     sets: recapSets,
+    draw: sealed && !doubles ? await recapDraw(sealed, runtime, nightRows) : undefined,
     poolFacts,
     ratingEvents: nightEvents,
     history,
@@ -454,6 +456,7 @@ async function loadRatingContext(
   const firstSeq = nightRows[0]!.seq;
   const priorRows = await db
     .select({
+      score: sets.scoresCsv,
       playerId: ratingEvents.playerId,
       opponentPlayerId: ratingEvents.opponentPlayerId,
       tournamentId: ratingEvents.tournamentId,
@@ -462,6 +465,7 @@ async function loadRatingContext(
       postRating: ratingEvents.postRating,
     })
     .from(ratingEvents)
+    .leftJoin(sets, eq(sets.id, ratingEvents.setId))
     .where(and(eq(ratingEvents.recomputeId, recomputeId), lt(ratingEvents.seq, firstSeq)))
     .orderBy(asc(ratingEvents.seq));
 
@@ -482,6 +486,7 @@ async function loadRatingContext(
   const priorMeetings = new Map<string, { aWins: number; bWins: number }>();
   const nightsByPlayer = new Map<string, Set<string>>();
 
+  const deciders = new Map<string, number>();
   for (const row of priorRows) {
     // Peaks count decay events too — decay moves RD, not the rating, so it
     // cannot manufacture a peak, and skipping them would drop the tail of an
@@ -493,6 +498,11 @@ async function loadRatingContext(
 
     priorSetCounts.set(row.playerId, (priorSetCounts.get(row.playerId) ?? 0) + 1);
 
+    const { p1, p2 } = parseScoresCsv(row.score);
+    if ((p1 === 2 && p2 === 1) || (p1 === 1 && p2 === 2)) {
+      const key = `${row.playerId}:${eventKeyByTournament.get(row.tournamentId) ?? row.tournamentId}`;
+      deciders.set(key, (deciders.get(key) ?? 0) + 1);
+    }
     const nights = nightsByPlayer.get(row.playerId) ?? new Set<string>();
     nights.add(eventKeyByTournament.get(row.tournamentId) ?? row.tournamentId);
     nightsByPlayer.set(row.playerId, nights);
@@ -517,7 +527,13 @@ async function loadRatingContext(
 
   return {
     nightEvents,
-    history: { priorSetCounts, priorEventCounts, priorPeakRating, priorMeetings },
+    history: {
+      mostDeciders: Math.max(0, ...deciders.values()),
+      priorSetCounts,
+      priorEventCounts,
+      priorPeakRating,
+      priorMeetings,
+    },
   };
 }
 
