@@ -1,3 +1,4 @@
+import type { NightStory } from './recapStories';
 import type { RecapFact } from './recap';
 
 const ordinal = (n: number): string => {
@@ -69,7 +70,10 @@ export function formatFact(fact: RecapFact): { headline: string; detail: string 
     case 'runback':
       return {
         headline: `${fact.winner.name} gets the runback`,
-        detail: `After losing to ${fact.loser.name} earlier tonight, they won the rematch${fact.score ? ` ${fact.score}` : ''}.`,
+        detail:
+          fact.earlierScore && fact.score === fact.earlierScore
+            ? `${fact.loser.name} won the first meeting ${fact.score}. Same score in the rematch, other way round.`
+            : `After losing to ${fact.loser.name} earlier tonight, they won the rematch${fact.score ? ` ${fact.score}` : ''}.`,
       };
     case 'overperformer':
       return {
@@ -164,6 +168,48 @@ export function formatFact(fact: RecapFact): { headline: string; detail: string 
         detail: `${fact.bracketReset ? 'It took a bracket reset. ' : ''}Beat ${fact.loser.name}${fact.score ? ` ${fact.score}` : ''} in the decider.${run}`,
       };
     }
+    default:
+      return storyCopy(fact);
+  }
+}
+
+function storyCopy(fact: NightStory) {
+  switch (fact.kind) {
+    case 'countdown':
+      return {
+        headline: '3… 2… 1…',
+        detail: `${fact.player.name} came in as seed #${fact.seed}, beat seeds #3, #2 and #1 in order and finished the night undefeated.`,
+      };
+    case 'giant_killer':
+      return {
+        headline: `${fact.player.name} takes down the favourites`,
+        detail: `Seeded #${fact.seed}, they beat ${new Intl.ListFormat('en').format(fact.opponents.map((n) => `#${n}`))} in the bracket.`,
+      };
+    case 'last_ticket':
+      return {
+        headline: `${fact.player.name} grabs the last spot`,
+        detail: `Started ${ordinal(fact.start)}. Still ${ordinal(fact.before)} with one round left. A ${fact.score} win over ${fact.opponent.name} put them ${ordinal(fact.cut)}, right on the cut.`,
+      };
+    case 'marathon':
+      return {
+        headline: `${fact.player.name} paid for three games`,
+        detail: `${fact.count} of ${fact.total} sets went to game three.${fact.record ? ' More 2–1 sets than anyone had played in a single night in our rated history.' : ''}`,
+      };
+    case 'warm_up':
+      return {
+        headline: 'Just warming up',
+        detail: `${fact.player.name} lost their first ${fact.losses} sets without taking a game, then won ${fact.wins} straight to take the bracket.`,
+      };
+    case 'everyone_won':
+      return {
+        headline: 'Everyone got one',
+        detail: `${fact.games} games across ${fact.pairings} different matchups. All ${fact.finishers} finishers won at least one set outright.`,
+      };
+    case 'debut_winners':
+      return {
+        headline: 'Welcome to the club',
+        detail: `${new Intl.ListFormat('en').format(fact.winners.map((p) => p.name))} won ${fact.winners.length === 1 ? 'a bracket' : 'their brackets'} on debut. ${fact.debuts === 1 ? 'One first appearance' : `${fact.debuts} first appearances`} on record tonight.`,
+      };
   }
 }
 

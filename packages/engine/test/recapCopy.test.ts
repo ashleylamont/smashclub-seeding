@@ -30,6 +30,22 @@ describe('formatFact', () => {
     const other = { playerId: 'y', name: 'Bo', companyCode: null, characters: [] };
     const facts: RecapFact[] = [
       {
+        kind: 'last_ticket',
+        tournamentId: 't',
+        player,
+        start: 33,
+        before: 22,
+        cut: 16,
+        opponent: other,
+        score: '2–0',
+      },
+      { kind: 'warm_up', player, tournamentId: 't', losses: 2, wins: 5 },
+      { kind: 'everyone_won', tournamentId: null, finishers: 36, games: 271, pairings: 104 },
+      { kind: 'debut_winners', tournamentId: null, winners: [player], debuts: 12 },
+      { kind: 'marathon', tournamentId: null, player, count: 6, total: 7, record: true },
+      { kind: 'countdown', player, tournamentId: 't', seed: 6, opponents: [3, 2, 1] },
+      { kind: 'giant_killer', player, tournamentId: 't', seed: 6, opponents: [2, 1] },
+      {
         kind: 'podium',
         tournamentId: 't',
         derived: false,
@@ -147,6 +163,13 @@ describe('formatFact', () => {
       turnout: false,
       grand_finals: false,
       runback: false,
+      marathon: false,
+      everyone_won: false,
+      warm_up: false,
+      last_ticket: false,
+      countdown: false,
+      giant_killer: false,
+      debut_winners: false,
     };
     for (const fact of [...facts, ...poolFacts]) covered[fact.kind] = true;
     expect(

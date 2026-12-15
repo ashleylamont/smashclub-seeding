@@ -35,6 +35,22 @@ function upset(id: string, probability: number, headline: string, chance: string
 const forecasts = [
   upset('unlikely', 0.004, 'An unlikely final', 'less than one chance in 100'),
   upset('regular', 0.12, 'An upset', 'one chance in 8'),
+  {
+    id: 'last-ticket',
+    notability: 0.7,
+    headline: `${winner.name} grabs the last spot`,
+    detail: 'A 2–0 win put them 16th, right on the cut.',
+    fact: {
+      kind: 'last_ticket',
+      player: winner,
+      opponent,
+      score: '2–0',
+      start: 33,
+      before: 22,
+      cut: 16,
+      tournamentId: 'main',
+    },
+  } satisfies RecapFactEntry,
 ];
 
 for (const width of [390, 1440]) {
@@ -90,6 +106,7 @@ for (const width of [390, 1440]) {
       await page.keyboard.press('Tab');
       await expect(profile).toBeFocused();
 
+      await expect(page.getByText('Ladder finish')).toBeVisible();
       await ready(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       expect(
