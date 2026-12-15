@@ -2,6 +2,12 @@
 
 Dates show when each change landed, in Sydney time. Select a version to open its GitHub release.
 
+## 0.35.1
+
+### Patch Changes
+
+- 16 December 2026 · **Improvement** · Recaps now spotlight comeback runs, last-round ladder qualifiers, upsets, deciding-game records, debut winners and nights when every finisher earned a win. [#741](https://github.com/ashleylamont/smashclub-seeding/pull/741) · [build 9531431](https://github.com/ashleylamont/smashclub-seeding/commit/9531431882466b42bed81bfecf1d2b2945f58097)
+
 ## 0.35.0
 
 ### Minor Changes
