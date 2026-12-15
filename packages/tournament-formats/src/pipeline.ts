@@ -76,6 +76,17 @@ export function qualificationStandings(
   );
 }
 
+// Keep the pairing input order stable. Equal ratings retain the result tiebreaks.
+export function qualificationRanking(
+  entrants: readonly Qualifier[],
+  results: readonly QualificationResult[],
+  byes: readonly QualificationBye[],
+  ladder: boolean,
+) {
+  const rows = qualificationStandings(entrants, results, byes, ladder);
+  return ladder ? rows.sort((a, b) => b.rating - a.rating) : rows;
+}
+
 export function pairQualificationRound(
   entrants: readonly Qualifier[],
   results: readonly QualificationResult[],

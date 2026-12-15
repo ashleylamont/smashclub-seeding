@@ -1,4 +1,8 @@
-import { pairQualificationRound, qualificationStandings } from '@smashclub/tournament-formats';
+import {
+  pairQualificationRound,
+  qualificationRanking,
+  qualificationStandings,
+} from '@smashclub/tournament-formats';
 import { requireFact, resolved, stableId } from './facts';
 import { dispatchAvailability, dispatchContext, ordinaryUsage, sharedDispatch } from './dispatch';
 import { available, memberIds } from './entrants';
@@ -65,7 +69,7 @@ export function advanceQualification(state: TournamentState) {
     if (matches.some((match) => !settled(state, match))) continue;
     if (draw.currentRound === draw.rounds || entries.length - withdrawn.size < 2) {
       draw.currentRound = draw.rounds;
-      pool.order = qualificationStandings(entrants, results, draw.byes, draw.kind === 'ladder').map(
+      pool.order = qualificationRanking(entrants, results, draw.byes, draw.kind === 'ladder').map(
         (row) => row.id,
       );
       pool.revision++;
@@ -262,7 +266,7 @@ function advanceRollingLadder(
   );
   const incomplete = evidence.find((round) => !round.settled);
   if (!incomplete || (active.length < 2 && matches.every((match) => settled(state, match)))) {
-    pool.order = qualificationStandings(entrants, results, draw.byes, true).map((row) => row.id);
+    pool.order = qualificationRanking(entrants, results, draw.byes, true).map((row) => row.id);
     pool.revision++;
     return;
   }
@@ -336,7 +340,7 @@ function ladderHistory(
   playedThrough?: number,
 ) {
   const orderAfter = (round: number) =>
-    qualificationStandings(
+    qualificationRanking(
       entrants,
       results.filter((result) => result.round <= round),
       draw.byes.filter((bye) => bye.round <= round),
@@ -411,7 +415,7 @@ function pairingHistory(
 ) {
   const rounds = Array.from({ length: through + 1 }, (_, index) => {
     const round = through - index;
-    return qualificationStandings(
+    return qualificationRanking(
       input.entrants,
       input.results.filter((r) => r.round <= round),
       byes.filter((b) => b.round <= round),
@@ -469,7 +473,7 @@ export function qualificationView(state: TournamentState, privateView = false) {
         ? pairingHistory(input, draw.byes, through, withdrawn)
         : undefined;
     const standings = qualificationStandingRows(
-      qualificationStandings(
+      qualificationRanking(
         entrants,
         scoreboardRound === undefined
           ? results

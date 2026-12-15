@@ -4,10 +4,31 @@ import {
   compileTournament,
   pairQualificationRound,
   pipelineFinals,
+  qualificationRanking,
   qualificationStandings,
 } from '../src';
 
 describe('tournament pipeline', () => {
+  it('ranks Live Ladder by updated rating and keeps Swiss on match record', () => {
+    const entrants = [1700, 1690, 1400, 1390].map((rating, i) => ({
+      id: String(i),
+      rating,
+      seed: i + 1,
+    }));
+    const order = (ladder: boolean) =>
+      qualificationRanking(
+        entrants,
+        [
+          { round: 1, first: '0', second: '1', winner: '1', score: [1, 2] },
+          { round: 1, first: '2', second: '3', winner: '2', score: [2, 0] },
+        ],
+        [],
+        ladder,
+      ).map((row) => row.id);
+    expect(order(true)).toEqual(['1', '0', '2', '3']);
+    expect(order(false)).toEqual(['2', '1', '0', '3']);
+  });
+
   const ladder = {
     ...defaultPipeline,
     qualification: { kind: 'ladder' as const, rounds: 4 },
