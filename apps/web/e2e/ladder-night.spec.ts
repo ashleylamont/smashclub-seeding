@@ -34,7 +34,7 @@ for (const scenario of [
     rounds: 4,
     kind: 'placement',
     sizes: [8, 8, 8, 8, 4],
-    total: 112,
+    total: 116,
   },
 ] as const)
   test(scenario.title, async ({ page, browser, baseURL }, info) => {
@@ -274,7 +274,8 @@ for (const scenario of [
       );
       if (scenario.kind === 'placement') {
         const placements = finals.matches.filter((match) => match.placement);
-        expect(placements).toHaveLength(9);
+        // Each eight-player draw adds a bronze match. The four-player draw already had one.
+        expect(placements).toHaveLength(13);
         for (const match of placements) {
           expect(match.parent1Outcome).toBe('loser');
           expect(match.parent2Outcome).toBe('loser');
